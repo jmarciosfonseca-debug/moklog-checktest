@@ -189,6 +189,7 @@ import MapaDiarioTela from "./mapaDiario/MapaDiarioTela";
 import { setDoc } from "./fireGuard";
 import { loadFollowups, addFollowup, canonicalFollowupKey, FOLLOWUP_STATUS, statusInfo, excluirEntrada, editarEntrada, concluirFollowup } from "./followups";
 import GestaoLinks from "./followupLink/GestaoLinks";
+import { montarExportacaoTesteSemanal, exportacaoEmCSV, baixarArquivo } from "./exportacaoTesteSemanal";
 import { useResumoFollowup } from "./followupLink/useResumoFollowup";
 import { gerarLinksFaltantes } from "./followupLink/gerarTodos";
 import { linkLiberado, comQuemInfo, semRetorno, diasSemRetorno, PROJETOS_LIBERADOS } from "./followupLink/config";
@@ -1708,12 +1709,19 @@ function Dashboard({stored, ctmkData={}, onToggleCtmk, onBack, onDeleteReport, o
     return (
       <div style={S.page}>
         <div style={S.formWrap}>
-          <div style={{display:"flex",alignItems:"center",gap:10,paddingBottom:12,borderBottom:"1px solid #0f172a",marginBottom:8}}>
+          <div style={{display:"flex",alignItems:"center",flexWrap:"wrap",gap:10,paddingBottom:12,borderBottom:"1px solid #0f172a",marginBottom:8}}>
             <button onClick={()=>setV360(null)} style={S.backBtn}>← Voltar</button>
             <div style={{flex:1}}>
               <div style={{fontSize:14,fontWeight:800,color:"#f1f5f9"}}><Ico n="alvo"/> Visão 360 — {tituloGrupo}</div>
               <div style={{fontSize:11,color:"#94a3b8"}}>Saúde operacional consolidada — todos os módulos</div>
             </div>
+            <button data-testid="exportar-teste-semanal" title="Baixa a lista de itens e o histórico dos testes semanais (JSON e CSV)" onClick={()=>{
+                // Exportação para o OLAM: só leitura do que já está carregado; a saúde vem da mesma conta do app.
+                const exp=montarExportacaoTesteSemanal({projetos:Object.values(PROJECTS).filter(p=>divisaoDoProjeto(p.id)==="moklog"&&(p.categories||[]).length>0),stored,computeHealth,getWeekLabel,resolveStatus,maxHistorico:MAX_HISTORY});
+                const dia=todayStr();
+                baixarArquivo(`checktest-teste-semanal-${dia}.json`,JSON.stringify(exp,null,1),"application/json");
+                setTimeout(()=>baixarArquivo(`checktest-teste-semanal-percentuais-${dia}.csv`,exportacaoEmCSV(exp),"text/csv;charset=utf-8"),600);
+              }} style={{...S.secBtn,fontSize:12,color:"#34d399",borderColor:"#05966944",padding:"8px 12px"}}><Ico n="arquivo"/> Exportar teste semanal</button>
             {!loadingV&&rows.length>0&&<button onClick={()=>gerarPDFVisao360(rows, mediaGrupo, grupoSel?grupoSel.label:null)}
               style={{...S.secBtn,fontSize:12,color:"#60a5fa",borderColor:"#1d4ed844",padding:"8px 12px"}}><Ico n="arquivo"/> PDF Executivo</button>}
             {!loadingV&&rows.length>0&&grupoSel&&<button disabled={gerandoExec} onClick={async()=>{
