@@ -4,6 +4,7 @@
 // aproveitar mapas já gravados.
 import { diaDaSemana } from "./regras";
 import { pertenceA } from "../equipe/vinculos";
+import { postoEncerrado } from "./encerrados";
 
 const LIDER = ["VSPP Líder", "Vigilante Líder"];
 const CCO = ["Vig CCO", "Porteiro CCO"];
@@ -70,10 +71,14 @@ export const POSTOS = {
 const SEM_MONTAGEM = ["P505", "P260A", "P260B", "P260C"];
 export const projetoPuxaEquipe = (pid) => !SEM_MONTAGEM.includes(pid);
 
+// Todos os postos do escopo do projeto no turno, inclusive os encerrados e os que só existem em alguns dias (tela do gerencial).
+export const postosDoEscopo = (pid, turno) => (POSTOS[pid] && POSTOS[pid][turno]) || GENERICO;
+
+// Postos que entram no mapa daquele dia: sem os de outro dia da semana e sem os que o gerencial encerrou (encerrados.js).
 export function postosDoProjeto(pid, turno, dataISO = null) {
-  const lista = (POSTOS[pid] && POSTOS[pid][turno]) || GENERICO;
+  const lista = postosDoEscopo(pid, turno);
   const dow = dataISO ? diaDaSemana(dataISO) : null;
-  return lista.filter((p) => !p.dias || dow == null || p.dias.includes(dow));
+  return lista.filter((p) => (!p.dias || dow == null || p.dias.includes(dow)) && !postoEncerrado(pid, turno, p.rotulo, dataISO));
 }
 
 const norm = (s) => String(s || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().trim();
@@ -83,6 +88,20 @@ export function defDoPosto(pid, turno, rotulo) {
   const lista = (POSTOS[pid] && POSTOS[pid][turno]) || GENERICO;
   const r = norm(rotulo);
   return lista.find((p) => norm(p.rotulo) === r) || lista.find((p) => (p.legado || []).some((l) => norm(l) === r)) || null;
+}
+
+// Tira do mapa o posto encerrado que ficou sem ninguém (vazio ou "Sem ninguém"): deixa de ser posto vago em toda a leitura
+// (painel, avisos, consolidado, Área do Cliente). Se há uma pessoa lançada no posto, ele fica: o registro do líder não se apaga.
+export function semPostosEncerrados(mapa) {
+  if (!mapa || !Array.isArray(mapa.postos) || !mapa.projetoId) return mapa;
+  const fica = (p) => {
+    if (!p) return true;
+    const rot = (defDoPosto(mapa.projetoId, mapa.turno, p.rotulo) || {}).rotulo || p.rotulo;
+    if (!postoEncerrado(mapa.projetoId, mapa.turno, rot, mapa.data)) return true;
+    return p.situacao !== "vago" && !!(p.pessoaId || String(p.pessoaNome || "").trim());
+  };
+  const postos = mapa.postos.filter(fica);
+  return postos.length === mapa.postos.length ? mapa : { ...mapa, postos };
 }
 
 export const cargoCabe = (def, cargo) => !!def && (def.cargos || []).some((c) => norm(c) === norm(cargo));

@@ -9,16 +9,18 @@ import { loadEnviosDoTurno } from "./dados";
 import { MAPA_DIARIO_ATIVO } from "./ativo";
 import ConsolidadoMapas from "./ConsolidadoMapas";
 import VerMapasProjeto from "./VerMapasProjeto";
+import PostosDoProjeto from "./PostosDoProjeto";
 import SeloFalta from "../avisos/SeloFalta";
 
 const COR = { enviado: "#16a34a", aguardando: "#64748b", cobranca: "#f59e0b", pendente: "#dc2626", "sem-horario": "#64748b", "sem-leitura": "#94a3b8" };
 const ROTULO = { enviado: "Enviado", aguardando: "Aguardando", cobranca: "Enviar agora", pendente: "Pendente", "sem-horario": "Sem horário", "sem-leitura": "Sem leitura agora" };
 const hhmm = (d) => d ? new Date(d.getTime() - 3 * 3600000).toISOString().slice(11, 16) : "";
 
-export function PainelMapasView({ resumo, erro, carregando, dark, nomeProj = (p) => p, aberto, onToggle, emImplantacao = false, extra = null }) {
+export function PainelMapasView({ resumo, erro, carregando, dark, nomeProj = (p) => p, aberto, onToggle, emImplantacao = false, extra = null, onPostosMudaram = null }) {
   const txt = dark ? "#f1f5f9" : "#0f172a";
   const txt2 = dark ? "#64748b" : "#94a3b8";
   const [ver, setVer] = useState(null); // projeto aberto na cascata do "Ver"
+  const [versaoPostos, setVersaoPostos] = useState(0); // posto encerrado/reaberto: relê os mapas da cascata
   const brilha = !emImplantacao && !!resumo?.brilha && !erro;
   const temFalta = !emImplantacao && !!resumo && ((resumo.faltas || 0) + (resumo.vagos || 0)) > 0;
   const cor = erro || emImplantacao ? "#64748b" : brilha ? (resumo.pendentes.length ? "#dc2626" : "#f59e0b") : "#16a34a";
@@ -58,7 +60,8 @@ export function PainelMapasView({ resumo, erro, carregando, dark, nomeProj = (p)
                   {(i.faltas > 0 || i.vagos > 0) && <SeloFalta info={i} />}
                   {podeVer && <span style={{ fontSize: 11, fontWeight: 800, color: "#a78bfa", border: "1px solid #7c3aed66", borderRadius: 6, padding: "1px 7px" }}>Ver {aberta ? "⌄" : "›"}</span>}
                 </div>
-                {aberta && podeVer && <VerMapasProjeto projetoId={i.projetoId} data={i.data} turno={i.turno} dark={dark} />}
+                {aberta && podeVer && <VerMapasProjeto key={`${i.projetoId}:${versaoPostos}`} projetoId={i.projetoId} data={i.data} turno={i.turno} dark={dark} />}
+                {aberta && podeVer && <PostosDoProjeto projetoId={i.projetoId} dark={dark} onMudou={() => { setVersaoPostos((v) => v + 1); if (onPostosMudaram) onPostosMudaram(); }} />}
               </div>
             );
           })}
@@ -75,6 +78,7 @@ export default function PainelMapasEquipe({ dark, nomeProj, ativo = MAPA_DIARIO_
   const [erro, setErro] = useState(false);
   const [carregando, setCarregando] = useState(true);
   const [aberto, setAberto] = useState(false);
+  const [releitura, setReleitura] = useState(0); // gerencial encerrou/reabriu um posto: reconta já
 
   useEffect(() => { const t = setInterval(() => setAgora(new Date()), 30000); return () => clearInterval(t); }, []);
   useEffect(() => {
@@ -97,8 +101,8 @@ export default function PainelMapasEquipe({ dark, nomeProj, ativo = MAPA_DIARIO_
     ler();
     const t = setInterval(ler, 60000);
     return () => { vivo = false; clearInterval(t); };
-  }, [ativo]);
+  }, [ativo, releitura]);
 
   const resumo = resumoDoPainel({ agora, mapas });
-  return <PainelMapasView emImplantacao={!ativo} resumo={resumo} erro={erro} carregando={carregando && ativo} dark={dark} nomeProj={nomeProj} aberto={aberto} onToggle={() => setAberto((a) => !a)} extra={<ConsolidadoMapas dark={dark} nomeProj={nomeProj} />} />;
+  return <PainelMapasView emImplantacao={!ativo} resumo={resumo} erro={erro} carregando={carregando && ativo} dark={dark} nomeProj={nomeProj} aberto={aberto} onToggle={() => setAberto((a) => !a)} extra={<ConsolidadoMapas dark={dark} nomeProj={nomeProj} />} onPostosMudaram={() => setReleitura((n) => n + 1)} />;
 }
