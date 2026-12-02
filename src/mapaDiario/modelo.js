@@ -12,7 +12,7 @@ import { plantoesAfastamento, MAX_PLANTOES_AFASTAMENTO } from "../equipeEventos"
 import { itensDaBase } from "./materialBase";
 import { desdeDoItem } from "./emAberto";
 import { chaveMapa } from "./regras";
-import { postosDoProjeto, defDoPosto, projetoPuxaEquipe, cargoCabe } from "./postos";
+import { postosDoProjeto, defDoPosto, projetoPuxaEquipe, cargoCabe, semPostosEncerrados } from "./postos";
 import { pertenceA } from "../equipe/vinculos";
 
 export const SITUACOES = [
@@ -73,7 +73,8 @@ export function novoMapa({ projetoId, data, turno, horario, base = null, agora =
 
 // Mapa já gravado (ou enviado) que perdeu um posto fixo — ex.: tirado com o antigo "×": devolve o posto vazio, na ordem do escopo.
 // Os postos extras continuam como estão, depois dos fixos.
-export function completarPostosFixos(mapa, colabs = []) {
+export function completarPostosFixos(mapaOriginal, colabs = []) {
+  const mapa = semPostosEncerrados(mapaOriginal); // posto que o gerencial encerrou sai do rascunho (se estiver sem ninguém)
   const pid = mapa.projetoId, turno = mapa.turno;
   const defs = postosPadrao(pid, turno, mapa.data);
   const postos = mapa.postos || [];

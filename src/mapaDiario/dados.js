@@ -13,6 +13,8 @@ import { aplicarNaFicha, lancamentosDoMapa } from "./ficha";
 import { semUndefined, corrigirRondaNosRotulos, ehMoto, kmInteiro, substituirMoto } from "./modelo";
 import { gravarSecaoEquipamentos, darBaixaEquipamento } from "../equipamentosStore";
 import { afastamentoVigente, desligamentosRecentes } from "../equipeEventos";
+import { definirEncerrados, encerradosDe, comPostoEncerrado, semPostoEncerrado } from "./encerrados";
+import { semPostosEncerrados } from "./postos";
 
 const db = () => {
   const app = getApps()[0];
@@ -45,9 +47,47 @@ export async function loadEquipamentos(pid) {
   return snap.exists() ? snap.data() : null;
 }
 
+// ── Postos encerrados pelo gerencial ─────────────────────────────────────────
+// Guardados em equipes/{pid}/mapas/_postos-encerrados: mesma subpasta dos mapas (regras atuais já cobrem). O documento NÃO tem
+// o campo `data`, então fica fora de todas as buscas de mapas (todas ordenam por `data`).
+export const DOC_ENCERRADOS = "_postos-encerrados";
+const lidosEm = new Map(); // pid -> ms da última leitura
+const VALIDADE_ENCERRADOS_MS = 60000;
+export const _limparCacheEncerradosParaTeste = () => lidosEm.clear();
+// Nunca derruba quem chamou: sem leitura, vale o que já estava na memória (ou nada).
+export async function carregarEncerrados(pids, { forcar = false } = {}) {
+  const lista = (Array.isArray(pids) ? pids : [pids]).filter(Boolean);
+  await Promise.all(lista.map(async (pid) => {
+    if (!forcar && Date.now() - (lidosEm.get(pid) || 0) < VALIDADE_ENCERRADOS_MS) return;
+    try {
+      const snap = await getDoc(doc(db(), "equipes", pid, "mapas", DOC_ENCERRADOS));
+      definirEncerrados(pid, snap.exists() ? snap.data().encerrados : []);
+      lidosEm.set(pid, Date.now());
+    } catch (e) { /* segue com a memória */ }
+  }));
+}
+async function gravarEncerrados(pid, lista, evento) {
+  const ref = doc(db(), "equipes", pid, "mapas", DOC_ENCERRADOS);
+  let historico = [];
+  try { const s = await getDocFromServer(ref); if (s.exists()) historico = Array.isArray(s.data().historico) ? s.data().historico : []; } catch (e) { /* sem histórico anterior */ }
+  const doc_ = semUndefined({ tipo: "postos-encerrados", projetoId: pid, encerrados: lista, historico: [...historico, evento].slice(-100), atualizadoEm: new Date().toISOString() });
+  if (!isDemo()) await comTimeout(setDoc(ref, doc_), 8000, "Sem resposta do servidor — confira a conexão.");
+  definirEncerrados(pid, lista); lidosEm.set(pid, Date.now());
+  return lista;
+}
+export async function encerrarPosto(pid, { turno, rotulo, desde, por = "Gerencial" }) {
+  await carregarEncerrados(pid, { forcar: true });
+  const em = new Date().toISOString();
+  return gravarEncerrados(pid, comPostoEncerrado(encerradosDe(pid), { turno, rotulo, desde, por, em }), { acao: "encerrar", turno, rotulo, desde, por, em });
+}
+export async function reabrirPosto(pid, { turno, rotulo, por = "Gerencial" }) {
+  await carregarEncerrados(pid, { forcar: true });
+  return gravarEncerrados(pid, semPostoEncerrado(encerradosDe(pid), { turno, rotulo }), { acao: "reabrir", turno, rotulo, por, em: new Date().toISOString() });
+}
+
 export async function loadMapa(pid, chave) {
-  const snap = await getDoc(doc(db(), "equipes", pid, "mapas", chave));
-  return snap.exists() ? corrigirRondaNosRotulos(snap.data()) : null;
+  const [snap] = await Promise.all([getDoc(doc(db(), "equipes", pid, "mapas", chave)), carregarEncerrados(pid)]);
+  return snap.exists() ? semPostosEncerrados(corrigirRondaNosRotulos(snap.data())) : null;
 }
 
 // Quem está de plantão no turno (pelo Mapa de Equipe, rascunho ou enviado). Sem mapa → null (o módulo segue como sempre).
@@ -82,7 +122,8 @@ export async function loadUltimoPlantao(pid, data, turno) {
 export async function loadMapasPeriodo(projetos, de, ate) {
   const por = await Promise.all(projetos.map(async (pid) => {
     const snap = await getDocs(query(collection(db(), "equipes", pid, "mapas"), where("data", ">=", de), where("data", "<=", ate), orderBy("data")));
-    return snap.docs.map((d) => corrigirRondaNosRotulos({ projetoId: pid, ...d.data() })).filter((m) => m.status === "enviado");
+    await carregarEncerrados(pid);
+    return snap.docs.map((d) => semPostosEncerrados(corrigirRondaNosRotulos({ projetoId: pid, ...d.data() }))).filter((m) => m.status === "enviado");
   }));
   return por.flat();
 }
@@ -160,10 +201,11 @@ export async function loadUltimaVisita(pid) {
 // SEMPRE do servidor: cache nunca decide quem está Pendente. Falhou a leitura de um projeto?
 // Ele volta marcado como "sem leitura" — nunca como Pendente falso.
 export async function loadEnviosDoTurno(itens) {
+  await carregarEncerrados([...new Set(itens.map((i) => i.projetoId))]);
   const res = await Promise.all(itens.map(async ({ projetoId, data, turno, chave }) => {
     try {
       const snap = await getDocFromServer(doc(db(), "equipes", projetoId, "mapas", chave));
-      const m = snap.exists() ? corrigirRondaNosRotulos(snap.data()) : null;
+      const m = snap.exists() ? semPostosEncerrados({ ...corrigirRondaNosRotulos(snap.data()), projetoId, data, turno }) : null;
       // Falta e posto vago valem também no rascunho (o líder marca durante o turno): mesma regra do Painel de Avisos.
       const faltas = m ? ocorrenciasDoMapa({ ...m, projetoId, data, turno }).filter((l) => l.tipo === "falta").length : 0;
       const vagos = m ? (m.postos || []).filter((x) => x && x.situacao === "vago").length : 0;

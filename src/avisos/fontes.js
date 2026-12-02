@@ -6,6 +6,8 @@
 import { getApps } from "firebase/app";
 import { getFirestore, doc, onSnapshot, getDoc } from "firebase/firestore";
 import { PROJETOS_DO_MAPA } from "../mapaDiario/painel";
+import { semPostosEncerrados } from "../mapaDiario/postos";
+import { carregarEncerrados } from "../mapaDiario/dados";
 import { plantoesDoAviso } from "./regras";
 import { AVISOS_CFG } from "./config";
 
@@ -69,9 +71,12 @@ export function assinarFontes({ projetos, gerencial, mapasAtivo = true, apenasMa
     const emitir = (pid, st) => {
       if (!vivo || st.faltam.size) return; // só entrega quando TODOS os plantões da janela responderam (nunca um mapa pela metade)
       if (st.erros.size) { onErro("mapas", pid, [...st.erros.values()][0] || new Error("falha")); return; }
-      onDados("mapas", pid, { ...st.lidos });
+      // posto que o gerencial encerrou não é posto vago: sai na entrega (filtrado aqui para valer mesmo se a lista de encerrados chegar depois do mapa)
+      onDados("mapas", pid, Object.fromEntries(Object.entries(st.lidos).map(([ch, m]) => [ch, m ? semPostosEncerrados(m) : m])));
       onErro("mapas", pid, null);
     };
+    const relerEncerrados = () => carregarEncerrados(PROJETOS_DO_MAPA).then(() => { for (const [pid, st] of por) emitir(pid, st); }).catch(() => {});
+    relerEncerrados();
     const sincronizar = () => {
       const agora = new Date();
       for (const pid of PROJETOS_DO_MAPA) {
@@ -90,7 +95,7 @@ export function assinarFontes({ projetos, gerencial, mapasAtivo = true, apenasMa
           if (st.subs.has(p.chave)) continue;
           st.faltam.add(p.chave);
           st.subs.set(p.chave, onSnapshot(doc(db, "equipes", pid, "mapas", p.chave), (snap) => {
-            st.lidos[p.chave] = snap.exists() ? snap.data() : null; // null = o documento não existe
+            st.lidos[p.chave] = snap.exists() ? { ...snap.data(), projetoId: pid, data: p.data, turno: p.turno } : null; // null = o documento não existe
             st.faltam.delete(p.chave); st.erros.delete(p.chave);
             emitir(pid, st);
           }, (e) => {
@@ -103,7 +108,7 @@ export function assinarFontes({ projetos, gerencial, mapasAtivo = true, apenasMa
       }
     };
     sincronizar();
-    const t = setInterval(sincronizar, intervaloMapasMs);
+    const t = setInterval(() => { sincronizar(); relerEncerrados(); }, intervaloMapasMs);
     const aoVoltar = () => { if (typeof document === "undefined" || document.visibilityState === "visible") sincronizar(); };
     if (typeof document !== "undefined") document.addEventListener("visibilitychange", aoVoltar);
     if (typeof window !== "undefined") window.addEventListener("online", sincronizar);

@@ -1,6 +1,8 @@
 // Painel do projeto — leitura dos documentos de UM projeto (só quando a tela ou o cartão pede) e cálculo da nota.
 // O resultado fica guardado alguns minutos no aparelho para o cartão não reler tudo a cada vez que o projeto abre.
 import { getFirestore, doc, getDoc, getDocs, collection, query, orderBy, limit } from "firebase/firestore";
+import { carregarEncerrados } from "../mapaDiario/dados";
+import { semPostosEncerrados } from "../mapaDiario/postos";
 import { getApps } from "firebase/app";
 import { calcularPainel } from "./regua";
 import { montarDados, DADOS_DEMO } from "./dados";
@@ -20,7 +22,7 @@ export async function carregarPainel({ pid, project, history, ctmk, forcar = fal
   if (!forcar) { const m = painelEmMemoria(pid); if (m) return m; }
   const [equipeDoc, mapas, rondaDoc, keyDoc, periDoc, rondasDoc, energiaDoc, ambulancias, sinistroDoc, followupsDoc, intervaloDoc] = await Promise.all([
     ler("equipes", pid),
-    getDocs(query(collection(db(), "equipes", pid, "mapas"), orderBy("data", "desc"), limit(70))).then((s) => s.docs.map((d) => d.data())).catch(() => []),
+    carregarEncerrados(pid).then(() => getDocs(query(collection(db(), "equipes", pid, "mapas"), orderBy("data", "desc"), limit(70)))).then((s) => s.docs.map((d) => semPostosEncerrados({ projetoId: pid, ...d.data() }))).catch(() => []), // posto encerrado pelo gerencial não conta como vago
     ler("cco_ronda", pid), ler("keyaccess_falhas", pid), ler("perimetral", pid),
     PERIMETRAL_VIA_RONDAS.includes(pid) ? ler("rondas", pid) : Promise.resolve(null),
     ler("energia_ocorrencias", pid),

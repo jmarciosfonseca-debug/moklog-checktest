@@ -1,6 +1,8 @@
 // Área do Cliente — cluster automotivo Moked, só leitura. Proprietário (PIN de grupo) vê o macro e entra em
 // cada parque; gestor do parque (PIN de projeto) vê só o seu. Gerencial vê tudo. Nada aqui grava.
 import { useEffect, useMemo, useRef, useState } from "react";
+import { carregarEncerrados } from "../mapaDiario/dados";
+import { semPostosEncerrados } from "../mapaDiario/postos";
 import { getApps } from "firebase/app";
 import { getFirestore, doc, getDoc, collection, query, orderBy, limit, getDocs } from "firebase/firestore";
 import { checkPin, clearSession, getClienteScope } from "../session";
@@ -49,7 +51,7 @@ async function carregarProjeto(pid, PROJECTS, stored, computeHealth, ctmkData, s
   const [eq, equip, mapasSnap, fotos, keyaccess, ilum, energia, peri, rondas, s360, risc, entornoResp, fuDoc] = await Promise.all([
     ler("equipes", pid).then((d) => d || {}),
     ler("equipamentos", pid),
-    getDocs(query(collection(db(), "equipes", pid, "mapas"), orderBy("data", "desc"), limit(20))).then((s) => s.docs.map((d) => d.data())).catch(() => []),
+    carregarEncerrados(pid).then(() => getDocs(query(collection(db(), "equipes", pid, "mapas"), orderBy("data", "desc"), limit(20)))).then((s) => s.docs.map((d) => semPostosEncerrados({ projetoId: pid, ...d.data() }))).catch(() => []), // posto encerrado pelo gerencial não conta como vago
     carregarFotos(db(), pid).catch(() => ({})),
     ler("keyaccess_falhas", pid), ler("iluminacao", pid), ler("energia_ocorrencias", pid), ler("perimetral", pid),
     PERIMETRAL_VIA_RONDAS.includes(pid) ? ler("rondas", pid) : Promise.resolve(null),
