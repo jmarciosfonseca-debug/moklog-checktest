@@ -178,15 +178,21 @@ test("teste quinzenal de iluminação: pendente (atenção; ≥ 7 dias crítico)
   expect(r.avisos[1].detalhe).toBe("Previsto para domingo 11/10/2026 às 21h");
 });
 
-test("férias: saída nos próximos 7 dias (hoje/amanhã = atenção), retorno nos próximos 3; só ativos", () => {
+test("férias: avisa 30 dias antes; a 15 dias vira atenção e pisca; cobertura (ou a falta dela) sempre dita; retorno nos próximos 3; só ativos", () => {
   const f = (colabId, dataInicio, dataRetorno, extra = {}) => ({ colabId, dataInicio, dataRetorno, ...extra });
   const nomes = { c1: "Ana", c2: "Bia", c3: "Caio", c4: "Davi", c6: "Eva", c7: "Gil" };
   const r = calc({ equipes: { P601: { nomes, ferias: [
     f("c1", "2026-10-13", "2026-11-12", { cobertura: "Zé" }), f("c2", "2026-10-18", "2026-11-17"), f("c3", "2026-10-25", "2026-11-24"),
     f("c4", "2026-09-13", "2026-10-13"), f("c5", "2026-10-13", "2026-11-12"), f("c6", "2026-09-20", "2026-10-20"), f("c7", "2026-08-01", "2026-08-31"),
   ] } } });
-  expect(r.avisos.map((a) => [a.titulo, a.sev])).toEqual([["Ana sai de férias amanhã", "atencao"], ["Davi volta de férias amanhã", "info"], ["Bia sai de férias em 6 dias", "info"]]);
-  expect(r.avisos[0].detalhe).toBe("Retorno previsto 12/11/2026 · cobertura: Zé");
+  const por = Object.fromEntries(r.avisos.map((a) => [a.titulo, a]));
+  expect(Object.keys(por).sort()).toEqual(["Ana sai de férias amanhã", "Bia sai de férias em 6 dias (18/10)", "Caio sai de férias em 13 dias (25/10)", "Davi volta de férias amanhã"]);
+  expect(por["Ana sai de férias amanhã"]).toMatchObject({ sev: "atencao", pisca: true, detalhe: "Retorno previsto 12/11/2026 · cobertura: Zé" });
+  expect(por["Bia sai de férias em 6 dias (18/10)"]).toMatchObject({ sev: "atencao", pisca: true, detalhe: "Retorno previsto 17/11/2026 · COBERTURA NÃO DEFINIDA" });
+  expect(por["Davi volta de férias amanhã"].sev).toBe("info");
+  // entre 16 e 30 dias: aviso informativo, sem piscar; além de 30, nada; "A DEFINIR" não é cobertura
+  const longe = calc({ equipes: { P601: { nomes, ferias: [f("c1", "2026-11-01", "2026-12-01", { cobertura: "A DEFINIR" }), f("c2", "2026-11-20", "2026-12-20")] } } }).avisos;
+  expect(longe.map((a) => [a.titulo, a.sev, !!a.pisca, a.detalhe])).toEqual([["Ana sai de férias em 20 dias (01/11)", "info", false, "Retorno previsto 01/12/2026 · COBERTURA NÃO DEFINIDA"]]);
   expect(calc({ equipes: { P601: { nomes, ferias: [f("c1", "2026-10-13", "2026-11-12")] } } }, false).avisos).toEqual([]); // só gerencial
 });
 
