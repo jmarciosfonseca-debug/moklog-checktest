@@ -110,3 +110,39 @@ test("líder de mapa antigo (sem marca) sai do posto com Líder no nome", () => 
   expect(liderDoMapa(ANTIGO)).toBe("Luiz Felipe");
   expect(consolidar([ANTIGO], { ...base, lider: "Luiz Felipe" }).totais.mapas).toBe(1);
 });
+
+// ── Ranking do período (Marcio, 02/12/2026) ──
+describe("rankingDoConsolidado", () => {
+  const { rankingDoConsolidado } = require("./consolidado");
+  const p = (id, rotulo, pessoaNome, situacao = "presente", detalhe = {}, extra = {}) => ({ id, rotulo, pessoaNome, situacao, detalhe, ...extra });
+  const mp = (projetoId, data, turno, postos) => ({ projetoId, data, turno, status: "enviado", postos, veiculos: [] });
+  const lider = p("l", "Líder", "Lia", "presente", {}, { lider: true });
+  const mapas = [
+    mp("P601", "2026-11-03", "D", [lider, p("a", "Apoio", "Ana Souza", "falta", {}, { pessoaId: "c1" }), p("x", "Posto extra", "Rui", "ft", { quemFaltou: "Ana Souza", quemFaltouId: "c1" }, { pessoaId: "c9" })]),
+    mp("P601", "2026-11-05", "D", [lider, p("a", "Apoio", "ANA SOUZA", "falta", {}, { pessoaId: "c1" })]),
+    mp("P602", "2026-11-06", "N", [lider, p("a", "Apoio", "Beto", "falta"), p("x", "Posto extra", "Rui", "ft", { semFalta: true }, { pessoaId: "c9" })]),
+    mp("P602", "2026-11-07", "N", [lider, p("a", "Apoio", "beto", "falta")]),
+    mp("P604", "2026-11-08", "D", [lider, p("a", "Apoio", "Caio", "atraso")]),
+  ];
+  const res = consolidar(mapas, { de: "2026-11-01", ate: "2026-11-30" });
+  const r = rankingDoConsolidado(res);
+
+  test("projetos ordenados por quantidade; projeto sem falta/FT fica fora; a soma bate com os totais", () => {
+    expect(r.projetosFalta).toEqual([{ projetoId: "P601", qtd: 2, mapas: 2 }, { projetoId: "P602", qtd: 2, mapas: 2 }]);
+    expect(r.projetosFT.map((x) => [x.projetoId, x.qtd])).toEqual([["P601", 1], ["P602", 1]]);
+    expect(r.projetosFalta.reduce((s, x) => s + x.qtd, 0)).toBe(res.totais.falta);
+    expect(r.quemFalta.reduce((s, x) => s + x.qtd, 0)).toBe(res.totais.falta);
+  });
+  test("pessoa: junta pelo id do cadastro e, sem id, pelo nome sem diferença de maiúscula; empate vai para a ocorrência mais recente", () => {
+    expect(r.quemFalta.map((x) => [x.pessoa, x.qtd, x.ultima])).toEqual([["Beto", 2, "2026-11-07"], ["Ana Souza", 2, "2026-11-05"]]);
+    expect(r.quemFT).toEqual([{ pessoa: "Rui", pessoaId: "c9", qtd: 2, projetos: ["P601", "P602"], ultima: "2026-11-06" }]);
+    expect(r.pessoasComFalta).toBe(2); expect(r.pessoasComFT).toBe(1); expect(r.temAlgo).toBe(true);
+  });
+  test("respeita o filtro (Só FT não traz ranking de falta) e corta no top; sem falta nem FT, não há ranking", () => {
+    const soFt = rankingDoConsolidado(consolidar(mapas, { de: "2026-11-01", ate: "2026-11-30", ocorrencia: "ft" }));
+    expect(soFt.quemFalta).toEqual([]); expect(soFt.quemFT).toHaveLength(1);
+    expect(rankingDoConsolidado(res, { top: 1 }).quemFalta).toHaveLength(1);
+    expect(rankingDoConsolidado(res, { top: 1 }).pessoasComFalta).toBe(2);
+    expect(rankingDoConsolidado(consolidar(mapas, { de: "2026-11-08", ate: "2026-11-08" })).temAlgo).toBe(false);
+  });
+});

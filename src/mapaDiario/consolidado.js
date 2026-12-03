@@ -162,3 +162,35 @@ export function consolidar(mapas, filtros = {}) {
   const porProjeto = [...proj.entries()].map(([projetoId, v]) => ({ projetoId, ...v })).sort((a, b) => a.projetoId.localeCompare(b.projetoId));
   return { mapas: saida.map((s) => ({ ...s.mapa, liderNome: liderDoMapa(s.mapa), ocorrencias: s.linhas })), ocorrencias, totais, porProjeto, filtros: f };
 }
+
+// ── Ranking do período (Marcio, 02/12/2026) ──────────────────────────────────
+// Quem lidera as faltas e as FT: por projeto e por colaborador. Sai das MESMAS linhas do consolidado (mesmo filtro),
+// então a soma do ranking bate com os totais. Pessoa: pelo id do cadastro; sem id, pelo nome (sem acento/maiúscula).
+// Empate: quem teve a ocorrência mais recente vem antes; depois, ordem alfabética.
+export function rankingDoConsolidado(resultado, { top = 10 } = {}) {
+  const porProjeto = (campo) => (resultado.porProjeto || []).filter((p) => p[campo] > 0)
+    .map((p) => ({ projetoId: p.projetoId, qtd: p[campo], mapas: p.mapas }))
+    .sort((a, b) => b.qtd - a.qtd || a.projetoId.localeCompare(b.projetoId));
+  const porPessoa = (tipo) => {
+    const mapa = new Map();
+    for (const l of resultado.ocorrencias || []) {
+      if (l.tipo !== tipo) continue;
+      const nome = String(l.pessoa || "").trim();
+      if (!nome) continue;
+      const k = l.pessoaId ? `id:${l.pessoaId}` : `n:${norm(nome)}`;
+      const r = mapa.get(k) || { pessoa: nome, pessoaId: l.pessoaId || "", qtd: 0, projetos: [], ultima: "" };
+      r.qtd++;
+      if (!r.projetos.includes(l.projetoId)) r.projetos.push(l.projetoId);
+      if (String(l.data) > r.ultima) r.ultima = String(l.data);
+      mapa.set(k, r);
+    }
+    const lista = [...mapa.values()].sort((a, b) => b.qtd - a.qtd || b.ultima.localeCompare(a.ultima) || a.pessoa.localeCompare(b.pessoa, "pt-BR"));
+    return { lista: lista.slice(0, top), pessoas: lista.length, total: lista.reduce((s, r) => s + r.qtd, 0) };
+  };
+  const faltas = porPessoa("falta"), fts = porPessoa("ft");
+  return {
+    projetosFalta: porProjeto("falta"), projetosFT: porProjeto("ft"),
+    quemFalta: faltas.lista, pessoasComFalta: faltas.pessoas, quemFT: fts.lista, pessoasComFT: fts.pessoas,
+    temAlgo: faltas.total + fts.total > 0,
+  };
+}

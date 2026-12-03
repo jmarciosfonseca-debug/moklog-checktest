@@ -84,3 +84,17 @@ test("posto com saída antecipada mostra a saída e a cobertura no PDF", () => {
   const p = { rotulo: "Tático", pessoaNome: "Ana", saida: { motivo: "Mal súbito", hora: "14:30", coberturas: [{ tipo: "base", pessoaNome: "Beto", de: "14:30" }] } };
   expect(rotuloSaida(p)).toContain("cobertura: Beto (Base) das 14:30");
 });
+
+// ── Ranking e PDF enxuto (Marcio, 02/12/2026) ──
+test("o ranking vem logo depois dos números e antes do resumo por projeto; o 1º de cada lista é destacado", () => {
+  const h = html();
+  const iRank = h.indexOf("Ranking do período"), iKpi = h.indexOf("mk-kpis"), iOc = h.indexOf("<h2 class=\"mk-h2\">Ocorrências");
+  expect(iRank).toBeGreaterThan(iKpi); expect(iOc).toBeGreaterThan(iRank);
+  expect(h).toContain("Quem mais <b>faltou</b>"); expect(h).toContain("Quem mais fez <b>FT</b>");
+  expect((h.match(/mk-rk1/g) || []).length).toBeGreaterThanOrEqual(2);
+});
+test("PDF enxuto: sem listarOcorrencias a tabela de ocorrências não sai, mas números e ranking continuam", () => {
+  const h = html({}, { listarOcorrencias: false });
+  expect(h).not.toContain("<h2 class=\"mk-h2\">Ocorrências");
+  expect(h).toContain("Ranking do período"); expect(h).toContain("mk-kpis");
+});
