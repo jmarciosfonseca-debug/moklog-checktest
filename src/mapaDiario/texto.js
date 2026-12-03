@@ -19,6 +19,7 @@ const horarioDe = (p) => (p.horario ? ` (${hh(p.horario.inicio)}–${hh(p.horari
 
 import { plantoesAfastamento, linhaDesligamento } from "../equipeEventos";
 import { emAbertoDoMapa, linhaEmAberto } from "./emAberto";
+import { feriasDoMapa, linhaFerias } from "./feriasProximas";
 const afast = (n) => { const k = plantoesAfastamento(n); return k ? ` — *AFASTADO por ${k} plantões*` : ""; };
 
 // Linha do efetivo: posto em negrito; a exceção ganha emoji e a palavra em negrito.
@@ -76,6 +77,9 @@ export function montarTextoWhatsApp(mapa, { nomeProjeto = "", desligamentos = []
   blocos.push(eq);
   const exc = (mapa.postos || []).filter((p) => (p.situacao !== "presente" && linhaOcorrencia(p, mapa.postos)) || p.saida);
   blocos.push(["🚨 *FALTAS / ATRASOS / FT / TROCAS*", ...(exc.length ? exc.flatMap((p) => [linhaOcorrencia(p, mapa.postos), p.saida ? `🚪 *SAÍDA ANTECIPADA* — ${nomeDe(p)} (${p.rotulo}${horarioDe(p)}): ${rotuloSaida(p)}` : ""].filter(Boolean)) : ["✅ Sem ocorrências"])]);
+  // Quem está no plantão e sai de férias em até 15 dias (automático, em todo mapa até a saída).
+  const fer = feriasDoMapa(mapa);
+  if (fer.length) blocos.push(["🚩 *ATENÇÃO — FÉRIAS PRÓXIMAS*", ...fer.map((x) => `⚠️ ${linhaFerias(x)}`)]);
   const mat = mapa.material || { semAlteracao: true };
   const mexc = (mat.excecoes || []);
   const m = ["🧰 *MATERIAL (armamento, munição, rádios)*"];

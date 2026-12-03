@@ -1,6 +1,7 @@
 // Painel de Avisos — motor puro. Cada aviso é CALCULADO do estado atual das fontes: se o problema deixa de existir,
 // o aviso some sozinho (nada é gravado, nada fica "esquecido"). Fonte não lida (undefined) não gera aviso nem "tudo certo".
 import { AVISOS_CFG, CATEGORIAS, SEVERIDADES } from "./config";
+import { coberturaDefinida } from "../mapaDiario/feriasProximas";
 import { turnoVigente, dataBrasilia } from "../mapaDiario/painel";
 import { tqAlvoVigente, tqAlvoTimestamp } from "../iluminacaoTeste";
 import { horarioDoTurno } from "../mapaDiario/horarios";
@@ -205,7 +206,10 @@ const avisosFerias = ({ agora, equipes, cfg }) => {
       const ini = f.dataInicio ? diasEntre(hoje, f.dataInicio) : null;
       const ret = f.dataRetorno ? diasEntre(hoje, f.dataRetorno) : null;
       if (ini !== null && ini >= 0 && ini <= cfg.ferias.saidaDias) {
-        out.push(A({ id: `ferias-saida:${pid}:${f.colabId}:${f.dataInicio}`, tipo: "ferias", sev: ini <= 1 ? "atencao" : "info", projetoId: pid, titulo: `${nome} sai de férias ${quando(ini)}`, detalhe: [f.dataRetorno ? `Retorno previsto ${dataBR(f.dataRetorno)}` : "", f.cobertura ? `cobertura: ${f.cobertura}` : ""].filter(Boolean).join(" · "), desde: null }));
+        // 30 dias antes: aviso. A 15 dias: atenção, piscando, até a pessoa sair. A cobertura (ou a falta dela) vai sempre dita.
+        const perto = ini <= cfg.ferias.atencaoDias;
+        const cob = coberturaDefinida(f.cobertura);
+        out.push(A({ id: `ferias-saida:${pid}:${f.colabId}:${f.dataInicio}`, tipo: "ferias", sev: perto ? "atencao" : "info", pisca: perto, projetoId: pid, titulo: `${nome} sai de férias ${quando(ini)}${ini > 1 ? ` (${dataBR(f.dataInicio).slice(0, 5)})` : ""}`, detalhe: [f.dataRetorno ? `Retorno previsto ${dataBR(f.dataRetorno)}` : "", cob ? `cobertura: ${f.cobertura}` : "COBERTURA NÃO DEFINIDA"].filter(Boolean).join(" · "), desde: null }));
       } else if (ret !== null && ret >= 0 && ret <= cfg.ferias.retornoDias && (ini === null || ini <= 0)) {
         out.push(A({ id: `ferias-retorno:${pid}:${f.colabId}:${f.dataRetorno}`, tipo: "ferias", sev: "info", projetoId: pid, titulo: `${nome} volta de férias ${quando(ret)}`, detalhe: f.dataInicio ? `Férias desde ${dataBR(f.dataInicio)}` : "", desde: null }));
       }

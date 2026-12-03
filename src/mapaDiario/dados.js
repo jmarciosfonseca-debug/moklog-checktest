@@ -15,6 +15,7 @@ import { gravarSecaoEquipamentos, darBaixaEquipamento } from "../equipamentosSto
 import { afastamentoVigente, desligamentosRecentes } from "../equipeEventos";
 import { definirEncerrados, encerradosDe, comPostoEncerrado, semPostoEncerrado } from "./encerrados";
 import { semPostosEncerrados } from "./postos";
+import { proximaFeriasDe } from "./feriasProximas";
 
 const db = () => {
   const app = getApps()[0];
@@ -30,7 +31,7 @@ export async function loadColaboradores(pid, hojeISO) {
     .map((f) => f.colabId));
   return (d.colaboradores || [])
     .filter((c) => c.status === "ativo")
-    .map((c) => ({ id: c.id, nome: c.nome || "", cargo: c.cargo || "", turno: c.turno || "", emFerias: ferias.has(c.id), equipeLiderId: c.equipeLiderId || null, equipeLideresExtra: Array.isArray(c.equipeLideresExtra) ? c.equipeLideresExtra : [], afastamento: afastamentoVigente(c.historico, hojeISO) }))
+    .map((c) => ({ id: c.id, nome: c.nome || "", cargo: c.cargo || "", turno: c.turno || "", emFerias: ferias.has(c.id), proximaFerias: proximaFeriasDe(c.id, d.ferias, hojeISO), equipeLiderId: c.equipeLiderId || null, equipeLideresExtra: Array.isArray(c.equipeLideresExtra) ? c.equipeLideresExtra : [], afastamento: afastamentoVigente(c.historico, hojeISO) }))
     .sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR"));
 }
 

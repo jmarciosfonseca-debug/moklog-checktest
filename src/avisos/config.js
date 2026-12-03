@@ -12,7 +12,7 @@ export const AVISOS_CFG = {
   janelaPessoasH: 24,                               // falta, FT, troca, cobertura, posto vago, atraso, material e "mapa não enviado": só de plantões que começaram há ≤ 24 h; depois some (regra do Marcio, 12/10/2026)
   testeSemanal: { recenteDias: 2 },                 // teste semanal com novidade (comparado à semana anterior) aparece por até 2 dias; sem nada mais no painel, o último teste aparece sempre
   iluminacaoTeste: { criticoDias: 7 },              // teste quinzenal de iluminação pendente há ≥ 7 dias vira crítico
-  ferias: { saidaDias: 7, retornoDias: 3 },         // avisa saída nos próximos 7 dias e retorno nos próximos 3
+  ferias: { saidaDias: 30, atencaoDias: 15, retornoDias: 3 }, // saída: avisa 30 dias antes; a 15 dias vira atenção e pisca; retorno nos próximos 3
   janelaMapaMin: 60,                                // mesma janela da barra do Mapa de Equipe
   tickerMs: 5000,                                   // troca da manchete no painel recolhido
   tickerMax: 10,                                    // quantas manchetes (as mais importantes primeiro) entram na rotação

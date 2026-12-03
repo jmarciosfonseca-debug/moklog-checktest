@@ -48,7 +48,7 @@ export function PainelAvisosView({ avisos, contagem, carregando, falhas = [], of
   const linhaAviso = (a, comTopo) => (
     <button key={a.id} onClick={() => onAbrir && onAbrir(a)} data-testid="aviso" aria-label={`${ROTULO_SEV[a.sev]}: ${a.titulo}, ${nomeProj(a.projetoId)}`}
       style={{ display: "flex", alignItems: "flex-start", gap: 9, width: "100%", textAlign: "left", background: "transparent", border: "none", borderTop: comTopo ? `1px solid ${linha}` : "none", borderLeft: `3px solid ${COR[a.sev]}`, padding: "8px 4px 8px 9px", cursor: "pointer" }}>
-      <span style={{ display: "flex", fontSize: 16, color: COR[a.sev], marginTop: 1, flexShrink: 0 }}><Ico n={ICONE[a.tipo] || "alerta"} /></span>
+      <span style={{ display: "flex", fontSize: 16, color: COR[a.sev], marginTop: 1, flexShrink: 0, animation: a.pisca ? "mkAvisoPulso 1.1s ease-in-out infinite" : "none" }}><Ico n={ICONE[a.tipo] || "alerta"} /></span>
       <div style={{ flex: 1, minWidth: 0 }}>
         <div style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
           <span style={{ fontSize: 10.5, fontWeight: 800, color: txt2, background: dark ? "#2b3748" : "#e2e8f0", borderRadius: 5, padding: "1px 6px" }}>{a.projetoId}</span>

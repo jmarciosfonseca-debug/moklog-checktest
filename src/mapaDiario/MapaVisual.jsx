@@ -4,6 +4,7 @@ import { ocorrenciasDoMapa, detalheDoPosto, liderDoMapa } from "./consolidado";
 import { kmRodado, rotuloBaixa, rotuloCorrecaoKm, rotuloTrocaNoPlantao, semVeiculo } from "./modelo";
 import { fotoDaPessoa, iniciais } from "./fotos";
 import { emAbertoDoMapa, linhaEmAberto } from "./emAberto";
+import { feriasDoMapa, feriasDaPessoa, seloFerias } from "./feriasProximas";
 
 export const ESTILO = {
   presente: { cor: "#16a34a", ic: "✓", rot: "Presente" },
@@ -83,6 +84,7 @@ export default function MapaVisual({ mapa, dark, fotos = null, onPessoa = null }
                 <div style={{ fontSize: 10.5, fontWeight: 700, color: txt2, textTransform: "uppercase", letterSpacing: ".05em" }}>{p.rotulo || "Posto"}{p.horario ? ` · ${String(p.horario.inicio || "").replace(":", "h")}–${String(p.horario.fim || "").replace(":", "h")}` : ""}</div>
                 <div style={{ fontSize: 14, fontWeight: 800, color: txt, overflowWrap: "anywhere" }}>{(p.pessoaNome || "").trim() || "—"}</div>
                 {detalhe && <div style={{ fontSize: 11.5, color: txt2 }}>{detalhe}</div>}
+                {feriasDaPessoa(feriasDoMapa(mapa), p.pessoaId) && <div data-testid="posto-ferias" style={{ fontSize: 11.5, fontWeight: 800, color: "#d97706" }}>🚩 {seloFerias(feriasDaPessoa(feriasDoMapa(mapa), p.pessoaId))}{feriasDaPessoa(feriasDoMapa(mapa), p.pessoaId).cobertura ? ` · cobertura: ${feriasDaPessoa(feriasDoMapa(mapa), p.pessoaId).cobertura}` : " · cobertura não definida"}</div>}
               </div>
               <Pilula tipo={p.situacao || "presente"} />
             </div>
