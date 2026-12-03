@@ -35,6 +35,7 @@ export default function ConsolidadoMapas({ dark, nomeProj = (p) => p, projetos =
   const [ocorrencia, setOcorrencia] = useState("todos");
   const [colaborador, setColaborador] = useState("");
   const [detalhado, setDetalhado] = useState(false);
+  const [listar, setListar] = useState(false); // PDF enxuto por padrão: números + ranking; a lista de ocorrências é opção
   const [comFotos, setComFotos] = useState(true);
   const [gerando, setGerando] = useState(false);
   const [mapas, setMapas] = useState(null); // null = ainda não buscou
@@ -73,7 +74,7 @@ export default function ConsolidadoMapas({ dark, nomeProj = (p) => p, projetos =
       await Promise.all(pids.map(async (pid) => { try { fotos[pid] = await lerFotos(pid); } catch (e) { semFotos = true; } }));
     }
     try {
-      const modo = abrir(gerarConsolidadoMapasHTML({ resultado, nomeProj, projeto: projeto ? { id: projeto, name: "" } : null, detalhado, hoje: agora(), fotos }), `consolidado_mapa_equipe_${de}_${ate}.html`);
+      const modo = abrir(gerarConsolidadoMapasHTML({ resultado, nomeProj, projeto: projeto ? { id: projeto, name: "" } : null, detalhado, listarOcorrencias: listar, hoje: agora(), fotos }), `consolidado_mapa_equipe_${de}_${ate}.html`);
       setAviso([semFotos ? "Algumas fotos não carregaram: essas pessoas saíram com as iniciais." : "", modo === "download" ? "O navegador bloqueou a nova aba: o consolidado foi baixado como HTML. Abra o arquivo e toque em \"Imprimir / Salvar PDF\"." : ""].filter(Boolean).join(" "));
     } finally { setGerando(false); }
   };
@@ -132,6 +133,10 @@ export default function ConsolidadoMapas({ dark, nomeProj = (p) => p, projetos =
                 {t.mapas} mapa{t.mapas === 1 ? "" : "s"} concluído{t.mapas === 1 ? "" : "s"} · {t.falta} falta{t.falta === 1 ? "" : "s"} · {t.ft} FT
                 {mapas.length === 0 && <span style={{ color: txt2, fontWeight: 400 }}> — nenhum mapa concluído no período</span>}
               </div>
+              <div style={{ fontSize: 11.5, color: txt2 }}>O PDF sai enxuto: números, ranking de faltas e FT (projetos e colaboradores) e resumo por projeto.</div>
+              <label style={{ display: "flex", gap: 8, alignItems: "center", fontSize: 12, color: txt2 }}>
+                <input type="checkbox" data-testid="consolidado-listar" checked={listar} onChange={(ev) => setListar(ev.target.checked)} /> Listar cada ocorrência no PDF (data, posto, colaborador, detalhe)
+              </label>
               <label style={{ display: "flex", gap: 8, alignItems: "center", fontSize: 12, color: txt2 }}>
                 <input type="checkbox" checked={detalhado} onChange={(ev) => setDetalhado(ev.target.checked)} /> Detalhar cada mapa no PDF (efetivo, material, km, resumo)
               </label>
