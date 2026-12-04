@@ -77,7 +77,7 @@ function montarTelas(rg, calc, { local, fotos }) {
   // 1 · Capa
   // A moldura da capa toma a proporção da imagem do projeto (vista aérea), para a foto aparecer inteira, sem corte.
   const quadro = fotos.capa ? quadroDaCapa(fotos.capaProp) : null;
-  const periodo = equip.inicio && equip.hoje && equip.inicio.data !== equip.hoje.data ? `${br(equip.inicio.data)} a ${br(rg.hojeISO)}` : `até ${br(rg.hojeISO)}`;
+  const periodo = `${br(rg.inicioISO)} a ${br(rg.hojeISO)}`;
   tela("Capa", "", `  <div class="l">
     <img class="logo" src="{{LOGO}}" alt="Moked Security Consulting">
     <div class="k">Relatório geral do projeto</div>

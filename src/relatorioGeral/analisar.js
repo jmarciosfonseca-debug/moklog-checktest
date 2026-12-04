@@ -11,7 +11,10 @@ import { analisarEnergia } from "../relatorios/energiaRelatorio";
 import { consolidarRondas } from "../relatorios/rondaVirtualRelatorio";
 import { calcularMapaEquipe } from "../equipe/maturidade";
 
-export const JANELA_DIAS = 90;
+// Período do relatório (Marcio, 04/12/2026): desde o início da operação no aplicativo, maio de 2026, até hoje.
+export const INICIO_PADRAO = "2026-05-01";
+export const JANELA_DIAS = 90; // usado só quando a função é chamada sem período
+export const diasDesde = (inicioISO, hojeISO) => Math.max(1, Math.round((Date.parse(hojeISO) - Date.parse(inicioISO)) / 86400000) + 1);
 
 const lista = (v) => (Array.isArray(v) ? v.filter((x) => x && typeof x === "object") : []);
 // Data em ISO a partir de "aaaa-mm-dd…" ou "dd/mm/aaaa".
@@ -121,8 +124,9 @@ export function analisarEquipe({ pid, equipeDoc, hojeISO }) {
 // ── 3. Presença: mapas de equipe do período (faltas, FT, atrasos, postos vagos) ────────────────────────────────────
 export function analisarPresenca({ pid, mapas, hojeISO, dias = JANELA_DIAS }) {
   const de = somarDias(hojeISO, -dias), ate = somarDias(hojeISO, -1);
+  const per = `desde ${br(somarDias(de, 1))}`;
   const doPeriodo = lista(mapas).map((m) => ({ projetoId: pid, ...m, data: dia(m.data) })).filter((m) => m.data && m.data >= de && m.data <= ate);
-  if (!doPeriodo.some((m) => m.status === "enviado")) return { temDado: false, dias, de, ate, frases: [`Sem mapa de equipe enviado nos últimos ${dias} dias.`], quemFalta: [], quemFT: [] };
+  if (!doPeriodo.some((m) => m.status === "enviado")) return { temDado: false, dias, de, ate, frases: [`Sem mapa de equipe enviado ${per}.`], quemFalta: [], quemFT: [] };
   const r = consolidar(doPeriodo, { de, ate }), rk = tentar(() => rankingDoConsolidado(r, { top: 5 }), { quemFalta: [], quemFT: [] });
   const primeiro = doPeriodo.filter((m) => m.status === "enviado").map((m) => m.data).sort()[0];
   const diasCobertos = Math.max(1, Math.round((Date.parse(ate) - Date.parse(primeiro)) / 86400000) + 1);
@@ -138,6 +142,7 @@ export function analisarPresenca({ pid, mapas, hojeISO, dias = JANELA_DIAS }) {
 // ── 4. CCO e supervisão: acessos, intervalos, visitas, manutenção e ronda virtual ─────────────────────────────────
 export function analisarCCO({ project, acessoDoc, intervaloDoc, supervisaoDoc, manutencaoDoc, rondaDoc, hojeISO, agoraMs, dias = JANELA_DIAS }) {
   const de = somarDias(hojeISO, -dias);
+  const per = `desde ${br(somarDias(de, 1))}`;
   const noPeriodo = (docu) => lista(docu?.registros).map((r) => ({ ...r, dataISO: dia(r.data) })).filter((r) => r.dataISO && r.dataISO > de && r.dataISO <= hojeISO);
   const conta = (l, campo) => { const c = {}; l.forEach((r) => { const k = String(r[campo] || "").trim(); if (k) c[k] = (c[k] || 0) + 1; }); return Object.entries(c).sort((a, b) => b[1] - a[1]).map(([nome, n]) => ({ nome, n })); };
   const ac = noPeriodo(acessoDoc), it = noPeriodo(intervaloDoc), su = noPeriodo(supervisaoDoc), ma = noPeriodo(manutencaoDoc);
@@ -157,17 +162,18 @@ export function analisarCCO({ project, acessoDoc, intervaloDoc, supervisaoDoc, m
 
   const frases = [];
   if (ronda.usa && ronda.previstas) frases.push(`Ronda virtual: ${ronda.execucao ?? "—"}% de execução em ${pl(ronda.turnos, "turno")} — ${ronda.noHorario} no horário, ${ronda.atraso} com atraso e ${ronda.naoExec} não executadas.`);
-  else frases.push(ronda.usa ? `Ronda virtual sem turno registrado nos últimos ${dias} dias.` : "Ronda virtual: módulo ainda sem registro neste projeto.");
-  frases.push(supervisao.n ? `Supervisão: ${pl(supervisao.n, "visita registrada", "visitas registradas")} em ${dias} dias${supervisao.noturnas ? `, ${supervisao.noturnas} no período noturno` : ""}; a última foi em ${br(supervisao.ultima)}.` : supervisao.usa ? `Supervisão: nenhuma visita registrada nos últimos ${dias} dias.` : "Supervisão: sem registro de visita no aplicativo.");
-  frases.push(acessos.n ? `Acessos à CCO: ${pl(acessos.n, "entrada registrada", "entradas registradas")} em ${pl(acessos.diasComAcesso, "dia")}${acessos.empresas[0] ? `, a maior parte de ${acessos.empresas[0].nome}` : ""}.` : acessos.usa ? `Acessos à CCO: nenhuma entrada de terceiros nos últimos ${dias} dias.` : "Acessos à CCO: sem registro no aplicativo.");
+  else frases.push(ronda.usa ? `Ronda virtual sem turno registrado ${per}.` : "Ronda virtual: módulo ainda sem registro neste projeto.");
+  frases.push(supervisao.n ? `Supervisão: ${pl(supervisao.n, "visita registrada", "visitas registradas")} ${per}${supervisao.noturnas ? `, ${supervisao.noturnas} no período noturno` : ""}; a última foi em ${br(supervisao.ultima)}.` : supervisao.usa ? `Supervisão: nenhuma visita registrada ${per}.` : "Supervisão: sem registro de visita no aplicativo.");
+  frases.push(acessos.n ? `Acessos à CCO: ${pl(acessos.n, "entrada registrada", "entradas registradas")} em ${pl(acessos.diasComAcesso, "dia")}${acessos.empresas[0] ? `, a maior parte de ${acessos.empresas[0].nome}` : ""}.` : acessos.usa ? `Acessos à CCO: nenhuma entrada de terceiros ${per}.` : "Acessos à CCO: sem registro no aplicativo.");
   if (intervalos.n) frases.push(`Intervalos da CCO: ${pl(intervalos.n, "registro")} em ${pl(intervalos.dias, "dia")}${faixaHora ? `; a saída mais comum é na faixa das ${faixaHora}` : ""}.`);
   if (manutencao.n) frases.push(`Manutenção técnica: ${pl(manutencao.n, "atendimento")}, ${manutencao.concluidas} concluídos${manutencao.pendentes ? ` e ${manutencao.pendentes} em aberto` : ""}.`);
-  return { dias, acessos, intervalos, supervisao, manutencao, ronda, frases, temDado: acessos.usa || intervalos.usa || supervisao.usa || manutencao.usa || ronda.usa };
+  return { dias, per, acessos, intervalos, supervisao, manutencao, ronda, frases, temDado: acessos.usa || intervalos.usa || supervisao.usa || manutencao.usa || ronda.usa };
 }
 
 // ── 5. Sistemas e ocorrências ────────────────────────────────────────────────────────────────────────────────────
 export function analisarOcorrencias({ pid, ctmk, keyDoc, periDoc, rondasDoc, energiaDoc, ambulancias, sinistroDoc, hojeISO, agoraMs, dias = JANELA_DIAS }) {
   const de = somarDias(hojeISO, -dias);
+  const per = `desde ${br(somarDias(de, 1))}`;
   const en = tentar(() => analisarEnergia(lista(energiaDoc?.eventos), new Date(agoraMs)), null);
   const quedasP = en ? en.quedas.filter((e) => dia(e.inicioQueda) > de) : [];
   const minutos = (e) => (e.fimQueda ? Math.max(0, Math.round((Date.parse(e.fimQueda) - Date.parse(e.inicioQueda)) / 60000)) : null);
@@ -183,7 +189,7 @@ export function analisarOcorrencias({ pid, ctmk, keyDoc, periDoc, rondasDoc, ene
   const sistemas = { ctmk: { aplica: !!ctmk, offline: !!ctmk && ctmk.status === "offline", diasOff: off }, key: { aplica: !!keyDoc, falhas: keyP.length, abertas: keyReg.filter((r) => !r.horaFim).length }, perimetro: { zonasRuins: zonas } };
   const hm = (m) => (m >= 60 ? `${Math.floor(m / 60)}h${String(m % 60).padStart(2, "0")}` : `${m} min`);
   const frases = [];
-  frases.push(energia.n ? `Energia: ${pl(energia.n, "queda")} em ${dias} dias, somando ${hm(energia.minutos)} sem fornecimento${energia.comGerador ? `; o gerador assumiu em ${energia.comGerador}` : ""}.` : energia.usa ? `Energia: nenhuma queda nos últimos ${dias} dias (última há ${energia.diasDesdeUltima} dias).` : "Energia: sem ocorrência registrada no aplicativo.");
+  frases.push(energia.n ? `Energia: ${pl(energia.n, "queda")} ${per}, somando ${hm(energia.minutos)} sem fornecimento${energia.comGerador ? `; o gerador assumiu em ${energia.comGerador}` : ""}.` : energia.usa ? `Energia: nenhuma queda ${per} (última há ${energia.diasDesdeUltima} dias).` : "Energia: sem ocorrência registrada no aplicativo.");
   if (sistemas.ctmk.aplica) frases.push(sistemas.ctmk.offline ? `CTMK fora do ar há ${pl(off, "dia")}.` : "CTMK no ar.");
   if (sistemas.key.aplica) frases.push(sistemas.key.falhas || sistemas.key.abertas ? `KeyAccess: ${pl(sistemas.key.falhas, "falha registrada", "falhas registradas")} no período${sistemas.key.abertas ? `, ${sistemas.key.abertas} ainda em aberto` : ", todas encerradas"}.` : "KeyAccess sem falha no período.");
   if (zonas) frases.push(`Perímetro: ${pl(zonas, "zona")} com problema no último teste.`);
@@ -229,12 +235,13 @@ function montarSIS({ pid, project, history, computeHealth, docs, ctmk, hojeISO, 
 }
 
 // ── Relatório completo ──────────────────────────────────────────────────────────────────────────────────────────
-export function analisarProjeto({ pid, project, history, computeHealth, docs = {}, ctmk = null, risco = null, riscoSerie = [], hojeISO, agoraMs }) {
+export function analisarProjeto({ pid, project, history, computeHealth, docs = {}, ctmk = null, risco = null, riscoSerie = [], hojeISO, agoraMs, inicioISO = INICIO_PADRAO }) {
+  const dias = diasDesde(inicioISO, hojeISO);
   const equip = analisarEquipamentos({ project, history, computeHealth });
   const equipe = analisarEquipe({ pid, equipeDoc: docs.equipeDoc, hojeISO });
-  const presenca = analisarPresenca({ pid, mapas: docs.mapas, hojeISO });
-  const cco = analisarCCO({ project, acessoDoc: docs.acessoDoc, intervaloDoc: docs.intervaloDoc, supervisaoDoc: docs.supervisaoDoc, manutencaoDoc: docs.manutencaoDoc, rondaDoc: docs.rondaDoc, hojeISO, agoraMs });
-  const ocorr = analisarOcorrencias({ pid, ctmk, keyDoc: docs.keyDoc, periDoc: docs.periDoc, rondasDoc: docs.rondasDoc, energiaDoc: docs.energiaDoc, ambulancias: docs.ambulancias, sinistroDoc: docs.sinistroDoc, hojeISO, agoraMs });
+  const presenca = analisarPresenca({ pid, mapas: docs.mapas, hojeISO, dias });
+  const cco = analisarCCO({ project, acessoDoc: docs.acessoDoc, intervaloDoc: docs.intervaloDoc, supervisaoDoc: docs.supervisaoDoc, manutencaoDoc: docs.manutencaoDoc, rondaDoc: docs.rondaDoc, hojeISO, agoraMs, dias });
+  const ocorr = analisarOcorrencias({ pid, ctmk, keyDoc: docs.keyDoc, periDoc: docs.periDoc, rondasDoc: docs.rondasDoc, energiaDoc: docs.energiaDoc, ambulancias: docs.ambulancias, sinistroDoc: docs.sinistroDoc, hojeISO, agoraMs, dias });
   const riscoA = analisarRisco({ risco, serie: riscoSerie, equip });
   const sis = montarSIS({ pid, project, history, computeHealth, docs, ctmk, hojeISO, agoraMs, equipe });
   const followups = lista(docs.followupsDoc?.registros);
@@ -265,8 +272,8 @@ export function analisarProjeto({ pid, project, history, computeHealth, docs = {
   if (typeof equipe.treinadosPct === "number" && equipe.treinadosPct >= 85) add(conquistas, "Equipe capacitada", `${equipe.treinadosPct}% com treinamento ou reciclagem em dia.`);
   if (presenca.temDado && presenca.envioPct >= 90) add(conquistas, "Rotina documentada", `${presenca.envioPct}% dos mapas de plantão enviados no período.`);
   if (cco.ronda.execucao != null && cco.ronda.execucao >= 90) add(conquistas, "Ronda virtual cumprida", `${cco.ronda.execucao}% das rondas previstas foram executadas.`);
-  if (cco.supervisao.n >= 3) add(conquistas, "Supervisão presente", `${cco.supervisao.n} visitas registradas em ${cco.dias} dias.`);
-  if (ocorr.sinistro.registrado && !ocorr.sinistro.noPeriodo) add(conquistas, "Sem sinistro no período", "Nenhum sinistro registrado nos últimos 90 dias.");
+  if (cco.supervisao.n >= 3) add(conquistas, "Supervisão presente", `${cco.supervisao.n} visitas registradas ${cco.per}.`);
+  if (ocorr.sinistro.registrado && !ocorr.sinistro.noPeriodo) add(conquistas, "Sem sinistro no período", "Nenhum sinistro registrado no período do relatório.");
   if (riscoA.temDado && riscoA.hoje.nivel === 1) add(conquistas, "Risco baixo", "A análise de risco está no menor nível.");
 
   equip.cronicos.slice(0, 3).forEach((r) => add(evolucoes, r.nome, `Fora de operação há ${r.seguidos} testes seguidos, desde ${br(r.desde)}.`));
@@ -281,5 +288,5 @@ export function analisarProjeto({ pid, project, history, computeHealth, docs = {
   if (ocorr.sistemas.perimetro.zonasRuins) add(evolucoes, "Perímetro", `${pl(ocorr.sistemas.perimetro.zonasRuins, "zona")} com problema no último teste.`);
   if (cco.supervisao.usa && cco.supervisao.diasSemVisita != null && cco.supervisao.diasSemVisita > 30) add(evolucoes, "Supervisão", `Última visita registrada há ${cco.supervisao.diasSemVisita} dias.`);
 
-  return { pid, nome: project?.name || pid, hojeISO, janela: JANELA_DIAS, equip, equipe, presenca, cco, ocorr, risco: riscoA, sis, tratativas, coleta, registros, fontesAtivas, conquistas: conquistas.slice(0, 6), evolucoes: evolucoes.slice(0, 6) };
+  return { pid, nome: project?.name || pid, hojeISO, inicioISO, janela: dias, equip, equipe, presenca, cco, ocorr, risco: riscoA, sis, tratativas, coleta, registros, fontesAtivas, conquistas: conquistas.slice(0, 6), evolucoes: evolucoes.slice(0, 6) };
 }

@@ -47,7 +47,7 @@ for (let d = 1; d <= 60; d++) for (const turno of ["D", "N"]) {
     ...(d % 15 === 0 && turno === "D" ? [posto("VSPP Apoio (FT)", "c6", "Fábio Nunes", "ft")] : [])] });
 }
 const DOCS = { equipeDoc: EQUIPE, mapas: MAPAS,
-  acessoDoc: { registros: [{ data: mais(HOJE, -3), nome: "Téc. João", empresa: "Seventh" }, { data: mais(HOJE, -10), nome: "Téc. Rui", empresa: "Seventh" }, { data: mais(HOJE, -40), nome: "Maria", empresa: "Administração" }, { data: mais(HOJE, -200), nome: "Antigo", empresa: "Fora" }] },
+  acessoDoc: { registros: [{ data: mais(HOJE, -3), nome: "Téc. João", empresa: "Seventh" }, { data: mais(HOJE, -10), nome: "Téc. Rui", empresa: "Seventh" }, { data: mais(HOJE, -40), nome: "Maria", empresa: "Administração" }, { data: "2026-03-10", nome: "Antigo", empresa: "Fora" }, { data: "2026-05-20", nome: "Maio", empresa: "Elevadores" }] },
   intervaloDoc: { registros: [{ data: mais(HOJE, -1), turno: "diurno", colaboradores: [{ id: "c3", nome: "Carla", intervalos: { almoco: { saida: "12:05", retorno: "13:00" } } }] }, { data: mais(HOJE, -2), turno: "diurno", colaboradores: [{ id: "c3", nome: "Carla", intervalos: { almoco: { saida: "12:10", retorno: "13:05" } } }] }] },
   supervisaoDoc: { registros: [{ data: mais(HOJE, -5), supervisor: "Paulo", turno: "noturno", equipamentos: [] }, { data: mais(HOJE, -25), supervisor: "Paulo", turno: "diurno", equipamentos: [{ acao: "trocado" }] }, { data: mais(HOJE, -50), supervisor: "Rita", turno: "diurno" }] },
   manutencaoDoc: { registros: [{ data: mais(HOJE, -4), empresa: "Seventh", sistema: "CFTV", status: "concluida" }, { data: mais(HOJE, -9), empresa: "Seventh", sistema: "Cancelas", status: "pendente" }] },
@@ -90,7 +90,8 @@ describe("Relatório Geral — análise", () => {
   });
 
   test("CCO: conta só o período e nomeia quem mais acessou", () => {
-    expect(rg.cco.acessos.n).toBe(3); expect(rg.cco.acessos.empresas[0]).toEqual({ nome: "Seventh", n: 2 });
+    expect(rg.cco.acessos.n).toBe(4); // conta desde maio/2026; o registro de março fica fora
+    expect(rg.inicioISO).toBe("2026-05-01"); expect(rg.cco.frases.join(" ")).toContain("desde 01/05/2026"); expect(rg.cco.acessos.empresas[0]).toEqual({ nome: "Seventh", n: 2 });
     expect(rg.cco.supervisao.n).toBe(3); expect(rg.cco.supervisao.ultima).toBe("2026-11-29"); expect(rg.cco.supervisao.noturnas).toBe(1);
     expect(rg.cco.intervalos.faixaHora).toBe("12h"); expect(rg.cco.manutencao.pendentes).toBe(1);
   });

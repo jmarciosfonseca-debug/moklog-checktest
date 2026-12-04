@@ -20,7 +20,7 @@ const FONTES = [["Barlow", 400, "barlow-latin-400-normal.woff2"], ["Barlow", 500
 export async function coletarDocs(pid) {
   const [equipeDoc, mapas, rondaDoc, keyDoc, periDoc, rondasDoc, energiaDoc, ambulancias, sinistroDoc, followupsDoc, intervaloDoc, supervisaoDoc, acessoDoc, manutencaoDoc, ilumDoc] = await Promise.all([
     ler("equipes", pid),
-    carregarEncerrados(pid).catch(() => null).then(() => getDocs(query(collection(db(), "equipes", pid, "mapas"), orderBy("data", "desc"), limit(200)))).then((s) => s.docs.map((d) => semPostosEncerrados({ projetoId: pid, ...d.data() }))).catch(() => []),
+    carregarEncerrados(pid).catch(() => null).then(() => getDocs(query(collection(db(), "equipes", pid, "mapas"), orderBy("data", "desc"), limit(1500)))).then((s) => s.docs.map((d) => semPostosEncerrados({ projetoId: pid, ...d.data() }))).catch(() => []),
     ler("cco_ronda", pid), ler("keyaccess_falhas", pid), ler("perimetral", pid),
     PERIMETRAL_VIA_RONDAS.includes(pid) ? ler("rondas", pid) : Promise.resolve(null),
     ler("energia_ocorrencias", pid),
