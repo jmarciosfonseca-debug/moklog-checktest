@@ -4,6 +4,7 @@
 // Modo E do kit (resultado do período) com o tom do modo B (cliente ativo: conquista e evolução, sem "falha" gratuita).
 import { br, brCurta } from "./analisar";
 import { corFaixa, nomeFaixa, ROTULOS_PLANO } from "./sisMais";
+import { CSS_INTERACOES, SCRIPT_INTERACOES, htmlInteracoes, MAPA_APP, APP_URL } from "./interacoes";
 
 const esc = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const pl = (q, s, p = s + "s") => `${q} ${q === 1 ? s : p}`;
@@ -67,9 +68,12 @@ function grafico(serie) {
   const piorI = vs.indexOf(Math.min(...vs)); if (!marcas.includes(piorI)) marcas.push(piorI);
   const rot = marcas.map((i) => `<circle cx="${x(i).toFixed(1)}" cy="${y(serie[i].pct).toFixed(1)}" r="8" fill="#fff" stroke="${corFaixa(serie[i].pct)}" stroke-width="4"/><text x="${Math.min(W - R - 30, Math.max(L + 30, x(i))).toFixed(1)}" y="${(y(serie[i].pct) - 16).toFixed(1)}" text-anchor="middle" font-family="Barlow Condensed,Arial" font-weight="700" font-size="26" fill="#15181E">${serie[i].pct}%</text>`).join("");
   const eixo = marcas.sort((a, b) => a - b).map((i) => `<text x="${Math.min(W - R - 28, Math.max(L + 28, x(i))).toFixed(1)}" y="${H - 14}" text-anchor="middle" font-family="Barlow,Arial" font-size="17" fill="#5E6470">${brCurta(serie[i].data)}</text>`).join("");
-  return `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Evolução do teste semanal">${grade}<polygon points="${area}" fill="rgba(193,18,31,.07)"/><polyline points="${pts}" fill="none" stroke="#C1121F" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/>${rot}${eixo}</svg>`;
+  const larg = serie.length > 1 ? (W - L - R) / (serie.length - 1) : W - L - R;
+  const dica = (s, i) => [br(s.data), `${s.pct}% dos itens operantes`, `${s.inop || 0} inop. e ${s.parcial || 0} parciais`, i ? (s.pct === serie[i - 1].pct ? "igual ao teste anterior" : `${s.pct > serie[i - 1].pct ? "▲ +" : "▼ "}${s.pct - serie[i - 1].pct} pontos sobre o anterior`) : "primeiro teste guardado"].join("|");
+  const toque = serie.map((s, i) => `<g class="rg-hit" data-tip="${esc(dica(s, i))}"><rect x="${(x(i) - larg / 2).toFixed(1)}" y="${T}" width="${larg.toFixed(1)}" height="${H - T - B}" fill="transparent"/><line x1="${x(i).toFixed(1)}" x2="${x(i).toFixed(1)}" y1="${T}" y2="${H - B}" stroke="#15181E" stroke-width="1.5" stroke-dasharray="4 4"/><circle cx="${x(i).toFixed(1)}" cy="${y(s.pct).toFixed(1)}" r="8" fill="${corFaixa(s.pct)}" stroke="#fff" stroke-width="3"/></g>`).join("");
+  return `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Evolução do teste semanal">${grade}<polygon points="${area}" fill="rgba(193,18,31,.07)"/><polyline points="${pts}" fill="none" stroke="#C1121F" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/>${rot}${eixo}${toque}</svg>`;
 }
-const ranking = (linhas, cor, vazio) => (linhas.length ? `<div class="rg-rank">${linhas.map((r, i) => `<div class="rg-row${i === 0 ? " top" : ""}" style="--c:${cor}"><i>${i + 1}</i><span>${esc(r.nome)}</span><u><s style="width:${Math.max(6, Math.round((r.n / linhas[0].n) * 100))}%"></s></u><b>${r.n}</b></div>`).join("")}</div>` : `<p class="rg-vazio">${esc(vazio)}</p>`);
+const ranking = (linhas, cor, vazio) => (linhas.length ? `<div class="rg-rank">${linhas.map((r, i) => `<div class="rg-row${i === 0 ? " top" : ""}" style="--c:${cor}"${r.ultima ? ` data-tip="${esc(String(r.nome).replace(/\|/g, " "))}|${r.n} no período|última em ${br(r.ultima)}"` : ""}><i>${i + 1}</i><span>${esc(r.nome)}</span><u><s style="width:${Math.max(6, Math.round((r.n / linhas[0].n) * 100))}%"></s></u><b>${r.n}</b></div>`).join("")}</div>` : `<p class="rg-vazio">${esc(vazio)}</p>`);
 const kpi = (valor, rotulo, nota, cor, un = "") => `<div class="rg-kpi" style="--c:${cor}"><b>${esc(valor)}${un ? `<small>${esc(un)}</small>` : ""}</b><span>${esc(rotulo)}</span>${nota ? `<em>${esc(nota)}</em>` : ""}</div>`;
 const pontos = (frases, de = 1, icone = null) => frases.map((f, i) => `<div class="pt" data-step="${de + i}"><i>${icone || i + 1}</i><div>${esc(f)}</div></div>`).join("");
 const somarISO = (iso, q) => { const d = new Date(iso + "T12:00:00Z"); d.setUTCDate(d.getUTCDate() + q); return d.toISOString().slice(0, 10); };
@@ -91,8 +95,8 @@ export function caixa(prop, maxW, maxH) {
 function barrasMes(meses) {
   const W = 500, H = 210, B = 30, T = 22, n = meses.length, max = Math.max(1, ...meses.map((m) => Math.max(m.falta, m.ft)));
   const passo = (W - 10) / n, lb = Math.min(26, passo * 0.32), y = (v) => T + (1 - v / max) * (H - T - B);
-  const barra = (x, v, cor) => `<rect x="${x.toFixed(1)}" y="${y(v).toFixed(1)}" width="${lb.toFixed(1)}" height="${Math.max(v ? 3 : 0, H - B - y(v)).toFixed(1)}" rx="3" fill="${cor}"/>${v ? `<text x="${(x + lb / 2).toFixed(1)}" y="${(y(v) - 6).toFixed(1)}" text-anchor="middle" font-family="Barlow Condensed,Arial" font-weight="700" font-size="18" fill="#15181E">${v}</text>` : ""}`;
-  const cols = meses.map((m, i) => { const c = 5 + passo * i + passo / 2; return barra(c - lb - 2, m.falta, "#C1121F") + barra(c + 2, m.ft, "#2B303A") + `<text x="${c.toFixed(1)}" y="${H - 8}" text-anchor="middle" font-family="Barlow,Arial" font-size="${n > 8 ? 13 : 16}" fill="#5E6470">${esc(m.rotulo)}</text>`; }).join("");
+  const barra = (x, v, cor, tipTxt) => `<rect data-tip="${esc(tipTxt)}" x="${x.toFixed(1)}" y="${y(v).toFixed(1)}" width="${lb.toFixed(1)}" height="${Math.max(v ? 3 : 0, H - B - y(v)).toFixed(1)}" rx="3" fill="${cor}"/>${v ? `<text x="${(x + lb / 2).toFixed(1)}" y="${(y(v) - 6).toFixed(1)}" text-anchor="middle" font-family="Barlow Condensed,Arial" font-weight="700" font-size="18" fill="#15181E">${v}</text>` : ""}`;
+  const cols = meses.map((m, i) => { const c = 5 + passo * i + passo / 2; const t = `${m.rotulo}|${pl(m.falta, "falta")}|${pl(m.ft, "folga trabalhada", "folgas trabalhadas")}${m.atraso ? `|${pl(m.atraso, "atraso")}` : ""}`; return barra(c - lb - 2, m.falta, "#C1121F", t) + barra(c + 2, m.ft, "#2B303A", t) + `<text x="${c.toFixed(1)}" y="${H - 8}" text-anchor="middle" font-family="Barlow,Arial" font-size="${n > 8 ? 13 : 16}" fill="#5E6470">${esc(m.rotulo)}</text>`; }).join("");
   return `<svg viewBox="0 0 ${W} ${H}" style="display:block;width:100%;height:auto" role="img" aria-label="Faltas e folgas trabalhadas por mês"><line x1="5" x2="${W - 5}" y1="${H - B}" y2="${H - B}" stroke="#D5D9E0"/>${cols}</svg><div class="rg-leg"><span><i style="background:#C1121F"></i>Faltas</span><span><i style="background:#2B303A"></i>FT</span></div>`;
 }
 
@@ -101,10 +105,34 @@ function barrasValor(meses, { W = 900, H = 300 } = {}) {
   const B = 34, T = 44, n = meses.length, max = Math.max(1, ...meses.map((m) => m.v)), passo = (W - 10) / n, lb = Math.min(64, passo * 0.56), y = (v) => T + (1 - v / max) * (H - T - B);
   const maiorI = meses.reduce((b, m, i) => (m.v > meses[b].v ? i : b), 0);
   const cols = meses.map((m, i) => { const c = 5 + passo * i + passo / 2, alto = Math.max(m.v ? 4 : 0, H - B - y(m.v)), cor = m.v && i === maiorI ? "#C1121F" : "#2B303A";
-    return `<rect x="${(c - lb / 2).toFixed(1)}" y="${y(m.v).toFixed(1)}" width="${lb.toFixed(1)}" height="${alto.toFixed(1)}" rx="5" fill="${m.v ? cor : "#D5D9E0"}"/><text x="${c.toFixed(1)}" y="${(y(m.v) - (m.sub ? 26 : 8)).toFixed(1)}" text-anchor="middle" font-family="Barlow Condensed,Arial" font-weight="700" font-size="26" fill="${cor}">${m.v}</text>${m.sub ? `<text x="${c.toFixed(1)}" y="${(y(m.v) - 8).toFixed(1)}" text-anchor="middle" font-family="Barlow,Arial" font-size="15" fill="#5E6470">${esc(m.sub)}</text>` : ""}<text x="${c.toFixed(1)}" y="${H - 9}" text-anchor="middle" font-family="Barlow,Arial" font-size="17" fill="#5E6470">${esc(m.rotulo)}</text>`; }).join("");
+    return `<rect data-tip="${esc(m.tip || `${m.rotulo}|${m.v}`)}" x="${(c - lb / 2).toFixed(1)}" y="${y(m.v).toFixed(1)}" width="${lb.toFixed(1)}" height="${alto.toFixed(1)}" rx="5" fill="${m.v ? cor : "#D5D9E0"}"/><text x="${c.toFixed(1)}" y="${(y(m.v) - (m.sub ? 26 : 8)).toFixed(1)}" text-anchor="middle" font-family="Barlow Condensed,Arial" font-weight="700" font-size="26" fill="${cor}">${m.v}</text>${m.sub ? `<text x="${c.toFixed(1)}" y="${(y(m.v) - 8).toFixed(1)}" text-anchor="middle" font-family="Barlow,Arial" font-size="15" fill="#5E6470">${esc(m.sub)}</text>` : ""}<text x="${c.toFixed(1)}" y="${H - 9}" text-anchor="middle" font-family="Barlow,Arial" font-size="17" fill="#5E6470">${esc(m.rotulo)}</text>`; }).join("");
   return `<svg viewBox="0 0 ${W} ${H}" style="display:block;width:100%;height:auto" role="img"><line x1="5" x2="${W - 5}" y1="${H - B}" y2="${H - B}" stroke="#D5D9E0"/>${cols}</svg>`;
 }
 const hmin = (m) => (m >= 60 ? `${Math.floor(m / 60)}h${String(m % 60).padStart(2, "0")}` : `${m} min`);
+
+// Universo do projeto (tecla U): cada rotina vira um ponto com o número de hoje. g: pr (proteção) · pe (pessoas) · op (operação).
+export function montarUniverso(rg, calc) {
+  const { equip, equipe, presenca, cco, ocorr, risco, tratativas } = rg, U = [];
+  const st = (v, bom, meio) => (typeof v !== "number" ? "nt" : v >= bom ? "ok" : v >= meio ? "at" : "cr");
+  const por = (g, nome, valor, estado, linhas) => U.push({ g, nome, valor: String(valor), st: estado, linhas: linhas.filter(Boolean).slice(0, 3) });
+  if (equip.hoje) por("pr", "Teste semanal", `${equip.hoje.pct}%`, st(equip.hoje.pct, 90, 70), [equip.frases[0], `${pl((equip.abertos || []).length, "item", "itens")} fora de operação hoje.`]);
+  if (risco.temDado) por("pr", "Análise de risco", cap(String(risco.hoje.label).toLowerCase()), risco.hoje.nivel <= 1 ? "ok" : risco.hoje.nivel === 2 ? "at" : "cr", risco.frases.slice(0, 2));
+  if (ocorr.energia.usa) por("pr", "Energia", ocorr.energia.n, ocorr.energia.n ? "at" : "ok", [ocorr.frases[0]]);
+  const sistemas = ocorr.frases.filter((f) => /CTMK|KeyAccess|Perímetro/.test(f));
+  if (sistemas.length) por("pr", "Sistemas", ocorr.sistemas.ctmk.offline ? "Fora" : ocorr.sistemas.key.abertas ? ocorr.sistemas.key.abertas : "OK", ocorr.sistemas.ctmk.offline ? "cr" : ocorr.sistemas.key.abertas || ocorr.sistemas.perimetro.zonasRuins ? "at" : "ok", sistemas);
+  if (equipe.temDado) por("pe", "Equipe", equipe.ativos, equipe.previsto && equipe.ativos < equipe.previsto ? "at" : "ok", equipe.frases.slice(0, 2));
+  if (presenca.temDado) por("pe", "Faltas", presenca.faltas, "nt", [presenca.frases[0], presenca.quemFalta[0] ? `Quem mais faltou: ${presenca.quemFalta[0].nome} (${presenca.quemFalta[0].n}).` : ""]);
+  if (typeof equipe.treinadosPct === "number") por("pe", "Treinamento", `${equipe.treinadosPct}%`, st(equipe.treinadosPct, 85, 60), [equipe.frases.find((f) => /treinamento/.test(f))]);
+  if (typeof equipe.turnover === "number") por("pe", "Rotatividade", `${Math.round(equipe.turnover)}%`, equipe.turnover <= 15 ? "ok" : equipe.turnover <= 30 ? "at" : "cr", [equipe.frases.find((f) => /rotatividade/.test(f))]);
+  if (presenca.temMapas) por("op", "Mapa de equipe", `${presenca.envioPct}%`, st(presenca.envioPct, 90, 70), [presenca.frases.find((f) => /Mapas de equipe/.test(f))]);
+  if (cco.ronda.execucao != null) por("op", "Ronda virtual", `${cco.ronda.execucao}%`, st(cco.ronda.execucao, 90, 70), [cco.frases[0]]);
+  if (cco.supervisao.usa) por("op", "Supervisão", cco.supervisao.n, cco.supervisao.n ? "ok" : "at", [cco.frases.find((f) => /^Supervisão/.test(f))]);
+  if (cco.acessos.usa) por("op", "Acessos à CCO", cco.acessos.n, "nt", [cco.frases.find((f) => /^Acessos/.test(f))]);
+  if (equip.cadencia) por("op", "Semanas com teste", `${equip.cadencia.feitas}/${equip.cadencia.esperadas}`, equip.cadencia.feitas === equip.cadencia.esperadas ? "ok" : "at", [`Teste semanal feito em ${equip.cadencia.feitas} de ${equip.cadencia.esperadas} semanas desde ${br(equip.cadencia.desde)}.`]);
+  if (tratativas && tratativas.total) por("op", "Tratativas", tratativas.comRegistro, "nt", [`${tratativas.comRegistro} de ${pl(tratativas.total, "pendência")} com tratativa registrada.`]);
+  if (!U.length && calc) por("pr", "SIS⁺", `${calc.geral}%`, st(calc.geral, 86, 61), ["Índice geral do projeto hoje."]);
+  return U;
+}
 
 // ── Telas ────────────────────────────────────────────────────────────────────────────────────────────────────────
 function montarTelas(rg, calc, { local, fotos, empresa, mapaDesenho }) {
@@ -135,7 +163,7 @@ function montarTelas(rg, calc, { local, fotos, empresa, mapaDesenho }) {
     </div>
   </div>
   <div class="r">
-    <div class="tilt" id="coverTilt"${quadro ? ` style="width:${quadro.w}px;height:${quadro.h}px"` : ""}>
+    <div class="tilt${quadro ? " rg-capa" : ""}" id="coverTilt"${quadro ? ` style="width:${quadro.w}px;height:${quadro.h}px;--cp:${quadro.w}/${quadro.h}"` : ""}>
       ${fotos.capa ? `<div class="ph" data-lb="${esc(rg.nome)}"><img src="${fotos.capa}" alt="${esc(rg.nome)}"${quadro ? "" : ' style="object-fit:contain;background:#0F1115"'}></div>` : '<div class="ph"></div>'}
       <div class="badge"><b>${rg.registros.toLocaleString("pt-BR")}</b><span>registros analisados</span></div>
       <div class="cvsis"${quadro ? ` style="top:-215px;right:-${Math.max(0, Math.min(90, 1880 - (1410 + quadro.w / 2)))}px"` : ""}><div class="sis big" style="--s:280px" data-sis-v="${g}" data-sis-label="Hoje"></div></div>
@@ -161,10 +189,10 @@ ${sumario.map(([h, p, alvo], i) => `    <div class="ag" data-go-title="${esc(alv
       ["Postos por plantão", equipe.postos && (equipe.postos.D.length || equipe.postos.N.length) ? `${equipe.postos.D.length} de dia · ${equipe.postos.N.length} à noite` : ""], ["Efetivo", equipe.temDado ? pl(equipe.ativos, "pessoa") : ""]].filter(([, v]) => v !== "" && v != null);
     tela("O condomínio", "00 · O condomínio", `  <h1>${esc(rg.nome)}: <em>o que está sob proteção.</em></h1>
   <div class="mid" style="display:grid;grid-template-columns:${cx.w}px 1fr;gap:48px;align-items:start;margin-top:30px">
-    <div class="ph" style="width:${cx.w}px;height:${cx.h}px;background:#F4F5F7" data-lb="${fotos.aerea ? "Vista aérea e setores" : "Mapa de ronda"}"><img src="${grande}" alt="${fotos.aerea ? "Vista aérea" : "Mapa de ronda"} de ${esc(rg.nome)}" style="object-fit:contain"><span class="cap">${fotos.aerea ? "Vista aérea e setores" : "Mapa de ronda"}</span></div>
+    <div class="ph rg-foto" style="width:${cx.w}px;height:${cx.h}px;--cp:${cx.w}/${cx.h};background:#F4F5F7" data-lb="${fotos.aerea ? "Vista aérea e setores" : "Mapa de ronda"}"><img src="${grande}" alt="${fotos.aerea ? "Vista aérea" : "Mapa de ronda"} de ${esc(rg.nome)}" style="object-fit:contain"><span class="cap">${fotos.aerea ? "Vista aérea e setores" : "Mapa de ronda"}</span></div>
     <div>
       <div class="rg-fatos">${fatos.map(([k, v]) => `<div><span>${esc(k)}</span><b>${esc(v)}</b></div>`).join("")}</div>
-      ${pequena ? `<div class="ph" style="${(() => { const alt = Math.max(170, Math.min(300, cx.h - 30 - fatos.length * 55)); const c = caixa(fotos.rondaProp, 1696 - cx.w - 48, alt); return c ? `width:${c.w}px;height:${c.h}px` : `height:${alt}px`; })()};margin-top:24px;background:#F4F5F7" data-lb="Mapa de ronda"><img src="${pequena}" alt="Mapa de ronda" style="object-fit:contain"><span class="cap">Mapa de ronda</span></div>` : ""}
+      ${pequena ? `<div class="ph rg-foto" style="${(() => { const alt = Math.max(170, Math.min(300, cx.h - 30 - fatos.length * 55)); const c = caixa(fotos.rondaProp, 1696 - cx.w - 48, alt); return c ? `width:${c.w}px;height:${c.h}px;--cp:${c.w}/${c.h}` : `height:${alt}px`; })()};margin-top:24px;background:#F4F5F7" data-lb="Mapa de ronda"><img src="${pequena}" alt="Mapa de ronda" style="object-fit:contain"><span class="cap">Mapa de ronda</span></div>` : ""}
     </div>
   </div>`, { mini: [[g], "Geral"] });
   }
@@ -300,16 +328,22 @@ ${turno(equipe.postos.N, "Noite")}
     const tempo = (m) => (m == null ? "admissão não informada" : m < 1 ? "menos de 1 mês" : m < 12 ? pl(m, "mês", "meses") : `${pl(Math.floor(m / 12), "ano")}${m % 12 ? ` e ${pl(m % 12, "mês", "meses")}` : ""}`);
     const curto = (n) => { const p = String(n || "").trim().split(/\s+/); return p.length > 3 ? `${p[0]} ${p[1].length <= 3 ? p[1] + " " + p[2] : p[1]} ${p[p.length - 1]}`.replace(/(\S+) \1$/, "$1") : p.join(" "); };
     const iniciais = (n) => String(n || "?").trim().split(/\s+/).filter((x, i, a) => i === 0 || i === a.length - 1).map((x) => x[0] || "").join("").toUpperCase();
-    const pessoa = (c, lid) => `<div class="rg-p${lid ? " lid" : ""}">${c.foto ? `<img class="rg-f" src="${c.foto}" alt="${esc(c.nome)}">` : `<div class="rg-f">${esc(iniciais(c.nome))}</div>`}<div><b>${esc(curto(c.nome))}</b><span>${esc(c.cargo || "Função não informada")}</span><div class="rg-tb"><u><s style="width:${c.meses == null ? 0 : Math.max(4, Math.round((c.meses / equipe.maiorTempo) * 100))}%"></s></u><small>${esc(tempo(c.meses))}</small></div></div></div>`;
+    const PREP = ["da", "de", "do", "das", "dos", "e"];
+    const nomeProprio = (n) => { const t = String(n || "").trim(); return t && (t === t.toUpperCase() || t === t.toLowerCase()) ? t.toLowerCase().split(/\s+/).map((w, i) => (i && PREP.includes(w) ? w : w.charAt(0).toUpperCase() + w.slice(1))).join(" ") : t; };
+    const pessoa = (c, lid, inteiro = false) => `<div class="rg-p${lid ? " lid" : ""}">${c.foto ? `<img class="rg-f" src="${c.foto}" alt="${esc(c.nome)}">` : `<div class="rg-f">${esc(iniciais(c.nome))}</div>`}<div><b>${esc(inteiro ? nomeProprio(c.nome) : curto(nomeProprio(c.nome)))}</b><span>${esc(c.cargo || "Função não informada")}</span><div class="rg-tb"><u><s style="width:${c.meses == null ? 0 : Math.max(4, Math.round((c.meses / equipe.maiorTempo) * 100))}%"></s></u><small>${esc(tempo(c.meses))}</small></div></div></div>`;
     const times = equipe.times, nT = times.length, colunas = nT <= 4 ? nT : Math.ceil(nT / 2), maiorTime = Math.max(...times.map((t) => t.membros.length + (t.lider ? 1 : 0)));
     const denso = nT > 4 || maiorTime > 5 || (nT > 3 && maiorTime > 4);
-    const cartoes = times.map((t, i) => `<div class="rg-time" data-step="${i + 1}" style="--c:${COR_TURNO[t.turno] || "#C1121F"}"><div class="rg-tt"><i></i>${esc(t.lider ? `${t.turno || "Equipe"} · equipe ${i + 1}` : t.titulo || t.turno || "Equipe")}</div>${t.lider ? pessoa(t.lider, true) : ""}${t.membros.length ? `<div class="rg-ms${t.lider ? "" : " sem"}">${t.membros.map((m) => pessoa(m, false)).join("")}</div>` : t.lider ? '<p class="rg-vazio" style="margin:10px 0 0 4px;font-size:18px">Sem membros vinculados no aplicativo.</p>' : ""}</div>`).join("\n    ");
+    const rotuloTime = (t, i) => (t.lider ? `${t.turno || "Equipe"} · equipe ${i + 1}` : t.titulo || t.turno || "Equipe");
+    const cartoes = times.map((t, i) => `<div class="rg-time" style="--c:${COR_TURNO[t.turno] || "#C1121F"}"><div class="rg-tt"><i></i>${esc(rotuloTime(t, i))}</div>${t.lider ? pessoa(t.lider, true) : ""}${t.membros.length ? `<div class="rg-ms${t.lider ? "" : " sem"}">${t.membros.map((m) => pessoa(m, false)).join("")}</div>` : t.lider ? '<p class="rg-vazio" style="margin:10px 0 0 4px;font-size:18px">Sem membros vinculados no aplicativo.</p>' : ""}</div>`).join("\n    ");
+    // Uma equipe por vez, em tamanho de leitura: a cada avanço a anterior recua e a próxima vem à frente (a visão geral fica ao fundo).
+    const focos = times.map((t, i) => `<div class="rg-foco" data-step="${i + 1}"><div class="rg-fc" style="--c:${COR_TURNO[t.turno] || "#C1121F"}"><div class="rg-tt"><i></i>${esc(rotuloTime(t, i))} · ${pl(t.membros.length + (t.lider ? 1 : 0), "pessoa")}</div>${t.lider ? pessoa(t.lider, true, true) : ""}${t.membros.length ? `<div class="rg-fm" style="grid-template-columns:repeat(${Math.min(3, t.membros.length)},minmax(0,1fr))${t.lider ? "" : ";margin-top:0;padding-top:0;border-top:none"}">${t.membros.map((m) => pessoa(m, false, true)).join("")}</div>` : ""}</div></div>`).join("\n  ");
     const comFoto = times.flatMap((t) => [t.lider, ...t.membros]).filter((c) => c && c.foto).length;
     tela("Equipe atual", "05 · Equipe atual", `  <h1>Quem cuida do condomínio, <em>${equipe.comVinculo ? "equipe por equipe." : "turno por turno."}</em></h1>
+  ${focos}
   <div class="mid"><div class="rg-times${denso ? " denso" : ""}" style="grid-template-columns:repeat(${colunas},minmax(0,1fr))">
     ${cartoes}
   </div>
-  <p class="note" style="margin-top:18px">A barra mostra o tempo de empresa de cada pessoa, em relação a quem está há mais tempo no projeto (${esc(tempo(equipe.maiorTempo))}).${equipe.comVinculo ? "" : " As equipes por líder ainda não foram montadas no aplicativo; a tela mostra a divisão por turno."}${comFoto ? "" : " Sem foto cadastrada no aplicativo."}</p>
+  <p class="note" style="margin-top:18px">Avance para ver cada equipe em tamanho grande. A barra mostra o tempo de empresa de cada pessoa, em relação a quem está há mais tempo no projeto (${esc(tempo(equipe.maiorTempo))}).${equipe.comVinculo ? "" : " As equipes por líder ainda não foram montadas no aplicativo; a tela mostra a divisão por turno."}${comFoto ? "" : " Sem foto cadastrada no aplicativo."}</p>
   ${linkRel("equipe")}</div>`, { mini: [[camH ? camH.v : g], "Pessoas"] });
   }
 
@@ -324,8 +358,8 @@ ${turno(equipe.postos.N, "Noite")}
   </div>
   <div class="rg-three">
     <div class="rg-box"><h4>Mês a mês <small>faltas e FT desde ${brCurta(presenca.desde)}</small></h4>${(presenca.porMes || []).length ? barrasMes(presenca.porMes) : '<p class="rg-vazio">Sem mapa no período.</p>'}</div>
-    <div class="rg-box" data-step="1"><h4>Quem mais faltou <small>faltas no período</small></h4>${ranking(presenca.quemFalta || [], VERM, "Nenhuma falta registrada.")}</div>
-    <div class="rg-box" data-step="2"><h4>Quem mais fez FT <small>folgas trabalhadas</small></h4>${ranking(presenca.quemFT || [], TINTA, "Nenhuma FT registrada.")}</div>
+    <div class="rg-box"><h4>Quem mais faltou <small>faltas no período</small></h4>${ranking(presenca.quemFalta || [], VERM, "Nenhuma falta registrada.")}</div>
+    <div class="rg-box"><h4>Quem mais fez FT <small>folgas trabalhadas</small></h4>${ranking(presenca.quemFT || [], TINTA, "Nenhuma FT registrada.")}</div>
   </div>
   ${linkRel("presenca")}</div>`, { mini: [[camH ? camH.v : g], "Pessoas"] });
 
@@ -333,8 +367,8 @@ ${turno(equipe.postos.N, "Noite")}
   const cad = equip.cadencia, cal = presenca.calendario || [];
   if (presenca.temMapas || cad) {
     const desenho = mapaDesenho && mapaDesenho.html ? mapaDesenho.html : "";
-    const tiraSem = cad ? `<div class="rg-cal" style="--n:${cad.tira.length}"><em>Teste</em>${cad.tira.map((x) => `<i class="${x.feito ? "s" : "n"}" title="${br(x.inicio)}"></i>`).join("")}<small><span>${brCurta(cad.tira[0].inicio)}</span><span>semana atual</span></small></div>` : "";
-    const linhaCal = (t, rot) => `<em>${rot}</em>${cal.map((d) => `<i class="${!d.valido ? "" : d[t] ? "s" : "n"}" title="${br(d.data)}"></i>`).join("")}`;
+    const tiraSem = cad ? `<div class="rg-cal" style="--n:${cad.tira.length}"><em>Teste</em>${cad.tira.map((x) => `<i class="${x.feito ? "s" : "n"}" data-tip="Semana de ${br(x.inicio)}|${x.feito ? "teste semanal feito" : "sem teste semanal"}"></i>`).join("")}<small><span>${brCurta(cad.tira[0].inicio)}</span><span>semana atual</span></small></div>` : "";
+    const linhaCal = (t, rot) => `<em>${rot}</em>${cal.map((d) => `<i class="${!d.valido ? "" : d[t] ? "s" : "n"}"${d.valido ? ` data-tip="${br(d.data)} · ${rot}|${d[t] ? "mapa enviado" : "mapa não enviado"}"` : ""}></i>`).join("")}`;
     const semMapa = cal.filter((d) => d.valido).reduce((n, d) => n + (d.D ? 0 : 1) + (d.N ? 0 : 1), 0);
     const pctCad = cad ? Math.round((cad.feitas / cad.esperadas) * 100) : null;
     tela("Rotina registrada", "055 · Rotina registrada", `  <h1>${presenca.temMapas && cad ? `Mapa em todo plantão, <em>teste em toda semana.</em>` : presenca.temMapas ? "O mapa de equipe, <em>plantão por plantão.</em>" : "O teste semanal, <em>semana por semana.</em>"}</h1>
@@ -382,7 +416,7 @@ ${turno(equipe.postos.N, "Noite")}
     tela("Energia", "075 · Energia", `  <h1>${pl(enr.n, "queda")} de energia desde ${esc(enr.porMes[0].rotulo)}: <em>${hmin(enr.minutos)} sem fornecimento.</em></h1>
   <div class="mid m2" style="grid-template-columns:960px 1fr;margin-top:28px;align-items:start">
     <div>
-      <div class="rg-chart"><h4>Quedas de energia por mês · tempo sem fornecimento</h4>${barrasValor(enr.porMes.map((m) => ({ rotulo: m.rotulo, v: m.n, sub: m.n ? hmin(m.min) : "" })))}</div>
+      <div class="rg-chart"><h4>Quedas de energia por mês · tempo sem fornecimento</h4>${barrasValor(enr.porMes.map((m) => ({ rotulo: m.rotulo, v: m.n, sub: m.n ? hmin(m.min) : "", tip: `${m.rotulo}|${pl(m.n, "queda")}${m.n ? `|${hmin(m.min)} sem fornecimento` : ""}` })))}</div>
       <div class="rg-kpis" style="grid-template-columns:repeat(3,1fr);margin-top:20px">
         ${kpi(hmin(enr.minutos), "sem fornecimento no período", `${pl(enr.n, "queda")}`, AMBAR)}
         ${kpi(enr.maior ? hmin(enr.maior.min) : "—", "a queda mais longa", enr.maior ? br(enr.maior.data) : "", enr.maior && enr.maior.min >= 120 ? VERM : AMBAR)}
@@ -501,7 +535,7 @@ export function montarApresentacao({ rg, calc, molde, fontesCss, logo, fotos = {
   // Cabeça: sem o comentário de instruções do molde, com título e o CSS complementar.
   cabeca = cabeca.replace(/<!DOCTYPE html>\s*<!--[\s\S]*?-->/, "<!DOCTYPE html>");
   cabeca = cabeca.replace(/<title>[\s\S]*?<\/title>/, () => `<title>Relatório geral · ${esc(rg.pid)} ${esc(rg.nome)} · Moked</title>`);
-  cabeca = trocar(cabeca, "</head>", `<style>${CSS_EXTRA}</style>\n</head>`, "</head>");
+  cabeca = trocar(cabeca, "</head>", `<style>${CSS_EXTRA}${CSS_INTERACOES}</style>\n</head>`, "</head>");
 
   // Fechamento: só mudam o título do modo, os três passos, a meta e o texto do PDF.
   fecho = fecho.replace(/<h1 style="margin-top:14px">[\s\S]*?<\/h1>/, () => '<h1 style="margin-top:14px">Do resultado <em>ao próximo período.</em></h1>');
@@ -515,7 +549,7 @@ export function montarApresentacao({ rg, calc, molde, fontesCss, logo, fotos = {
   fecho = fecho.replace(/<div class="pdfb">\s*<h3>[\s\S]*?<\/p>/, () => `<div class="pdfb">\n      <h3>Relatório completo em PDF</h3>\n      <p>Os mesmos números desta apresentação, com as tabelas de equipamentos, equipe, presença, CCO, ocorrências e a memória de cálculo do SIS⁺.</p>`);
 
   // Rodapé, memória de cálculo e motor (só os dados e os textos que eram do P-MG01).
-  cauda = cauda.replace(/<div class="foot" id="foot">[\s\S]*?<\/div>/, () => `<div class="foot" id="foot"><span><b>${esc(rg.pid)} · ${esc(rg.nome)}</b> · Relatório geral do projeto · ${emitidoEm.toLocaleDateString("pt-BR")}</span><span id="pg"></span></div>`);
+  cauda = cauda.replace(/<div class="foot" id="foot">[\s\S]*?<\/div>/, () => `<div class="foot" id="foot"><span><b>${esc(rg.pid)} · ${esc(rg.nome)}</b> · Relatório geral do projeto · ${emitidoEm.toLocaleDateString("pt-BR")}</span><span class="rg-teclas"><b>→</b>avança<b>R</b>relatórios<b>M</b>mapa<b>U</b>universo<b>X</b>cálculo<b>F</b>tela cheia</span><span id="pg"></span></div>`);
   const [aCalc, bCalc] = entre(cauda, '<div id="calc">', '<div id="lb">');
   const eqPct = rg.equip.hoje ? rg.equip.hoje.pct : null;
   cauda = cauda.slice(0, aCalc) + `<div id="calc"><div class="cx">
@@ -550,10 +584,11 @@ export function montarApresentacao({ rg, calc, molde, fontesCss, logo, fotos = {
   const mapaX = { "Equipamentos": idx("M"), "Item crítico": idx("M"), "Equipe": idx("H"), "Presença": idx("H"), "Operação": idx("H"), "Ocorrências": idx("I"), "Prioridades": calc.layers.length, "Considerações finais": calc.layers.length, "Próximos passos": calc.layers.length, "Equipe atual": idx("H"), "Rotina registrada": idx("H"), "Energia": idx("I") };
   cauda = cauda.replace(/function cxOpen\(\)\{const m=\{[^}]*\};/, () => `function cxOpen(){const m=${JSON.stringify(mapaX)};`);
   // Navegação por tema (sumário e "Sumário" em cada tela): usa o próprio motor do molde.
-  cauda = trocar(cauda, "</body>", `<script>(function(){var s=[].slice.call(document.querySelectorAll('.slide'));document.querySelectorAll('[data-go-title]').forEach(function(e){var i=s.findIndex(function(x){return x.dataset.title===e.dataset.goTitle});if(i>=0)e.dataset.go=i;else e.removeAttribute('data-go-title')});function caber(){if(document.documentElement.classList.contains('m'))return;[].forEach.call(document.querySelectorAll('[data-encaixe]'),function(e){e.style.zoom='';var h=e.offsetHeight||1,z=Math.min(+e.dataset.zoomMax||2,+e.dataset.encaixe/h);e.style.zoom=z.toFixed(3)});s.forEach(function(sl){if(sl.classList.contains('cover')||sl.classList.contains('close')||sl.querySelector('.layers'))return;var corpo=[].filter.call(sl.children,function(c){return c.tagName!=='H1'});var tr=sl.style.transform,ti=sl.style.transition;sl.style.transition='none';sl.style.transform='none';for(var z=1;z>0.6;z-=0.04){corpo.forEach(function(c){c.style.zoom=z<1?z.toFixed(2):''});var r=sl.getBoundingClientRect(),k=r.height/1080,f=0;[].forEach.call(sl.children,function(c){var b=c.getBoundingClientRect();if(b.height)f=Math.max(f,(b.bottom-r.top)/k)});if(f<=996)break}sl.style.transform=tr;sl.offsetWidth;sl.style.transition=ti})}
-if(document.fonts&&document.fonts.ready)document.fonts.ready.then(caber);else addEventListener('load',caber);
-document.getElementById('stage').addEventListener('click',function(e){var g=e.target.closest('[data-go]');if(!g||!window.__deck)return;e.stopPropagation();e.preventDefault();var i=+g.dataset.go;window.__deck.go(i,i>=window.__deck.cur?1:-1)},true)})();</script>\n</body>`, "</body>");
-
+  // Camada interativa (interacoes.js): ajuste a qualquer tela, dicas nos gráficos, logo 3D e as telas das teclas R, M e U.
+  const dadosRG = JSON.stringify({ universo: montarUniverso(rg, calc), mapa: MAPA_APP, logo, sis: calc.geral, app: APP_URL, pid: rg.pid }).replace(/</g, "\\u003c");
+  cauda = trocar(cauda, "</body>", `${htmlInteracoes({ pid: rg.pid, nome: rg.nome })}\n<script>window.__RG=${dadosRG};</script>\n<script>${SCRIPT_INTERACOES}</script>\n</body>`, "</body>");
+  // Celular: só em pé entra no modo de leitura; deitado (ou espelhado na TV) fica em tela de apresentação.
+  cabeca = trocar(cabeca, 'var q="(max-width: 900px), (max-height: 520px)"', 'var q="(max-width: 900px) and (orientation: portrait)"', "regra do modo celular");
   let html = cabeca + telas.map((t) => t.html).join("\n\n") + "\n\n" + fecho + cauda;
   html = html.split("{{FONTS}}").join(fontesCss).split("{{IMG:logo_h.png}}").join(logo).split("{{LOGO}}").join(logo).split("{{VIDEOS}}").join("");
   if (/\{\{[A-Z]+[:}]/.test(html)) throw new Error("Sobrou marcador do molde sem preencher.");
