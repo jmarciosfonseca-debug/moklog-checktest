@@ -2,7 +2,7 @@ import fs from "fs";
 import path from "path";
 import { analisarProjeto, analisarEquipamentos, analisarPresenca, analisarRisco, dia } from "./analisar";
 import { montarCalc, ROTULOS_PLANO } from "./sisMais";
-import { montarApresentacao, numeroDeTelas } from "./apresentacao";
+import { montarApresentacao, numeroDeTelas, quadroDaCapa } from "./apresentacao";
 import { montarPdfGeral } from "./pdf";
 
 // Projeto e histórico de exemplo (fictícios).
@@ -152,6 +152,15 @@ describe("Relatório Geral — apresentação no padrão do kit", () => {
     const sujo = montarApresentacao({ rg: { ...rg, nome: '<img src=x onerror="alert(1)">' }, calc, molde, fontesCss: "", logo: "x", fotos: {} });
     expect(sujo).not.toContain("<img src=x"); expect(sujo).toContain("&lt;img src=x");
   });
+  test("capa: a moldura segue a proporção da imagem do projeto, sem cortar", () => {
+    expect(quadroDaCapa(2.31)).toEqual({ w: 860, h: 372 });   // P607, deitada
+    expect(quadroDaCapa(0.55)).toEqual({ w: 330, h: 600 });   // P601, em pé
+    expect(quadroDaCapa(2210 / 1920)).toEqual({ w: 691, h: 600 }); // P605
+    expect(quadroDaCapa(null)).toBeNull();
+    const h = montar({ fotos: { capa: "data:image/jpeg;base64,AAAA", capaProp: 0.55 } });
+    expect(h).toContain('id="coverTilt" style="width:330px;height:600px"');
+    expect(montar({ fotos: { capa: "data:image/jpeg;base64,AAAA" } })).toContain('object-fit:contain;background:#0F1115');
+  });
   test("molde diferente do esperado dá erro claro, não arquivo quebrado", () => {
     expect(() => montarApresentacao({ rg, calc, molde: molde.split("const SISMAP=").join("const OUTRO="), fontesCss: "", logo: "x" })).toThrow(/SISMAP/);
     expect(() => montarApresentacao({ rg, calc, molde: molde.split("const CALC={").join("const CALCX={"), fontesCss: "", logo: "x" })).toThrow(/CALC/);
@@ -162,7 +171,7 @@ describe("Relatório Geral — apresentação no padrão do kit", () => {
     const fontes = [["Barlow", 400, "barlow-latin-400-normal.woff2"], ["Barlow", 500, "barlow-latin-500-normal.woff2"], ["Barlow", 600, "barlow-latin-600-normal.woff2"], ["Barlow", 700, "barlow-latin-700-normal.woff2"], ["Barlow Condensed", 600, "barlow-condensed-latin-600-normal.woff2"], ["Barlow Condensed", 700, "barlow-condensed-latin-700-normal.woff2"]]
       .map(([f, w, a]) => `@font-face{font-family:'${f}';font-weight:${w};font-style:normal;font-display:block;src:url(data:font/woff2;base64,${fs.readFileSync(path.join(raiz, "fontes", a)).toString("base64")}) format('woff2')}`).join("");
     const img = (a) => `data:image/jpeg;base64,${fs.readFileSync(path.resolve(__dirname, "../../public/mapas", a)).toString("base64")}`;
-    fs.writeFileSync(path.join(process.env.RG_SAIDA, "exemplo.html"), montar({ fontesCss: fontes, logo: `data:image/png;base64,${fs.readFileSync(path.join(raiz, "logo_h.png")).toString("base64")}`, fotos: { capa: img("P601.jpg"), apoio: img("P601-ronda.jpg") } }));
+    fs.writeFileSync(path.join(process.env.RG_SAIDA, "exemplo.html"), montar({ fontesCss: fontes, logo: `data:image/png;base64,${fs.readFileSync(path.join(raiz, "logo_h.png")).toString("base64")}`, fotos: { capa: img("P605.jpg"), capaProp: 2210 / 1920, apoio: img("P605-ronda.jpg") } }));
     fs.writeFileSync(path.join(process.env.RG_SAIDA, "exemplo-pdf.html"), montarPdfGeral({ rg, calc, project: PROJ, local: "Arujá/SP", hoje: new Date(HOJE + "T15:00:00") }));
   });
 });

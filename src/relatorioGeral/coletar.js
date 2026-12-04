@@ -60,15 +60,15 @@ const comoDataUrl = (blob) => new Promise((ok, erro) => { const r = new FileRead
 // Foto do projeto reduzida (a vista aérea pode ter mais de 2 MB): 1600 px de largura, JPEG.
 async function fotoReduzida(url, largura = 1600) {
   try {
-    const resp = await fetch(url); if (!resp.ok || !/image/.test(resp.headers.get("content-type") || "")) return "";
+    const resp = await fetch(url); if (!resp.ok || !/image/.test(resp.headers.get("content-type") || "")) return { src: "", prop: null };
     const blob = await resp.blob();
     try {
       const img = await createImageBitmap(blob); const k = Math.min(1, largura / img.width);
       const c = document.createElement("canvas"); c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
       c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
-      return c.toDataURL("image/jpeg", 0.82);
-    } catch { return await comoDataUrl(blob); }
-  } catch { return ""; }
+      return { src: c.toDataURL("image/jpeg", 0.82), prop: img.width / img.height };
+    } catch { return { src: await comoDataUrl(blob), prop: null }; }
+  } catch { return { src: "", prop: null }; }
 }
 let cacheFixos = null;
 async function carregarFixos() {
@@ -92,7 +92,7 @@ export async function gerarRelatorioGeral({ project, stored, computeHealth, ctmk
   const calc = montarCalc(rg.sis);
   if (!calc || (!rg.equip.temDado && !rg.equipe.temDado)) throw new Error("Este projeto ainda não tem dados suficientes para o relatório geral (falta teste semanal ou equipe).");
   const l = LOCAIS[pid], local = l ? `${l.cidade}/${l.uf}` : "";
-  const apresentacao = montarApresentacao({ rg, calc, ...fixos, fotos: { capa, apoio }, local, emitidoEm: agora });
+  const apresentacao = montarApresentacao({ rg, calc, ...fixos, fotos: { capa: capa.src, capaProp: capa.prop, apoio: apoio.src }, local, emitidoEm: agora });
   const pdf = montarPdfGeral({ rg, calc, project, local, hoje: agora });
   return { rg, calc, apresentacao, pdf, nomeBase: `relatorio-geral_${pid}_${hojeISO}` };
 }
