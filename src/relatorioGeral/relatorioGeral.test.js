@@ -2,7 +2,7 @@ import fs from "fs";
 import path from "path";
 import { analisarProjeto, analisarEquipamentos, analisarPresenca, analisarRisco, dia } from "./analisar";
 import { montarCalc, ROTULOS_PLANO } from "./sisMais";
-import { montarApresentacao, numeroDeTelas, quadroDaCapa } from "./apresentacao";
+import { montarApresentacao, numeroDeTelas, quadroDaCapa, caixa } from "./apresentacao";
 import { montarPdfGeral } from "./pdf";
 
 // Projeto e histórico de exemplo (fictícios).
@@ -61,6 +61,8 @@ const rg = analisarProjeto({ pid: "P605", project: PROJ, history: HIST, computeH
 const calc = montarCalc(rg.sis);
 const raiz = path.resolve(__dirname, "../../public/relatorio-geral");
 const molde = fs.readFileSync(path.join(raiz, "molde.html"), "utf8");
+const lerImg = (rel) => `data:image/jpeg;base64,${fs.readFileSync(path.resolve(__dirname, "../../public", rel)).toString("base64")}`;
+const FOTOS = () => ({ empresa: "Vigilância Exemplo", fotos: { capa: lerImg("relatorio-geral/capas/P605.jpg"), capaProp: 399 / 501, aerea: lerImg("mapas/P605.jpg"), aereaProp: 2210 / 1920, ronda: lerImg("mapas/P605-ronda.jpg"), rondaProp: 2000 / 1737 } });
 const montar = (extra = {}) => montarApresentacao({ rg, calc, molde, fontesCss: Array.from({ length: 6 }, (_, i) => `@font-face{font-family:'${i < 4 ? "Barlow" : "Barlow Condensed"}';src:url(data:font/woff2;base64,AAAA)}`).join(""), logo: "data:image/png;base64,AAAA", fotos: {}, local: "Arujá/SP", emitidoEm: new Date(HOJE + "T15:00:00"), ...extra });
 
 describe("Relatório Geral — análise", () => {
@@ -162,6 +164,20 @@ describe("Relatório Geral — apresentação no padrão do kit", () => {
     expect(h).toContain('id="coverTilt" style="width:330px;height:600px"');
     expect(montar({ fotos: { capa: "data:image/jpeg;base64,AAAA" } })).toContain('object-fit:contain;background:#0F1115');
   });
+  test("tela do condomínio: entra com a vista aérea, traz o inventário e não fura a numeração", () => {
+    const com = montar({ fotos: { aerea: "data:image/jpeg;base64,AAAA", aereaProp: 0.55 }, empresa: "Vigilância Exemplo" });
+    expect(com).toContain('data-title="O condomínio" data-chap="01 · O condomínio"'); expect(com).toContain("Vigilância Exemplo"); expect(com).toContain("Itens verificados toda semana");
+    expect(com).toContain('data-chap="02 · O que a Moked coleta"'); expect(com).toContain("width:358px;height:650px");
+    expect(html).not.toContain('data-title="O condomínio"'); expect(html).toContain('data-chap="01 · O que a Moked coleta"'); // sem foto, a tela não entra
+    expect(caixa(2.31, 1000, 650)).toEqual({ w: 1000, h: 433 }); expect(caixa(0, 1000, 650)).toBeNull();
+  });
+  test("presença mês a mês: do primeiro mapa até hoje, somando as mesmas faltas e FT", () => {
+    const m = rg.presenca.porMes;
+    expect(m.map((x) => x.rotulo)).toEqual(["out/26", "nov/26", "dez/26"]);
+    expect(m.reduce((t, x) => t + x.falta, 0)).toBe(rg.presenca.faltas); expect(m.reduce((t, x) => t + x.ft, 0)).toBe(rg.presenca.ft);
+    expect(html).toContain("Mês a mês"); expect(html).toContain("out/26");
+    expect(rg.equip.inventario).toMatchObject({ itens: 64, cameras: 54, sistemas: 5 });
+  });
   test("molde diferente do esperado dá erro claro, não arquivo quebrado", () => {
     expect(() => montarApresentacao({ rg, calc, molde: molde.split("const SISMAP=").join("const OUTRO="), fontesCss: "", logo: "x" })).toThrow(/SISMAP/);
     expect(() => montarApresentacao({ rg, calc, molde: molde.split("const CALC={").join("const CALCX={"), fontesCss: "", logo: "x" })).toThrow(/CALC/);
@@ -171,8 +187,11 @@ describe("Relatório Geral — apresentação no padrão do kit", () => {
     if (!process.env.RG_SAIDA) return;
     const fontes = [["Barlow", 400, "barlow-latin-400-normal.woff2"], ["Barlow", 500, "barlow-latin-500-normal.woff2"], ["Barlow", 600, "barlow-latin-600-normal.woff2"], ["Barlow", 700, "barlow-latin-700-normal.woff2"], ["Barlow Condensed", 600, "barlow-condensed-latin-600-normal.woff2"], ["Barlow Condensed", 700, "barlow-condensed-latin-700-normal.woff2"]]
       .map(([f, w, a]) => `@font-face{font-family:'${f}';font-weight:${w};font-style:normal;font-display:block;src:url(data:font/woff2;base64,${fs.readFileSync(path.join(raiz, "fontes", a)).toString("base64")}) format('woff2')}`).join("");
-    const img = (a) => `data:image/jpeg;base64,${fs.readFileSync(path.resolve(__dirname, "../../public/mapas", a)).toString("base64")}`;
-    fs.writeFileSync(path.join(process.env.RG_SAIDA, "exemplo.html"), montar({ fontesCss: fontes, logo: `data:image/png;base64,${fs.readFileSync(path.join(raiz, "logo_h.png")).toString("base64")}`, fotos: { capa: img("P605.jpg"), capaProp: 2210 / 1920, apoio: img("P605-ronda.jpg") } }));
+        fs.writeFileSync(path.join(process.env.RG_SAIDA, "exemplo.html"), montar({ fontesCss: fontes, logo: `data:image/png;base64,${fs.readFileSync(path.join(raiz, "logo_h.png")).toString("base64")}`, ...FOTOS() }));
+    // variante com textos longos: confere o ajuste automático de altura
+    const longo = (l) => l.map((f) => `${f} ${f}`);
+    const rgLongo = { ...rg, equip: { ...rg.equip, frases: longo(rg.equip.frases) }, equipe: { ...rg.equipe, frases: longo(rg.equipe.frases) }, cco: { ...rg.cco, frases: longo(rg.cco.frases) }, ocorr: { ...rg.ocorr, frases: longo(rg.ocorr.frases) } };
+    fs.writeFileSync(path.join(process.env.RG_SAIDA, "exemplo-longo.html"), montarApresentacao({ rg: rgLongo, calc, molde, fontesCss: fontes, logo: "data:image/png;base64,AAAA", ...FOTOS(), local: "Arujá/SP" }));
     fs.writeFileSync(path.join(process.env.RG_SAIDA, "exemplo-pdf.html"), montarPdfGeral({ rg, calc, project: PROJ, local: "Arujá/SP", hoje: new Date(HOJE + "T15:00:00") }));
   });
 });

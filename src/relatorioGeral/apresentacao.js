@@ -31,6 +31,10 @@ const CSS_EXTRA = `.rg-chart{background:var(--soft);border-radius:20px;padding:2
 .rg-row u s{display:block;height:12px;border-radius:6px;background:var(--c,var(--red))}.rg-row b{font:700 26px/1 var(--hd);text-align:right;color:var(--ink)}
 .rg-row.top{color:var(--ink);font-weight:600}.rg-vazio{font:400 22px/1.4 var(--tx);color:var(--muted)}
 .rg-nivel{display:inline-block;border-radius:14px;padding:10px 22px;font:700 54px/1 var(--hd);color:#fff;background:var(--c,var(--ink))}
+.rg-three{display:grid;grid-template-columns:1fr 1fr 1fr;gap:26px;margin-top:28px;align-items:stretch}.rg-three .rg-row{grid-template-columns:28px 1fr 84px 40px;font-size:21px}
+.rg-leg{display:flex;gap:18px;font:500 17px/1 var(--tx);color:var(--muted);margin-top:8px}.rg-leg i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:6px;vertical-align:-1px}
+.rg-fatos{display:grid;grid-template-columns:1fr;gap:0}.rg-fatos div{display:grid;grid-template-columns:1fr auto;gap:18px;align-items:baseline;border-bottom:1px solid var(--line);padding:11px 0;font:400 24px/1.25 var(--tx);color:var(--muted)}
+.rg-fatos b{font:700 30px/1.05 var(--hd);color:var(--ink);text-align:right}
 .rg-go{margin-left:16px;cursor:pointer;color:var(--red);font-weight:600;text-decoration:underline;pointer-events:auto}
 .ag[data-go]{cursor:pointer}.rg-next{color:#9A6300!important}
 .rg-fonte{display:grid;grid-template-columns:1fr 1fr;gap:6px 30px;margin-top:6px}.rg-fonte div{display:flex;justify-content:space-between;gap:14px;border-bottom:1px solid var(--line);padding:7px 0;font:400 22px/1.25 var(--tx);color:var(--ink2)}
@@ -58,21 +62,35 @@ const corPct = (v, bom = 90, meio = 70) => (typeof v !== "number" ? TINTA : v >=
 const COR_RISCO = { 1: VERDE, 2: AMBAR, 3: "#D9601A", 4: VERM, 0: "#5E6470" };
 
 // Moldura da capa: cabe em 860 × 600 mantendo a proporção (largura ÷ altura) da imagem. Sem proporção conhecida, devolve null.
-export function quadroDaCapa(prop) {
+export const quadroDaCapa = (prop) => caixa(prop, 860, 600);
+
+// Caixa que cabe em (maxW × maxH) mantendo a proporção largura ÷ altura da imagem.
+export function caixa(prop, maxW, maxH) {
   if (!(typeof prop === "number" && prop > 0.2 && prop < 5)) return null;
-  let w = 860, h = Math.round(860 / prop);
-  if (h > 600) { h = 600; w = Math.round(600 * prop); }
+  let w = maxW, h = Math.round(maxW / prop);
+  if (h > maxH) { h = maxH; w = Math.round(maxH * prop); }
   return { w, h };
+}
+// Barras por mês: faltas (vermelho) e folgas trabalhadas (grafite), lado a lado.
+function barrasMes(meses) {
+  const W = 500, H = 210, B = 30, T = 22, n = meses.length, max = Math.max(1, ...meses.map((m) => Math.max(m.falta, m.ft)));
+  const passo = (W - 10) / n, lb = Math.min(26, passo * 0.32), y = (v) => T + (1 - v / max) * (H - T - B);
+  const barra = (x, v, cor) => `<rect x="${x.toFixed(1)}" y="${y(v).toFixed(1)}" width="${lb.toFixed(1)}" height="${Math.max(v ? 3 : 0, H - B - y(v)).toFixed(1)}" rx="3" fill="${cor}"/>${v ? `<text x="${(x + lb / 2).toFixed(1)}" y="${(y(v) - 6).toFixed(1)}" text-anchor="middle" font-family="Barlow Condensed,Arial" font-weight="700" font-size="18" fill="#15181E">${v}</text>` : ""}`;
+  const cols = meses.map((m, i) => { const c = 5 + passo * i + passo / 2; return barra(c - lb - 2, m.falta, "#C1121F") + barra(c + 2, m.ft, "#2B303A") + `<text x="${c.toFixed(1)}" y="${H - 8}" text-anchor="middle" font-family="Barlow,Arial" font-size="${n > 8 ? 13 : 16}" fill="#5E6470">${esc(m.rotulo)}</text>`; }).join("");
+  return `<svg viewBox="0 0 ${W} ${H}" style="display:block;width:100%;height:auto" role="img" aria-label="Faltas e folgas trabalhadas por mês"><line x1="5" x2="${W - 5}" y1="${H - B}" y2="${H - B}" stroke="#D5D9E0"/>${cols}</svg><div class="rg-leg"><span><i style="background:#C1121F"></i>Faltas</span><span><i style="background:#2B303A"></i>FT</span></div>`;
 }
 
 // ── Telas ────────────────────────────────────────────────────────────────────────────────────────────────────────
-function montarTelas(rg, calc, { local, fotos }) {
+function montarTelas(rg, calc, { local, fotos, empresa }) {
   const { equip, equipe, presenca, cco, ocorr, risco } = rg;
   const g = calc.geral, plan = calc.plan, meta = plan[plan.length - 1];
   const camH = calc.layers.find((l) => l.k === "H");
   const foto = (src, legenda, extra = "") => (src ? `<div class="ph" ${extra} data-lb="${esc(legenda)}" style="background:#F4F5F7"><img src="${src}" alt="${esc(legenda)}" style="object-fit:contain"><span class="cap">${esc(legenda)}</span></div>` : "");
   const T = [];
-  const tela = (title, chap, corpo, { cls = "", attrs = "", mini = null } = {}) => T.push({ title, mini, html: `<section class="slide${cls ? " " + cls : ""}" data-title="${esc(title)}"${chap ? ` data-chap="${esc(chap)}"` : ""}${attrs}>\n${corpo}\n</section>` });
+  // Capítulos renumerados na ordem em que aparecem (telas opcionais não deixam buraco na numeração).
+  const caps = new Map();
+  const numerar = (chap) => { const m = /^(\d+) · (.*)$/.exec(chap || ""); if (!m) return chap; if (!caps.has(m[1])) caps.set(m[1], String(caps.size + 1).padStart(2, "0")); return `${caps.get(m[1])} · ${m[2]}`; };
+  const tela = (title, chapBruto, corpo, { cls = "", attrs = "", mini = null } = {}, chap = numerar(chapBruto)) => T.push({ title, mini, html: `<section class="slide${cls ? " " + cls : ""}" data-title="${esc(title)}"${chap ? ` data-chap="${esc(chap)}"` : ""}${attrs}>\n${corpo}\n</section>` });
 
   // 1 · Capa
   // A moldura da capa toma a proporção da imagem do projeto (vista aérea), para a foto aparecer inteira, sem corte.
@@ -92,7 +110,7 @@ function montarTelas(rg, calc, { local, fotos }) {
   </div>
   <div class="r">
     <div class="tilt" id="coverTilt"${quadro ? ` style="width:${quadro.w}px;height:${quadro.h}px"` : ""}>
-      ${fotos.capa ? `<div class="ph" data-lb="Vista aérea do projeto"><img src="${fotos.capa}" alt="Vista aérea de ${esc(rg.nome)}"${quadro ? "" : ' style="object-fit:contain;background:#0F1115"'}></div>` : '<div class="ph"></div>'}
+      ${fotos.capa ? `<div class="ph" data-lb="${esc(rg.nome)}"><img src="${fotos.capa}" alt="${esc(rg.nome)}"${quadro ? "" : ' style="object-fit:contain;background:#0F1115"'}></div>` : '<div class="ph"></div>'}
       <div class="badge"><b>${rg.registros.toLocaleString("pt-BR")}</b><span>registros analisados</span></div>
       <div class="cvsis"${quadro ? ` style="top:-215px;right:-${Math.max(0, Math.min(90, 1880 - (1410 + quadro.w / 2)))}px"` : ""}><div class="sis big" style="--s:280px" data-sis-v="${g}" data-sis-label="Hoje"></div></div>
     </div>
@@ -106,6 +124,24 @@ function montarTelas(rg, calc, { local, fotos }) {
   <div class="mid agenda">
 ${sumario.map(([h, p, alvo], i) => `    <div class="ag" data-go-title="${esc(alvo)}"><div class="n">0${i + 1}</div><h3>${esc(h)}</h3><p>${esc(p)}</p></div>`).join("\n")}
   </div>`, { mini: [[g], "Geral"] });
+
+  // 3 · O condomínio: vista aérea, mapa de ronda e o que está sob verificação
+  const grande = fotos.aerea || fotos.ronda, pequena = fotos.aerea && fotos.ronda ? fotos.ronda : "";
+  if (grande) {
+    const prop = fotos.aerea ? fotos.aereaProp : fotos.rondaProp;
+    const cx = caixa(prop, 1000, 650) || { w: 1000, h: 600 };
+    const inv = equip.inventario || {};
+    const fatos = [["Local", local], ["Vigilância", empresa], ["Sistemas no teste semanal", inv.sistemas || ""], ["Itens verificados toda semana", inv.itens || ""], ["Câmeras", inv.cameras || ""],
+      ["Postos por plantão", equipe.postos && (equipe.postos.D.length || equipe.postos.N.length) ? `${equipe.postos.D.length} de dia · ${equipe.postos.N.length} à noite` : ""], ["Efetivo", equipe.temDado ? pl(equipe.ativos, "pessoa") : ""]].filter(([, v]) => v !== "" && v != null);
+    tela("O condomínio", "00 · O condomínio", `  <h1>${esc(rg.nome)}: <em>o que está sob proteção.</em></h1>
+  <div class="mid" style="display:grid;grid-template-columns:${cx.w}px 1fr;gap:48px;align-items:start;margin-top:30px">
+    <div class="ph" style="width:${cx.w}px;height:${cx.h}px;background:#F4F5F7" data-lb="${fotos.aerea ? "Vista aérea e setores" : "Mapa de ronda"}"><img src="${grande}" alt="${fotos.aerea ? "Vista aérea" : "Mapa de ronda"} de ${esc(rg.nome)}" style="object-fit:contain"><span class="cap">${fotos.aerea ? "Vista aérea e setores" : "Mapa de ronda"}</span></div>
+    <div>
+      <div class="rg-fatos">${fatos.map(([k, v]) => `<div><span>${esc(k)}</span><b>${esc(v)}</b></div>`).join("")}</div>
+      ${pequena ? `<div class="ph" style="${(() => { const alt = Math.max(170, Math.min(300, cx.h - 30 - fatos.length * 55)); const c = caixa(fotos.rondaProp, 1696 - cx.w - 48, alt); return c ? `width:${c.w}px;height:${c.h}px` : `height:${alt}px`; })()};margin-top:24px;background:#F4F5F7" data-lb="Mapa de ronda"><img src="${pequena}" alt="Mapa de ronda" style="object-fit:contain"><span class="cap">Mapa de ronda</span></div>` : ""}
+    </div>
+  </div>`, { mini: [[g], "Geral"] });
+  }
 
   // 3 · O que a Moked coleta (manual descritivo)
   const fontes = rg.coleta.filter((c) => c.n > 0);
@@ -124,7 +160,7 @@ ${sumario.map(([h, p, alvo], i) => `    <div class="ag" data-go-title="${esc(alv
       <div class="area"><b>RA</b><span><strong>Recursos administrativos:</strong> ronda virtual, supervisão, acessos à CCO, manutenção e tratativas.</span></div>
       <div class="pdf" style="margin-top:8px">${ICO_PDF}Esta apresentação traz o essencial. Os detalhes estão no relatório PDF que a acompanha.</div>
     </div>
-    ${fotos.apoio ? foto(fotos.apoio, "Mapa de ronda do projeto") : `<div class="rg-box"><h4>Registros por rotina</h4><div class="rg-fonte" style="grid-template-columns:1fr">${fontes.slice(0, 6).map((c) => `<div><span>${esc(c.nome)}</span><b>${c.n}</b></div>`).join("")}</div></div>`}
+    <div class="rg-box"><h4>Registros por rotina</h4><div class="rg-fonte" style="grid-template-columns:1fr">${fontes.slice(0, 6).map((c) => `<div><span>${esc(c.nome)}</span><b>${c.n}</b></div>`).join("")}</div></div>
   </div>`, { mini: [[g], "Geral"] });
 
   // 4 · Visão geral
@@ -241,7 +277,8 @@ ${turno(equipe.postos.N, "Noite")}
     ${kpi(presenca.ft ?? "—", "folgas trabalhadas (FT)", "cobertura de falta ou reforço", TINTA)}
     ${kpi(presenca.atrasos ?? "—", "atrasos", presenca.vagos ? `${pl(presenca.vagos, "posto vago", "postos vagos")} nos mapas` : "sem posto vago", presenca.atrasos ? AMBAR : VERDE)}
   </div>
-  <div class="rg-two">
+  <div class="rg-three">
+    <div class="rg-box"><h4>Mês a mês <small>faltas e FT</small></h4>${(presenca.porMes || []).length ? barrasMes(presenca.porMes) : '<p class="rg-vazio">Sem mapa no período.</p>'}</div>
     <div class="rg-box" data-step="1"><h4>Quem mais faltou <small>faltas no período</small></h4>${ranking(presenca.quemFalta || [], VERM, "Nenhuma falta registrada.")}</div>
     <div class="rg-box" data-step="2"><h4>Quem mais fez FT <small>folgas trabalhadas</small></h4>${ranking(presenca.quemFT || [], TINTA, "Nenhuma FT registrada.")}</div>
   </div>
@@ -355,9 +392,9 @@ ${turno(equipe.postos.N, "Noite")}
 const trocar = (texto, de, para, rotulo) => { if (!texto.includes(de)) throw new Error(`Molde da apresentação mudou: não achei "${rotulo}".`); return texto.replace(de, () => para); };
 const entre = (texto, ini, fim, de = 0) => { const a = texto.indexOf(ini, de); const b = a < 0 ? -1 : texto.indexOf(fim, a + ini.length); if (a < 0 || b < 0) throw new Error(`Molde da apresentação mudou: não achei o trecho "${ini.slice(0, 40)}".`); return [a, b + fim.length]; };
 
-export function montarApresentacao({ rg, calc, molde, fontesCss, logo, fotos = {}, local = "", emitidoEm = new Date() }) {
+export function montarApresentacao({ rg, calc, molde, fontesCss, logo, fotos = {}, local = "", empresa = "", emitidoEm = new Date() }) {
   if (!calc) throw new Error("Projeto sem dados suficientes para calcular o SIS⁺.");
-  const telas = montarTelas(rg, calc, { local, fotos });
+  const telas = montarTelas(rg, calc, { local, fotos, empresa });
   const meta = calc.plan[calc.plan.length - 1];
   const corpoIni = molde.indexOf("<body>");
   const [aSec] = entre(molde, '<section class="slide cover"', ">", corpoIni);
@@ -417,7 +454,9 @@ export function montarApresentacao({ rg, calc, molde, fontesCss, logo, fotos = {
   const mapaX = { "Equipamentos": idx("M"), "Item crítico": idx("M"), "Equipe": idx("H"), "Presença": idx("H"), "Operação": idx("H"), "Ocorrências": idx("I"), "Prioridades": calc.layers.length, "Considerações finais": calc.layers.length, "Próximos passos": calc.layers.length };
   cauda = cauda.replace(/function cxOpen\(\)\{const m=\{[^}]*\};/, () => `function cxOpen(){const m=${JSON.stringify(mapaX)};`);
   // Navegação por tema (sumário e "Sumário" em cada tela): usa o próprio motor do molde.
-  cauda = trocar(cauda, "</body>", `<script>(function(){var s=[].slice.call(document.querySelectorAll('.slide'));document.querySelectorAll('[data-go-title]').forEach(function(e){var i=s.findIndex(function(x){return x.dataset.title===e.dataset.goTitle});if(i>=0)e.dataset.go=i;else e.removeAttribute('data-go-title')});document.getElementById('stage').addEventListener('click',function(e){var g=e.target.closest('[data-go]');if(!g||!window.__deck)return;e.stopPropagation();e.preventDefault();var i=+g.dataset.go;window.__deck.go(i,i>=window.__deck.cur?1:-1)},true)})();</script>\n</body>`, "</body>");
+  cauda = trocar(cauda, "</body>", `<script>(function(){var s=[].slice.call(document.querySelectorAll('.slide'));document.querySelectorAll('[data-go-title]').forEach(function(e){var i=s.findIndex(function(x){return x.dataset.title===e.dataset.goTitle});if(i>=0)e.dataset.go=i;else e.removeAttribute('data-go-title')});function caber(){if(document.documentElement.classList.contains('m'))return;s.forEach(function(sl){if(sl.classList.contains('cover')||sl.classList.contains('close')||sl.querySelector('.layers'))return;var corpo=[].filter.call(sl.children,function(c){return c.tagName!=='H1'});var tr=sl.style.transform,ti=sl.style.transition;sl.style.transition='none';sl.style.transform='none';for(var z=1;z>0.6;z-=0.04){corpo.forEach(function(c){c.style.zoom=z<1?z.toFixed(2):''});var r=sl.getBoundingClientRect(),k=r.height/1080,f=0;[].forEach.call(sl.children,function(c){var b=c.getBoundingClientRect();if(b.height)f=Math.max(f,(b.bottom-r.top)/k)});if(f<=996)break}sl.style.transform=tr;sl.offsetWidth;sl.style.transition=ti})}
+if(document.fonts&&document.fonts.ready)document.fonts.ready.then(caber);else addEventListener('load',caber);
+document.getElementById('stage').addEventListener('click',function(e){var g=e.target.closest('[data-go]');if(!g||!window.__deck)return;e.stopPropagation();e.preventDefault();var i=+g.dataset.go;window.__deck.go(i,i>=window.__deck.cur?1:-1)},true)})();</script>\n</body>`, "</body>");
 
   let html = cabeca + telas.map((t) => t.html).join("\n\n") + "\n\n" + fecho + cauda;
   html = html.split("{{FONTS}}").join(fontesCss).split("{{IMG:logo_h.png}}").join(logo).split("{{LOGO}}").join(logo).split("{{VIDEOS}}").join("");

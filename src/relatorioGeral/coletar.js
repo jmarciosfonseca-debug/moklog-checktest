@@ -6,6 +6,7 @@ import { carregarEncerrados } from "../mapaDiario/dados";
 import { semPostosEncerrados } from "../mapaDiario/postos";
 import { PERIMETRAL_VIA_RONDAS } from "../v360Perimetral";
 import { LOCAIS } from "../entorno/locais";
+import { getTheme } from "../generatePDF";
 import { analisarProjeto, dia } from "./analisar";
 import { montarCalc } from "./sisMais";
 import { montarApresentacao } from "./apresentacao";
@@ -71,10 +72,13 @@ async function fotoReduzida(url, largura = 1600) {
   } catch { return { src: "", prop: null }; }
 }
 // Capa: a foto própria do projeto (public/relatorio-geral/capas/<pid>.jpg, enviada pelo Marcio); sem ela, a vista aérea do app.
-async function fotoDaCapa(pid) {
-  const propria = await fotoReduzida(`${BASE}/capas/${pid}.jpg`);
-  return propria.src ? propria : fotoReduzida(`/mapas/${pid}.jpg`);
+async function fotosDoProjeto(pid) {
+  const [propria, aerea, ronda] = await Promise.all([fotoReduzida(`${BASE}/capas/${pid}.jpg`), fotoReduzida(`/mapas/${pid}.jpg`), fotoReduzida(`/mapas/${pid}-ronda.jpg`, 1400)]);
+  const capa = propria.src ? propria : aerea;
+  return { capa: capa.src, capaProp: capa.prop, aerea: aerea.src, aereaProp: aerea.prop, ronda: ronda.src, rondaProp: ronda.prop };
 }
+// Empresa de vigilância do projeto (mesmo cadastro dos relatórios). Projeto sem cadastro próprio fica sem o nome.
+function empresaDoProjeto(pid) { try { const t = getTheme(pid); return t && t.empresaNome && (pid === "P601" || t !== getTheme("P601")) ? t.empresaNome : ""; } catch { return ""; } }
 let cacheFixos = null;
 async function carregarFixos() {
   if (cacheFixos) return cacheFixos;
@@ -90,14 +94,14 @@ async function carregarFixos() {
 // Um clique: lê, analisa e devolve os dois arquivos prontos.
 export async function gerarRelatorioGeral({ project, stored, computeHealth, ctmk = null, agora = new Date() }) {
   const pid = project.id, hojeISO = agora.toLocaleDateString("sv-SE");
-  const [docs, risco, fixos, capa, apoio] = await Promise.all([
-    coletarDocs(pid), coletarRisco(project, stored, hojeISO), carregarFixos(), fotoDaCapa(pid), fotoReduzida(`/mapas/${pid}-ronda.jpg`, 1200),
+  const [docs, risco, fixos, fotos] = await Promise.all([
+    coletarDocs(pid), coletarRisco(project, stored, hojeISO), carregarFixos(), fotosDoProjeto(pid),
   ]);
   const rg = analisarProjeto({ pid, project, history: stored?.[pid]?.history || [], computeHealth, docs, ctmk, risco: risco.hoje, riscoSerie: risco.serie, hojeISO, agoraMs: agora.getTime() });
   const calc = montarCalc(rg.sis);
   if (!calc || (!rg.equip.temDado && !rg.equipe.temDado)) throw new Error("Este projeto ainda não tem dados suficientes para o relatório geral (falta teste semanal ou equipe).");
   const l = LOCAIS[pid], local = l ? `${l.cidade}/${l.uf}` : "";
-  const apresentacao = montarApresentacao({ rg, calc, ...fixos, fotos: { capa: capa.src, capaProp: capa.prop, apoio: apoio.src }, local, emitidoEm: agora });
+  const apresentacao = montarApresentacao({ rg, calc, ...fixos, fotos, empresa: empresaDoProjeto(pid), local, emitidoEm: agora });
   const pdf = montarPdfGeral({ rg, calc, project, local, hoje: agora });
   return { rg, calc, apresentacao, pdf, nomeBase: `relatorio-geral_${pid}_${hojeISO}` };
 }
