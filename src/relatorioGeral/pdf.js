@@ -19,7 +19,7 @@ export function montarPdfGeral({ rg, calc, project, local = "", hoje = new Date(
   const S = [];
   S.push(["resumo", "Resumo", `<div class="mk-kpis">${k(calc.geral + "%", "SIS⁺ geral hoje", cls(calc.geral))}${k(equip.hoje ? equip.hoje.pct + "%" : "—", "equipamentos operantes", cls(equip.hoje?.pct, 90, 70))}${k(equipe.temDado ? equipe.ativos : "—", "colaboradores ativos")}${k(risco.temDado ? risco.hoje.label : "—", "nível de risco")}</div>
 ${frases([equip.frases[0], equipe.frases[0], presenca.frases[0], cco.frases[0], risco.frases[0]].filter(Boolean))}
-<p class="mk-nota">Base: ${rg.registros.toLocaleString("pt-BR")} registros de ${rg.fontesAtivas} rotinas do Moked CheckTest. Janela de ${rg.janela} dias para presença, CCO e ocorrências; teste semanal em todo o histórico guardado.</p>`]);
+<p class="mk-nota">Base: ${rg.registros.toLocaleString("pt-BR")} registros de ${rg.fontesAtivas} rotinas do Moked CheckTest. Período: ${br(rg.inicioISO)} a ${br(rg.hojeISO)}, para todos os temas. O teste semanal entra com todos os testes guardados no aplicativo.</p>`]);
 
   S.push(["coleta", "O que a Moked coleta neste projeto", tabela(["Rotina", "Ritmo", "Registros no período"], rg.coleta.map((c) => [e(c.nome), e(c.ritmo), `<b>${c.n}</b>`]))]);
 
