@@ -70,6 +70,11 @@ async function fotoReduzida(url, largura = 1600) {
     } catch { return { src: await comoDataUrl(blob), prop: null }; }
   } catch { return { src: "", prop: null }; }
 }
+// Capa: a foto própria do projeto (public/relatorio-geral/capas/<pid>.jpg, enviada pelo Marcio); sem ela, a vista aérea do app.
+async function fotoDaCapa(pid) {
+  const propria = await fotoReduzida(`${BASE}/capas/${pid}.jpg`);
+  return propria.src ? propria : fotoReduzida(`/mapas/${pid}.jpg`);
+}
 let cacheFixos = null;
 async function carregarFixos() {
   if (cacheFixos) return cacheFixos;
@@ -86,7 +91,7 @@ async function carregarFixos() {
 export async function gerarRelatorioGeral({ project, stored, computeHealth, ctmk = null, agora = new Date() }) {
   const pid = project.id, hojeISO = agora.toLocaleDateString("sv-SE");
   const [docs, risco, fixos, capa, apoio] = await Promise.all([
-    coletarDocs(pid), coletarRisco(project, stored, hojeISO), carregarFixos(), fotoReduzida(`/mapas/${pid}.jpg`), fotoReduzida(`/mapas/${pid}-ronda.jpg`, 1200),
+    coletarDocs(pid), coletarRisco(project, stored, hojeISO), carregarFixos(), fotoDaCapa(pid), fotoReduzida(`/mapas/${pid}-ronda.jpg`, 1200),
   ]);
   const rg = analisarProjeto({ pid, project, history: stored?.[pid]?.history || [], computeHealth, docs, ctmk, risco: risco.hoje, riscoSerie: risco.serie, hojeISO, agoraMs: agora.getTime() });
   const calc = montarCalc(rg.sis);
