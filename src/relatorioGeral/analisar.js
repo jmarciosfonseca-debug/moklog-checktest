@@ -33,7 +33,7 @@ export const faixaKit = (v) => (typeof v !== "number" ? "Sem dado" : v >= 86 ? "
 // ── 1. Equipamentos: evolução do teste semanal e os itens que mais falham ─────────────────────────────────────────
 export function analisarEquipamentos({ project, history, computeHealth }) {
   const h = lista(history).filter((r) => r.state);
-  if (!h.length) return { temDado: false, testes: 0, serie: [], piores: [], cronicos: [], intermitentes: [], abertos: [], categorias: [], inicio: null, hoje: null, delta: null, totalItens: null, frases: ["Sem teste semanal registrado neste projeto."] };
+  if (!h.length) return { temDado: false, testes: 0, serie: [], piores: [], cronicos: [], intermitentes: [], abertos: [], categorias: [], inventario: { itens: 0, cameras: 0, sistemas: 0, grupos: [] }, inicio: null, hoje: null, delta: null, totalItens: null, frases: ["Sem teste semanal registrado neste projeto."] };
   const semanas = h.map((r) => {
     const cats = tentar(() => categoriasDoTeste(project, r.state), {});
     const ruins = Object.values(cats).flatMap((g) => g.itens);
@@ -90,7 +90,13 @@ export function analisarEquipamentos({ project, history, computeHealth }) {
   if (!todos.length) frases.push("Nenhum item ficou inoperante ou parcial nos testes guardados.");
 
   const abertos = todos.filter((r) => r.aberto).sort((a, b) => b.seguidos - a.seguidos);
-  return { temDado: true, testes: semanas.length, serie, inicio: prim || null, hoje: ult || null, melhor, pior, queda, alta, piores, cronicos, intermitentes, categorias, abertos, frases,
+  // Inventário do último teste: o que está sob verificação toda semana.
+  const NOME_GRUPO = { cftv: "CFTV", acesso: "Controle de acesso", perimetro: "Perímetro", panico: "Botões de pânico", incendio: "Alarme de incêndio", cco: "Central CCO", energia: "Energia", iluminacao: "Iluminação", comunicacao: "Comunicação", infra: "Demais equipamentos" };
+  const ultCats = tentar(() => categoriasDoTeste(project, h[h.length - 1].state), {});
+  const inventario = { itens: Object.values(ultCats).reduce((t, g) => t + g.total, 0), cameras: ultCats.cftv ? ultCats.cftv.total : 0,
+    sistemas: (project?.categories || []).filter((c) => ["single", "items", "count"].includes(c.type)).length,
+    grupos: Object.entries(ultCats).map(([k, g]) => ({ nome: NOME_GRUPO[k] || k, total: g.total })).filter((g) => g.total > 0).sort((a, b) => b.total - a.total) };
+  return { temDado: true, testes: semanas.length, serie, inicio: prim || null, hoje: ult || null, melhor, pior, queda, alta, piores, cronicos, intermitentes, categorias, abertos, frases, inventario,
     totalItens: ult?.total ?? null, delta: prim && ult ? ult.pct - prim.pct : null };
 }
 
@@ -126,7 +132,7 @@ export function analisarPresenca({ pid, mapas, hojeISO, dias = JANELA_DIAS }) {
   const de = somarDias(hojeISO, -dias), ate = somarDias(hojeISO, -1);
   const per = `desde ${br(somarDias(de, 1))}`;
   const doPeriodo = lista(mapas).map((m) => ({ projetoId: pid, ...m, data: dia(m.data) })).filter((m) => m.data && m.data >= de && m.data <= ate);
-  if (!doPeriodo.some((m) => m.status === "enviado")) return { temDado: false, dias, de, ate, frases: [`Sem mapa de equipe enviado ${per}.`], quemFalta: [], quemFT: [] };
+  if (!doPeriodo.some((m) => m.status === "enviado")) return { temDado: false, dias, de, ate, frases: [`Sem mapa de equipe enviado ${per}.`], quemFalta: [], quemFT: [], porMes: [] };
   const r = consolidar(doPeriodo, { de, ate }), rk = tentar(() => rankingDoConsolidado(r, { top: 5 }), { quemFalta: [], quemFT: [] });
   const primeiro = doPeriodo.filter((m) => m.status === "enviado").map((m) => m.data).sort()[0];
   const diasCobertos = Math.max(1, Math.round((Date.parse(ate) - Date.parse(primeiro)) / 86400000) + 1);
@@ -135,7 +141,12 @@ export function analisarPresenca({ pid, mapas, hojeISO, dias = JANELA_DIAS }) {
   frases.push(t.falta + t.ft + t.atraso === 0 ? "Não houve falta, FT nem atraso registrados no período." : `Foram ${pl(t.falta, "falta")}, ${pl(t.ft, "folga trabalhada", "folgas trabalhadas")} (FT) e ${pl(t.atraso, "atraso")}.`);
   if (t.vago) frases.push(`Posto vago apareceu ${pl(t.vago, "vez", "vezes")} nos mapas.`);
   if (t.falta && t.ft) frases.push(t.ft >= t.falta ? "As faltas foram cobertas, na maior parte, por folga trabalhada." : `${pl(t.falta - t.ft, "falta ficou", "faltas ficaram")} sem FT correspondente.`);
-  return { temDado: true, dias: diasCobertos, de: primeiro, ate, mapas: t.mapas, esperados, envioPct: pct(t.mapas, esperados), faltas: t.falta, ft: t.ft, atrasos: t.atraso, vagos: t.vago, coberturas: t.cobertura, trocas: t.troca,
+  // Oscilação mês a mês (do primeiro mapa até hoje), com os meses sem ocorrência zerados.
+  const MESES = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez"];
+  const porMes = [];
+  for (let m = primeiro.slice(0, 7); m <= ate.slice(0, 7); m = (() => { const [a, b] = m.split("-").map(Number); return b === 12 ? `${a + 1}-01` : `${a}-${String(b + 1).padStart(2, "0")}`; })()) porMes.push({ mes: m, rotulo: `${MESES[Number(m.slice(5)) - 1]}/${m.slice(2, 4)}`, falta: 0, ft: 0, atraso: 0 });
+  for (const l of r.ocorrencias || []) { const o = porMes.find((x) => x.mes === String(l.data || "").slice(0, 7)); if (o && o[l.tipo] !== undefined) o[l.tipo]++; }
+  return { temDado: true, dias: diasCobertos, de: primeiro, ate, porMes, mapas: t.mapas, esperados, envioPct: pct(t.mapas, esperados), faltas: t.falta, ft: t.ft, atrasos: t.atraso, vagos: t.vago, coberturas: t.cobertura, trocas: t.troca,
     quemFalta: lista(rk.quemFalta).map((x) => ({ nome: x.pessoa, n: x.qtd, ultima: x.ultima })), quemFT: lista(rk.quemFT).map((x) => ({ nome: x.pessoa, n: x.qtd, ultima: x.ultima })), frases };
 }
 
