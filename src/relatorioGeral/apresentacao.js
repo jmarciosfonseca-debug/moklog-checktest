@@ -57,16 +57,26 @@ const VERDE = "#23845A", AMBAR = "#C98204", VERM = "#C1121F", TINTA = "#15181E";
 const corPct = (v, bom = 90, meio = 70) => (typeof v !== "number" ? TINTA : v >= bom ? VERDE : v >= meio ? AMBAR : VERM);
 const COR_RISCO = { 1: VERDE, 2: AMBAR, 3: "#D9601A", 4: VERM, 0: "#5E6470" };
 
+// Moldura da capa: cabe em 860 × 600 mantendo a proporção (largura ÷ altura) da imagem. Sem proporção conhecida, devolve null.
+export function quadroDaCapa(prop) {
+  if (!(typeof prop === "number" && prop > 0.2 && prop < 5)) return null;
+  let w = 860, h = Math.round(860 / prop);
+  if (h > 600) { h = 600; w = Math.round(600 * prop); }
+  return { w, h };
+}
+
 // ── Telas ────────────────────────────────────────────────────────────────────────────────────────────────────────
 function montarTelas(rg, calc, { local, fotos }) {
   const { equip, equipe, presenca, cco, ocorr, risco } = rg;
   const g = calc.geral, plan = calc.plan, meta = plan[plan.length - 1];
   const camH = calc.layers.find((l) => l.k === "H");
-  const foto = (src, legenda, extra = "") => (src ? `<div class="ph" ${extra} data-lb="${esc(legenda)}"><img src="${src}" alt="${esc(legenda)}"><span class="cap">${esc(legenda)}</span></div>` : "");
+  const foto = (src, legenda, extra = "") => (src ? `<div class="ph" ${extra} data-lb="${esc(legenda)}" style="background:#F4F5F7"><img src="${src}" alt="${esc(legenda)}" style="object-fit:contain"><span class="cap">${esc(legenda)}</span></div>` : "");
   const T = [];
   const tela = (title, chap, corpo, { cls = "", attrs = "", mini = null } = {}) => T.push({ title, mini, html: `<section class="slide${cls ? " " + cls : ""}" data-title="${esc(title)}"${chap ? ` data-chap="${esc(chap)}"` : ""}${attrs}>\n${corpo}\n</section>` });
 
   // 1 · Capa
+  // A moldura da capa toma a proporção da imagem do projeto (vista aérea), para a foto aparecer inteira, sem corte.
+  const quadro = fotos.capa ? quadroDaCapa(fotos.capaProp) : null;
   const periodo = equip.inicio && equip.hoje && equip.inicio.data !== equip.hoje.data ? `${br(equip.inicio.data)} a ${br(rg.hojeISO)}` : `até ${br(rg.hojeISO)}`;
   tela("Capa", "", `  <div class="l">
     <img class="logo" src="{{LOGO}}" alt="Moked Security Consulting">
@@ -81,10 +91,10 @@ function montarTelas(rg, calc, { local, fotos }) {
     </div>
   </div>
   <div class="r">
-    <div class="tilt" id="coverTilt">
-      ${fotos.capa ? `<div class="ph" data-lb="Vista aérea do projeto"><img src="${fotos.capa}" alt="Vista aérea de ${esc(rg.nome)}"></div>` : '<div class="ph"></div>'}
+    <div class="tilt" id="coverTilt"${quadro ? ` style="width:${quadro.w}px;height:${quadro.h}px"` : ""}>
+      ${fotos.capa ? `<div class="ph" data-lb="Vista aérea do projeto"><img src="${fotos.capa}" alt="Vista aérea de ${esc(rg.nome)}"${quadro ? "" : ' style="object-fit:contain;background:#0F1115"'}></div>` : '<div class="ph"></div>'}
       <div class="badge"><b>${rg.registros.toLocaleString("pt-BR")}</b><span>registros analisados</span></div>
-      <div class="cvsis"><div class="sis big" style="--s:280px" data-sis-v="${g}" data-sis-label="Hoje"></div></div>
+      <div class="cvsis"${quadro ? ` style="top:-215px;right:-${Math.max(0, Math.min(90, 1880 - (1410 + quadro.w / 2)))}px"` : ""}><div class="sis big" style="--s:280px" data-sis-v="${g}" data-sis-label="Hoje"></div></div>
     </div>
   </div>`, { cls: "cover", mini: [[g], "Hoje"] });
 
