@@ -190,6 +190,7 @@ import { setDoc } from "./fireGuard";
 import { loadFollowups, addFollowup, canonicalFollowupKey, FOLLOWUP_STATUS, statusInfo, excluirEntrada, editarEntrada, concluirFollowup } from "./followups";
 import GestaoLinks from "./followupLink/GestaoLinks";
 import { montarExportacaoTesteSemanal, exportacaoEmCSV, baixarArquivo } from "./exportacaoTesteSemanal";
+import BotaoRelatorioGeral from "./relatorioGeral/BotaoRelatorioGeral";
 import { useResumoFollowup } from "./followupLink/useResumoFollowup";
 import { gerarLinksFaltantes } from "./followupLink/gerarTodos";
 import { linkLiberado, comQuemInfo, semRetorno, diasSemRetorno, PROJETOS_LIBERADOS } from "./followupLink/config";
@@ -1764,6 +1765,9 @@ function Dashboard({stored, ctmkData={}, onToggleCtmk, onBack, onDeleteReport, o
               }}
               style={{...S.secBtn,fontSize:12,color:"#e2e8f0",borderColor:"#b21e2766",padding:"8px 12px",opacity:gerandoExec?0.6:1}}>{gerandoExec?"Gerando…":"HTML 360 · SIS⁺"}</button>}
           </div>
+
+          {/* Relatório Geral (04/12/2026): um clique por projeto MokLog, apresentação no padrão do kit Moked + PDF irmão */}
+          {!loadingV&&<BotaoRelatorioGeral projetos={Object.values(PROJECTS).filter(p=>divisaoDoProjeto(p.id)==="moklog")} stored={stored} computeHealth={computeHealth} ctmkData={ctmkData}/>}
 
           {!loadingV&&<div style={{display:"grid",gridTemplateColumns:"repeat(4,1fr)",gap:6,marginBottom:8}}>
             {[["todos","Todos"],["golgi","Golgi"],["mega","Mega"],["klog","Klog"]].map(([k,l])=>(

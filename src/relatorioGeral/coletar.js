@@ -1,0 +1,98 @@
+// Relatório Geral — leitura dos documentos de UM projeto no clique (só leitura) e montagem dos dois arquivos:
+// a apresentação no padrão do kit Moked e o PDF irmão. O que não puder ser lido entra como "sem registro".
+import { getFirestore, doc, getDoc, getDocs, collection, query, orderBy, limit } from "firebase/firestore";
+import { getApps } from "firebase/app";
+import { carregarEncerrados } from "../mapaDiario/dados";
+import { semPostosEncerrados } from "../mapaDiario/postos";
+import { PERIMETRAL_VIA_RONDAS } from "../v360Perimetral";
+import { LOCAIS } from "../entorno/locais";
+import { analisarProjeto, dia } from "./analisar";
+import { montarCalc } from "./sisMais";
+import { montarApresentacao } from "./apresentacao";
+import { montarPdfGeral } from "./pdf";
+
+const db = () => getFirestore(getApps()[0]);
+const ler = (col, pid) => getDoc(doc(db(), col, pid)).then((s) => (s.exists() ? s.data() : null)).catch(() => null);
+const BASE = "/relatorio-geral";
+const FONTES = [["Barlow", 400, "barlow-latin-400-normal.woff2"], ["Barlow", 500, "barlow-latin-500-normal.woff2"], ["Barlow", 600, "barlow-latin-600-normal.woff2"], ["Barlow", 700, "barlow-latin-700-normal.woff2"],
+  ["Barlow Condensed", 600, "barlow-condensed-latin-600-normal.woff2"], ["Barlow Condensed", 700, "barlow-condensed-latin-700-normal.woff2"]];
+
+export async function coletarDocs(pid) {
+  const [equipeDoc, mapas, rondaDoc, keyDoc, periDoc, rondasDoc, energiaDoc, ambulancias, sinistroDoc, followupsDoc, intervaloDoc, supervisaoDoc, acessoDoc, manutencaoDoc, ilumDoc] = await Promise.all([
+    ler("equipes", pid),
+    carregarEncerrados(pid).catch(() => null).then(() => getDocs(query(collection(db(), "equipes", pid, "mapas"), orderBy("data", "desc"), limit(200)))).then((s) => s.docs.map((d) => semPostosEncerrados({ projetoId: pid, ...d.data() }))).catch(() => []),
+    ler("cco_ronda", pid), ler("keyaccess_falhas", pid), ler("perimetral", pid),
+    PERIMETRAL_VIA_RONDAS.includes(pid) ? ler("rondas", pid) : Promise.resolve(null),
+    ler("energia_ocorrencias", pid),
+    getDocs(collection(db(), "ambulancias", pid, "registros")).then((s) => s.docs.map((d) => d.data())).catch(() => []),
+    ler("sinistros", pid), ler("followups", pid), ler("cco_intervalo", pid), ler("cco_supervisao", pid), ler("acesso_cco", pid), ler("cco_manutencao", pid), ler("iluminacao", pid),
+  ]);
+  return { equipeDoc, mapas, rondaDoc, keyDoc, periDoc, rondasDoc, energiaDoc, ambulancias, sinistroDoc, followupsDoc, intervaloDoc, supervisaoDoc, acessoDoc, manutencaoDoc, ilumDoc };
+}
+
+// Risco de hoje (todas as fontes) e a trajetória: o mesmo motor aplicado a cada teste semanal guardado.
+// Os dias de cada falha são recontados para a data daquele teste, para o passado não parecer pior do que foi.
+export async function coletarRisco(project, stored, hojeISO) {
+  let hoje = null; const serie = [];
+  try {
+    const ar = await import("../AnaliseRisco");
+    hoje = await ar.calcularRiscoProjeto(project, stored).catch(() => null);
+    const h = stored?.[project.id]?.history || [];
+    for (let k = 0; k < h.length; k++) {
+      try {
+        const ts = ar.coletarTesteSemanal(project, { [project.id]: { history: h.slice(0, k + 1) } });
+        if (!ts || !ts.ok) continue;
+        const data = dia(h[k].meta?.date || h[k].meta?.data);
+        const recuo = data ? Math.max(0, Math.round((Date.parse(hojeISO) - Date.parse(data)) / 86400000)) : 0;
+        const volta = (d) => (typeof d === "number" ? Math.max(0, d - recuo) : d);
+        (ts.pend || []).forEach((p) => { p.dias = volta(p.dias); });
+        Object.values(ts.catAgg || {}).forEach((c) => { c.piorDias = volta(c.piorDias); });
+        const g = ar.classificarProjeto(project, ar.vetoresDoTesteSemanal(ts, ts.data)).geral;
+        if (g && typeof g.nivel === "number") serie.push({ data, nivel: g.nivel, label: g.label || "" });
+      } catch { /* teste sem leitura: fica fora da trajetória */ }
+    }
+  } catch { /* motor indisponível: a tela de risco não entra */ }
+  return { hoje, serie };
+}
+
+const b64 = (buf) => { const b = new Uint8Array(buf); let s = ""; for (let i = 0; i < b.length; i += 0x8000) s += String.fromCharCode.apply(null, b.subarray(i, i + 0x8000)); return btoa(s); };
+const comoDataUrl = (blob) => new Promise((ok, erro) => { const r = new FileReader(); r.onload = () => ok(r.result); r.onerror = erro; r.readAsDataURL(blob); });
+// Foto do projeto reduzida (a vista aérea pode ter mais de 2 MB): 1600 px de largura, JPEG.
+async function fotoReduzida(url, largura = 1600) {
+  try {
+    const resp = await fetch(url); if (!resp.ok || !/image/.test(resp.headers.get("content-type") || "")) return "";
+    const blob = await resp.blob();
+    try {
+      const img = await createImageBitmap(blob); const k = Math.min(1, largura / img.width);
+      const c = document.createElement("canvas"); c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
+      c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
+      return c.toDataURL("image/jpeg", 0.82);
+    } catch { return await comoDataUrl(blob); }
+  } catch { return ""; }
+}
+let cacheFixos = null;
+async function carregarFixos() {
+  if (cacheFixos) return cacheFixos;
+  const txt = async (u) => { const r = await fetch(u); if (!r.ok) throw new Error(`Não foi possível carregar ${u}`); return r.text(); };
+  const bin = async (u) => { const r = await fetch(u); if (!r.ok) throw new Error(`Não foi possível carregar ${u}`); return r.arrayBuffer(); };
+  const [molde, logoBuf, ...fontes] = await Promise.all([txt(`${BASE}/molde.html`), bin(`${BASE}/logo_h.png`), ...FONTES.map(([, , arq]) => bin(`${BASE}/fontes/${arq}`))]);
+  if (!molde.includes('id="stage"')) throw new Error("Molde da apresentação não encontrado.");
+  const fontesCss = FONTES.map(([fam, peso], i) => `@font-face{font-family:'${fam}';font-weight:${peso};font-style:normal;font-display:block;src:url(data:font/woff2;base64,${b64(fontes[i])}) format('woff2')}`).join("");
+  cacheFixos = { molde, fontesCss, logo: `data:image/png;base64,${b64(logoBuf)}` };
+  return cacheFixos;
+}
+
+// Um clique: lê, analisa e devolve os dois arquivos prontos.
+export async function gerarRelatorioGeral({ project, stored, computeHealth, ctmk = null, agora = new Date() }) {
+  const pid = project.id, hojeISO = agora.toLocaleDateString("sv-SE");
+  const [docs, risco, fixos, capa, apoio] = await Promise.all([
+    coletarDocs(pid), coletarRisco(project, stored, hojeISO), carregarFixos(), fotoReduzida(`/mapas/${pid}.jpg`), fotoReduzida(`/mapas/${pid}-ronda.jpg`, 1200),
+  ]);
+  const rg = analisarProjeto({ pid, project, history: stored?.[pid]?.history || [], computeHealth, docs, ctmk, risco: risco.hoje, riscoSerie: risco.serie, hojeISO, agoraMs: agora.getTime() });
+  const calc = montarCalc(rg.sis);
+  if (!calc || (!rg.equip.temDado && !rg.equipe.temDado)) throw new Error("Este projeto ainda não tem dados suficientes para o relatório geral (falta teste semanal ou equipe).");
+  const l = LOCAIS[pid], local = l ? `${l.cidade}/${l.uf}` : "";
+  const apresentacao = montarApresentacao({ rg, calc, ...fixos, fotos: { capa, apoio }, local, emitidoEm: agora });
+  const pdf = montarPdfGeral({ rg, calc, project, local, hoje: agora });
+  return { rg, calc, apresentacao, pdf, nomeBase: `relatorio-geral_${pid}_${hojeISO}` };
+}
