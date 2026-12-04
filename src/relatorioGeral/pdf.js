@@ -39,13 +39,15 @@ ${calc.semDado?.length ? `<p class="mk-nota">Sem dado para: ${e(calc.semDado.joi
   S.push(["equipe", "Equipe", `${frases(equipe.frases)}
 <div class="mk-duas"><div class="mk-card"><div class="mk-lb">Efetivo por função</div>${equipe.porCargo?.length ? barrasMoked(equipe.porCargo.slice(0, 8).map((c) => [c.cargo.slice(0, 18), c.n])) : '<p class="mk-nota">Sem equipe cadastrada.</p>'}</div>
 <div class="mk-card"><div class="mk-lb">Postos por plantão</div><p><b>Dia:</b> ${e((equipe.postos?.D || []).join(", ") || "—")}</p><p><b>Noite:</b> ${e((equipe.postos?.N || []).join(", ") || "—")}</p>${equipe.maturidade ? `<p><b>Maturidade da equipe:</b> ${equipe.maturidade.indice} (${e(equipe.maturidade.classe)})</p>` : ""}</div></div>
+${(equipe.times || []).length ? `<h2 class="mk-h2">Equipe atual</h2>${tabela(["Equipe", "Colaborador", "Função", "Admissão", "Tempo de empresa"], equipe.times.flatMap((t, i) => [t.lider ? { ...t.lider, lid: true } : null, ...t.membros].filter(Boolean).map((c) => [e(t.lider ? `${t.turno || "Equipe"} · equipe ${i + 1}` : t.titulo || t.turno || "Equipe"), c.lid ? `<b>${e(c.nome)}</b>` : e(c.nome), e(c.cargo), br(c.desde), c.meses == null ? "—" : c.meses < 12 ? `${c.meses} m` : `${Math.floor(c.meses / 12)} a ${c.meses % 12} m`])))}` : ""}
 ${equipe.ultimosTreinos?.length ? `<h2 class="mk-h2">Últimos treinamentos registrados</h2>${tabela(["Data", "Treinamento", "Colaborador"], equipe.ultimosTreinos.map((t) => [br(t.data), e(t.titulo), e(t.nome)]))}` : ""}
 ${equipe.proximas?.length ? `<h2 class="mk-h2">Férias nos próximos 30 dias</h2>${tabela(["Colaborador", "Saída", "Cobertura"], equipe.proximas.map((f) => [e(f.nome), br(f.inicio), e(f.cobertura || "não definida")]))}` : ""}`]);
 
   S.push(["presenca", "Presença no posto", `${frases(presenca.frases)}
-<div class="mk-kpis">${k(presenca.temDado ? presenca.envioPct + "%" : "—", "mapas enviados", cls(presenca.envioPct, 90, 70))}${k(presenca.faltas ?? "—", "faltas")}${k(presenca.ft ?? "—", "folgas trabalhadas")}${k(presenca.atrasos ?? "—", "atrasos")}</div>
+<div class="mk-kpis">${k(presenca.temMapas ? presenca.envioPct + "%" : "—", "mapas enviados", cls(presenca.envioPct, 90, 70))}${k(presenca.faltas ?? "—", "faltas")}${k(presenca.ft ?? "—", "folgas trabalhadas")}${k(presenca.atrasos ?? "—", "atrasos")}</div>
 <div class="mk-duas"><div class="mk-card"><div class="mk-lb">Quem mais faltou</div>${tabela(["Colaborador", "Faltas", "Última"], (presenca.quemFalta || []).map((r) => [e(r.nome), `<b>${r.n}</b>`, br(r.ultima)]), "Nenhuma falta registrada.")}</div>
 <div class="mk-card"><div class="mk-lb">Quem mais fez FT</div>${tabela(["Colaborador", "FT", "Última"], (presenca.quemFT || []).map((r) => [e(r.nome), `<b>${r.n}</b>`, br(r.ultima)]), "Nenhuma FT registrada.")}</div></div>
+${equip.cadencia ? `<p class="mk-nota">Teste semanal: ${equip.cadencia.feitas} de ${equip.cadencia.esperadas} semanas com teste desde ${br(equip.cadencia.desde)}.</p>` : ""}
 ${(presenca.porMes || []).length ? `<h2 class="mk-h2">Mês a mês</h2>${tabela(["Mês", "Faltas", "FT", "Atrasos"], presenca.porMes.map((m) => [e(m.rotulo), m.falta, m.ft, m.atraso]))}` : ""}`]);
 
   S.push(["cco", "CCO e supervisão", `${frases(cco.frases)}
@@ -53,7 +55,8 @@ ${(presenca.porMes || []).length ? `<h2 class="mk-h2">Mês a mês</h2>${tabela([
 <div class="mk-duas"><div class="mk-card"><div class="mk-lb">Acessos à CCO por empresa</div>${tabela(["Empresa", "Acessos"], (cco.acessos.empresas || []).map((r) => [e(r.nome), `<b>${r.n}</b>`]), "Sem acesso de terceiros registrado.")}</div>
 <div class="mk-card"><div class="mk-lb">Supervisão e manutenção</div>${tabela(["Quem", "Registros"], [...(cco.supervisao.supervisores || []).map((r) => [`Supervisor ${e(r.nome)}`, `<b>${r.n}</b>`]), ...(cco.manutencao.sistemas || []).map((r) => [`Manutenção · ${e(r.nome)}`, `<b>${r.n}</b>`])], "Sem visita nem manutenção registrada.")}</div></div>`]);
 
-  S.push(["ocorr", "Ocorrências e sistemas", frases(ocorr.frases)]);
+  const enr = ocorr.energia || {};
+  S.push(["ocorr", "Ocorrências e sistemas", frases(ocorr.frases) + ((enr.porMes || []).length && enr.n ? `<h2 class="mk-h2">Energia mês a mês</h2>${tabela(["Mês", "Quedas", "Tempo sem fornecimento"], enr.porMes.map((m) => [e(m.rotulo), `<b>${m.n}</b>`, m.n ? (m.min >= 60 ? `${Math.floor(m.min / 60)}h${String(m.min % 60).padStart(2, "0")}` : `${m.min} min`) : "—"]))}` : "")]);
 
   if (risco.temDado) S.push(["risco", "Análise de risco — trajetória e motivo", `${frases(risco.frases)}
 <div class="mk-duas"><div class="mk-card"><div class="mk-lb">Mudanças de nível</div>${tabela(["Data", "De", "Para"], risco.mudancas.map((m) => [br(m.data), e(m.de), `<b>${e(m.para)}</b>`]), "Sem mudança de nível nos testes guardados.")}</div>

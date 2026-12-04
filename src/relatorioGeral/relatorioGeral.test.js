@@ -4,6 +4,10 @@ import { analisarProjeto, analisarEquipamentos, analisarPresenca, analisarRisco,
 import { montarCalc, ROTULOS_PLANO } from "./sisMais";
 import { montarApresentacao, numeroDeTelas, quadroDaCapa, caixa } from "./apresentacao";
 import { montarPdfGeral } from "./pdf";
+import { desenharUltimoMapa } from "./coletar";
+
+jest.mock("firebase/app", () => ({ initializeApp: () => ({}), getApps: () => [{}] }));
+jest.mock("firebase/firestore", () => ({ getFirestore: () => ({}), doc: () => ({}), collection: () => ({}), query: (r) => r, orderBy: () => ({}), limit: () => ({}), where: () => ({}), getDoc: async () => ({ exists: () => false }), getDocs: async () => ({ docs: [] }), setDoc: async () => {}, onSnapshot: () => () => {} }));
 
 // Projeto e histórico de exemplo (fictícios).
 const PROJ = { id: "P605", name: "Golgi Dutra", categories: [
@@ -33,8 +37,8 @@ const computeHealth = (p, st) => {
   return { total, inop: inopN, partial, ok: total - inopN - partial, pct: Math.round(((total - inopN - partial * 0.5) / total) * 100) };
 };
 const pessoa = (id, nome, cargo, desde, extra = {}) => ({ id, nome, cargo, status: "ativo", dataContratacao: desde, historico: [{ tipo: "Treinamento", data: "2026-08-10", label: "Reciclagem interna" }], ...extra });
-const EQUIPE = { colaboradores: [pessoa("c1", "Ana Lima", "VSPP Líder", "2022-03-01"), pessoa("c2", "Bruno Reis", "VSPP Líder", "2021-05-10"), pessoa("c3", "Carla Souza", "Vig. Monitoramento (CCO)", "2023-01-15"),
-  pessoa("c4", "Diego Alves", "VSPP Apoio", "2024-02-01"), pessoa("c5", "Elisa Prado", "Controlador de Acesso (CDA)", "2025-06-01", { historico: [] }), pessoa("c6", "Fábio Nunes", "VSPP Apoio", "2020-09-09")],
+const EQUIPE = { colaboradores: [pessoa("c1", "Ana Lima", "VSPP Líder", "2022-03-01", { turno: "Diurno" }), pessoa("c2", "Bruno Reis", "VSPP Líder", "2021-05-10", { turno: "Noturno" }), pessoa("c3", "Carla Souza", "Vig. Monitoramento (CCO)", "2023-01-15", { turno: "Diurno", equipeLiderId: "c1" }),
+  pessoa("c4", "Diego Alves", "VSPP Apoio", "2024-02-01", { turno: "Diurno", equipeLiderId: "c1" }), pessoa("c5", "Elisa Prado", "Controlador de Acesso (CDA)", "2025-06-01", { historico: [], turno: "Diurno" }), pessoa("c6", "Fábio Nunes", "VSPP Apoio", "2020-09-09", { turno: "Noturno", equipeLiderId: "c2" })],
   desligados: [{ id: "d1", nome: "Gil Costa", cargo: "VSPP Apoio", desligadoEm: "2026-05-02", dataContratacao: "2024-01-01" }],
   ferias: [{ colabId: "c3", dataInicio: "2026-12-20", dataRetorno: "2027-01-18", cobertura: "" }] };
 const posto = (rotulo, pessoaId, pessoaNome, situacao = "presente") => ({ rotulo, pessoaId, pessoaNome, situacao });
@@ -62,7 +66,7 @@ const calc = montarCalc(rg.sis);
 const raiz = path.resolve(__dirname, "../../public/relatorio-geral");
 const molde = fs.readFileSync(path.join(raiz, "molde.html"), "utf8");
 const lerImg = (rel) => `data:image/jpeg;base64,${fs.readFileSync(path.resolve(__dirname, "../../public", rel)).toString("base64")}`;
-const FOTOS = () => ({ empresa: "Vigilância Exemplo", fotos: { capa: lerImg("relatorio-geral/capas/P605.jpg"), capaProp: 399 / 501, aerea: lerImg("mapas/P605.jpg"), aereaProp: 2210 / 1920, ronda: lerImg("mapas/P605-ronda.jpg"), rondaProp: 2000 / 1737 } });
+const FOTOS = () => ({ empresa: "Vigilância Exemplo", mapaDesenho: desenharUltimoMapa(MAPAS, {}), fotos: { capa: lerImg("relatorio-geral/capas/P605.jpg"), capaProp: 399 / 501, aerea: lerImg("mapas/P605.jpg"), aereaProp: 2210 / 1920, ronda: lerImg("mapas/P605-ronda.jpg"), rondaProp: 2000 / 1737 } });
 const montar = (extra = {}) => montarApresentacao({ rg, calc, molde, fontesCss: Array.from({ length: 6 }, (_, i) => `@font-face{font-family:'${i < 4 ? "Barlow" : "Barlow Condensed"}';src:url(data:font/woff2;base64,AAAA)}`).join(""), logo: "data:image/png;base64,AAAA", fotos: {}, local: "Arujá/SP", emitidoEm: new Date(HOJE + "T15:00:00"), ...extra });
 
 describe("Relatório Geral — análise", () => {
@@ -89,6 +93,36 @@ describe("Relatório Geral — análise", () => {
     expect(p.faltas).toBe(5); expect(p.ft).toBe(4); expect(p.atrasos).toBe(1);
     expect(p.quemFalta[0]).toMatchObject({ nome: "Diego Alves", n: 4 }); expect(p.quemFT[0]).toMatchObject({ nome: "Fábio Nunes", n: 4 });
     expect(analisarPresenca({ pid: "P605", mapas: [], hojeISO: HOJE }).temDado).toBe(false);
+  });
+
+  test("presença pela ficha: conta desde maio mesmo sem mapa, inclui desligado e não conta duas vezes o que está no mapa", () => {
+    const h = (tipo, data) => ({ tipo, data });
+    const eq = { colaboradores: [{ id: "a", nome: "Ana Lima", status: "ativo", historico: [h("Falta", "2026-05-12"), h("Falta", "2026-07-03"), h("FT", "2026-07-04"), h("Treinamento", "2026-06-01"), h("Falta", "2026-03-01")] },
+      { id: "b", nome: "Bruno Reis", status: "ativo", historico: [h("FT", "12/05/2026"), h("Atraso", "2026-09-09")] }], desligados: [{ id: "z", nome: "Zeca Dias", historico: [h("Falta", "2026-06-20")] }] };
+    const so = analisarPresenca({ pid: "P602", mapas: [], equipeDoc: eq, hojeISO: HOJE, inicioISO: "2026-05-01" });
+    expect(so).toMatchObject({ temDado: true, temMapas: false, faltas: 3, ft: 2, atrasos: 1, desde: "2026-05-01", envioPct: null }); // a ficha tem lançamento desde março: maio já está coberto
+    expect(so.porMes.map((m) => m.rotulo)).toEqual(["mai/26", "jun/26", "jul/26", "ago/26", "set/26", "out/26", "nov/26", "dez/26"]);
+    expect(so.porMes.map((m) => m.falta)).toEqual([1, 1, 1, 0, 0, 0, 0, 0]); expect(so.porMes[0].ft).toBe(1);
+    expect(so.quemFalta[0]).toMatchObject({ nome: "Ana Lima", n: 2 }); expect(so.quemFalta.map((x) => x.nome)).toContain("Zeca Dias");
+    // o mesmo dia lançado na ficha e no mapa (com id ou só com o nome) é uma falta só; falta nova do mapa soma
+    const posto = (id, nome, situacao) => ({ rotulo: "Apoio", pessoaId: id, pessoaNome: nome, situacao });
+    const mapas = [{ data: "2026-07-03", turno: "D", status: "enviado", postos: [posto("a", "Ana Lima", "falta")] }, { data: "2026-05-12", turno: "D", status: "enviado", postos: [posto("", "ANA LIMA", "falta")] }, { data: "2026-11-10", turno: "N", status: "enviado", postos: [posto("b", "Bruno Reis", "falta")] }];
+    const junto = analisarPresenca({ pid: "P602", mapas, equipeDoc: eq, hojeISO: HOJE, inicioISO: "2026-05-01" });
+    expect(junto.faltas).toBe(4); expect(junto.temMapas).toBe(true); expect(junto.quemFalta[0]).toMatchObject({ nome: "Ana Lima", n: 2 });
+    // id do mapa que não existe mais no cadastro: vale o nome, para a mesma pessoa não aparecer duas vezes no ranking
+    const antigo = analisarPresenca({ pid: "P602", mapas: [{ data: "2026-10-01", turno: "D", status: "enviado", postos: [posto("id-antigo", "Ana Lima", "falta")] }], equipeDoc: eq, hojeISO: HOJE, inicioISO: "2026-05-01" });
+    expect(antigo.quemFalta.filter((x) => x.nome === "Ana Lima")).toHaveLength(1); expect(antigo.quemFalta[0].n).toBe(3);
+    expect(analisarPresenca({ pid: "P602", mapas: [], equipeDoc: { colaboradores: [] }, hojeISO: HOJE, inicioISO: "2026-05-01" })).toMatchObject({ temDado: false, faltas: 0 });
+  });
+
+  test("equipe atual: líder → membros pelo vínculo do app, com tempo de empresa; sem vínculo, por turno", () => {
+    const t = rg.equipe.times;
+    expect(t.map((x) => x.lider && x.lider.nome)).toEqual(["Ana Lima", "Bruno Reis", null]);
+    expect(t[0].membros.map((m) => m.nome)).toEqual(["Carla Souza", "Diego Alves"]); expect(t[1].membros.map((m) => m.nome)).toEqual(["Fábio Nunes"]);
+    expect(t[2]).toMatchObject({ titulo: "Demais funções" }); expect(t[2].membros[0].nome).toBe("Elisa Prado");
+    expect(t[0].lider.meses).toBe(57); expect(rg.equipe.maiorTempo).toBe(75); expect(rg.equipe.comVinculo).toBe(true);
+    const semV = analisarProjeto({ pid: "P605", project: PROJ, history: HIST, computeHealth, docs: { equipeDoc: { colaboradores: EQUIPE.colaboradores.map(({ equipeLiderId, ...c }) => c) } }, hojeISO: HOJE, agoraMs: Date.parse(HOJE + "T15:00:00Z") });
+    expect(semV.equipe.comVinculo).toBe(false); expect(semV.equipe.times.map((x) => x.turno)).toEqual(["Diurno", "Noturno"]); expect(semV.equipe.times[0].lider.nome).toBe("Ana Lima");
   });
 
   test("CCO: conta só o período e nomeia quem mais acessou", () => {
@@ -178,6 +212,31 @@ describe("Relatório Geral — apresentação no padrão do kit", () => {
     expect(html).toContain("Mês a mês"); expect(html).toContain("out/26");
     expect(rg.equip.inventario).toMatchObject({ itens: 64, cameras: 54, sistemas: 5 });
   });
+  test("tela Equipe atual: um cartão por equipe, líder em destaque e iniciais quando não há foto", () => {
+    expect(html).toContain('data-title="Equipe atual"'); expect((html.match(/class="rg-time"/g) || []).length).toBe(3);
+    expect(html).toContain('<div class="rg-p lid"><div class="rg-f">AL</div>'); expect(html).toContain("4 anos e 9 meses"); expect(html).toContain("Demais funções");
+    const comFoto = montarApresentacao({ rg: { ...rg, equipe: { ...rg.equipe, times: rg.equipe.times.map((t) => ({ ...t, lider: t.lider && { ...t.lider, foto: "data:image/jpeg;base64,ROSTO" } })) } }, calc, molde, fontesCss: "", logo: "x" });
+    expect(comFoto).toContain('<img class="rg-f" src="data:image/jpeg;base64,ROSTO" alt="Ana Lima">');
+  });
+  test("rotina registrada: desenho do último mapa, calendário de envio e cadência do teste semanal", () => {
+    expect(rg.presenca.calendario).toHaveLength(30); expect(rg.presenca.calendario.filter((d) => !d.N)).toHaveLength(1); // o plantão noturno de 27/11 ficou sem mapa
+    expect(rg.presenca.ultimoMapa).toMatchObject({ data: "2026-12-03", turno: "Noturno" });
+    expect(rg.equip.cadencia).toMatchObject({ esperadas: 12, feitas: 12, desde: "2026-09-13" });
+    const desenho = desenharUltimoMapa(MAPAS, {});
+    expect(desenho.html).toContain('data-testid="mapa-visual"'); expect(desenho.html).toContain("Ana Lima"); expect(desenho).toMatchObject({ data: "2026-12-03", turno: "Noturno" });
+    const h = montar({ mapaDesenho: desenho });
+    expect(h).toContain('data-title="Rotina registrada"'); expect(h).toContain("Último mapa enviado · 03/12 · Noturno"); expect(h).toContain('data-encaixe="650"');
+    expect(html).toContain('data-title="Rotina registrada"'); expect(html).not.toContain("Último mapa enviado"); // sem desenho, a tela sai só com a cadência
+    expect(desenharUltimoMapa([], {})).toBeNull();
+  });
+  test("energia: quedas mês a mês do período, com o mês de pico e os meses sem queda", () => {
+    const e = rg.ocorr.energia;
+    expect(e.porMes.map((m) => m.rotulo)).toEqual(["set/26", "out/26", "nov/26", "dez/26"]); expect(e.porMes.map((m) => m.n)).toEqual([1, 0, 1, 0]);
+    expect(e.pico).toMatchObject({ rotulo: "nov/26", n: 1, min: 90 }); expect(e.mesesSemQueda).toBe(2); expect(e.maior).toMatchObject({ min: 90, data: "2026-11-22" }); expect(e.intervaloMedio).toBe(58);
+    expect(html).toContain('data-title="Energia"'); expect(html).toContain("2 quedas de energia desde set/26"); expect(html).toContain("1h50 sem fornecimento");
+    const sem = montarApresentacao({ rg: { ...rg, ocorr: { ...rg.ocorr, energia: { ...e, n: 0, porMes: [] } } }, calc, molde, fontesCss: "", logo: "x" });
+    expect(sem).not.toContain('data-title="Energia"');
+  });
   test("molde diferente do esperado dá erro claro, não arquivo quebrado", () => {
     expect(() => montarApresentacao({ rg, calc, molde: molde.split("const SISMAP=").join("const OUTRO="), fontesCss: "", logo: "x" })).toThrow(/SISMAP/);
     expect(() => montarApresentacao({ rg, calc, molde: molde.split("const CALC={").join("const CALCX={"), fontesCss: "", logo: "x" })).toThrow(/CALC/);
@@ -187,7 +246,21 @@ describe("Relatório Geral — apresentação no padrão do kit", () => {
     if (!process.env.RG_SAIDA) return;
     const fontes = [["Barlow", 400, "barlow-latin-400-normal.woff2"], ["Barlow", 500, "barlow-latin-500-normal.woff2"], ["Barlow", 600, "barlow-latin-600-normal.woff2"], ["Barlow", 700, "barlow-latin-700-normal.woff2"], ["Barlow Condensed", 600, "barlow-condensed-latin-600-normal.woff2"], ["Barlow Condensed", 700, "barlow-condensed-latin-700-normal.woff2"]]
       .map(([f, w, a]) => `@font-face{font-family:'${f}';font-weight:${w};font-style:normal;font-display:block;src:url(data:font/woff2;base64,${fs.readFileSync(path.join(raiz, "fontes", a)).toString("base64")}) format('woff2')}`).join("");
-        fs.writeFileSync(path.join(process.env.RG_SAIDA, "exemplo.html"), montar({ fontesCss: fontes, logo: `data:image/png;base64,${fs.readFileSync(path.join(raiz, "logo_h.png")).toString("base64")}`, ...FOTOS() }));
+        if (fs.existsSync(path.join(process.env.RG_SAIDA, "rostos"))) {
+      const rosto = (n) => `data:image/jpeg;base64,${fs.readFileSync(path.join(process.env.RG_SAIDA, "rostos", `r${n}.jpg`)).toString("base64")}`;
+      const gente = [["v1", "Ana Paula Lima", "VSPP Líder", "2022-03-01", "Diurno", null], ["v2", "Bruno Reis", "VSPP Líder", "2021-05-10", "Diurno", null], ["v3", "Cláudio Menezes", "VSPP Líder", "2019-08-20", "Noturno", null], ["v4", "Débora Antunes", "VSPP Líder", "2024-01-08", "Noturno", null],
+        ["v5", "Carla Souza", "Vig. Monitoramento (CCO)", "2023-01-15", "Diurno", "v1"], ["v6", "Diego Alves", "VSPP Apoio", "2024-02-01", "Diurno", "v1"], ["v7", "Elisa Prado", "Controlador de Acesso (CDA)", "2025-06-01", "Diurno", "v1"],
+        ["v8", "Fábio Nunes", "Vig. Monitoramento (CCO)", "2020-09-09", "Diurno", "v2"], ["v9", "Gustavo Rocha", "VSPP Apoio", "2026-02-10", "Diurno", "v2"], ["v10", "Helena Martins", "Controlador de Acesso (CDA)", "2022-11-03", "Diurno", "v2"],
+        ["v11", "Ivan Teixeira", "Vig. Monitoramento (CCO)", "2021-01-25", "Noturno", "v3"], ["v12", "Joana Freitas", "VSPP Apoio", "2023-07-17", "Noturno", "v3"], ["v13", "Karina Lopes", "Vig. Monitoramento (CCO)", "2025-03-30", "Noturno", "v4"], ["v14", "Leandro Pires", "VSPP Apoio", "2026-09-01", "Noturno", "v4"],
+        ["v15", "Marta Oliveira", "Recepcionista", "2023-04-12", "Diurno", null]];
+      const eqVis = { ...EQUIPE, colaboradores: gente.map(([id, nome, cargo, desde, turno, lid], i) => pessoa(id, nome, cargo, desde, { turno, equipeLiderId: lid || undefined, historico: [{ tipo: "Treinamento", data: "2026-08-10", label: "Reciclagem interna" }, ...(i % 4 === 1 ? [{ tipo: "Falta", data: `2026-0${5 + (i % 5)}-1${i % 9}` }, { tipo: "Falta", data: "2026-08-21" }] : []), ...(i % 5 === 2 ? [{ tipo: "FT", data: `2026-0${6 + (i % 4)}-0${1 + (i % 8)}` }, { tipo: "FT", data: "2026-08-21" }, { tipo: "FT", data: "2026-10-02" }] : [])] })) };
+      const fotosVis = Object.fromEntries(gente.map(([id], i) => [id, rosto(i + 1)]));
+      const pv = (rotulo, id, situacao = "presente", extra = {}) => ({ id: rotulo, rotulo, pessoaId: id, pessoaNome: gente.find((g) => g[0] === id)[1], situacao, ...extra });
+      const mapasVis = [...MAPAS, { projetoId: "P605", id: "P605_2026-12-04_D", data: "2026-12-04", turno: "D", status: "enviado", enviadoEm: "2026-12-04T07:12:00-03:00", postos: [pv("Líder", "v3"), pv("CCO", "v11"), pv("VSPP Apoio", "v12", "falta"), pv("VSPP Apoio (FT)", "v14", "ft"), pv("CDA", "v10", "atraso", { detalhe: { minutos: 20 } })], material: { semAlteracao: true }, veiculos: [{ id: "m1", rotulo: "Moto 1", kmInicial: 18230, kmFinal: 18262 }], visita: { houve: true, supervisor: "Paulo" }, resumo: "Plantão sem alteração. Cancela da Saída 2 segue inoperante." }];
+      const rgVis = analisarProjeto({ pid: "P605", project: PROJ, history: HIST, computeHealth, docs: { ...DOCS, equipeDoc: eqVis, mapas: mapasVis, fotosEquipe: fotosVis }, ctmk: { status: "online" }, risco: RISCO, riscoSerie: RISCO_SERIE, hojeISO: HOJE, agoraMs: Date.parse(HOJE + "T15:00:00Z") });
+      fs.writeFileSync(path.join(process.env.RG_SAIDA, "exemplo-equipe.html"), montarApresentacao({ rg: rgVis, calc: montarCalc(rgVis.sis), molde, fontesCss: fontes, logo: `data:image/png;base64,${fs.readFileSync(path.join(raiz, "logo_h.png")).toString("base64")}`, ...FOTOS(), mapaDesenho: desenharUltimoMapa(mapasVis, fotosVis), local: "Arujá/SP", emitidoEm: new Date(HOJE + "T15:00:00") }));
+    }
+    fs.writeFileSync(path.join(process.env.RG_SAIDA, "exemplo.html"), montar({ fontesCss: fontes, logo: `data:image/png;base64,${fs.readFileSync(path.join(raiz, "logo_h.png")).toString("base64")}`, ...FOTOS() }));
     // variante com textos longos: confere o ajuste automático de altura
     const longo = (l) => l.map((f) => `${f} ${f}`);
     const rgLongo = { ...rg, equip: { ...rg.equip, frases: longo(rg.equip.frases) }, equipe: { ...rg.equipe, frases: longo(rg.equipe.frases) }, cco: { ...rg.cco, frases: longo(rg.cco.frases) }, ocorr: { ...rg.ocorr, frases: longo(rg.ocorr.frases) } };

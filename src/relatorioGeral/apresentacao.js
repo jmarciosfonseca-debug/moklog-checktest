@@ -35,6 +35,21 @@ const CSS_EXTRA = `.rg-chart{background:var(--soft);border-radius:20px;padding:2
 .rg-leg{display:flex;gap:18px;font:500 17px/1 var(--tx);color:var(--muted);margin-top:8px}.rg-leg i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:6px;vertical-align:-1px}
 .rg-fatos{display:grid;grid-template-columns:1fr;gap:0}.rg-fatos div{display:grid;grid-template-columns:1fr auto;gap:18px;align-items:baseline;border-bottom:1px solid var(--line);padding:11px 0;font:400 24px/1.25 var(--tx);color:var(--muted)}
 .rg-fatos b{font:700 30px/1.05 var(--hd);color:var(--ink);text-align:right}
+.rg-times{display:grid;gap:22px;align-items:start;margin-top:26px}.rg-time{border:1px solid var(--line);border-radius:18px;padding:18px 20px 16px;background:#fff;box-shadow:0 20px 40px -34px rgba(15,20,30,.45)}
+.rg-tt{display:flex;align-items:center;gap:10px;font:600 16px/1 var(--tx);letter-spacing:.14em;text-transform:uppercase;color:var(--muted);margin-bottom:14px}.rg-tt i{width:10px;height:10px;border-radius:50%;background:var(--c,var(--red));flex:none}
+.rg-p{display:grid;grid-template-columns:var(--f,64px) 1fr;gap:14px;align-items:center}.rg-p .rg-f{width:var(--f,64px);height:var(--f,64px);border-radius:50%;object-fit:cover;background:var(--soft);border:3px solid var(--c,var(--line));display:flex;align-items:center;justify-content:center;font:700 calc(var(--f,64px)*.36)/1 var(--hd);color:var(--muted)}
+.rg-p b{display:block;font:700 26px/1.05 var(--hd);color:var(--ink)}.rg-p span{display:block;font:500 17px/1.2 var(--tx);color:var(--muted);margin-top:2px}
+.rg-p.lid{--f:92px;--c:var(--red)}.rg-p.lid b{font-size:32px}.rg-p.lid span{color:var(--red);font-weight:600}
+.rg-tb{display:grid;grid-template-columns:1fr auto;gap:10px;align-items:center;margin-top:7px}.rg-tb u{display:block;height:7px;border-radius:4px;background:var(--line);overflow:hidden;text-decoration:none}.rg-tb u s{display:block;height:7px;border-radius:4px;background:var(--ink)}.rg-tb small{font:600 15px/1 var(--tx);color:var(--ink2);white-space:nowrap}
+.rg-ms{position:relative;margin:6px 0 0 45px;padding:12px 0 0 34px;border-left:2px solid #C9CED6;display:flex;flex-direction:column;gap:12px}.rg-ms.sem{margin-left:0;padding-left:0;border-left:none}
+.rg-ms:not(.sem) .rg-p{position:relative}.rg-ms:not(.sem) .rg-p::before{content:"";position:absolute;left:-34px;top:50%;width:24px;height:2px;background:#C9CED6}
+.rg-ms:not(.sem) .rg-p::after{content:"";position:absolute;left:-14px;top:50%;margin-top:-6px;border:6px solid transparent;border-left:9px solid var(--red)}
+.rg-times.denso .rg-p{--f:52px}.rg-times.denso .rg-p.lid{--f:74px}.rg-times.denso .rg-p b{font-size:22px}.rg-times.denso .rg-p.lid b{font-size:27px}.rg-times.denso .rg-ms{gap:8px;margin-left:36px}.rg-times.denso .rg-p span{font-size:15px}
+.rg-cal{display:grid;grid-template-columns:54px repeat(var(--n),1fr);gap:4px;align-items:center;margin-top:6px}.rg-cal em{font:600 15px/1 var(--tx);color:var(--muted);font-style:normal}
+.rg-cal i{display:block;height:22px;border-radius:5px;background:var(--line)}.rg-cal i.s{background:#23845A}.rg-cal i.n{background:#C1121F}.rg-cal small{grid-column:2/-1;display:flex;justify-content:space-between;font:500 14px/1 var(--tx);color:var(--muted);margin-top:2px}
+.rg-rot{display:flex;flex-direction:column;gap:18px}.rg-rot .rg-box h4{display:flex;justify-content:space-between;align-items:baseline;gap:14px}.rg-rot .rg-box h4 b{font:700 34px/1 var(--hd);color:var(--c,var(--ink))}
+.rg-mapa{background:#fff;border:1px solid var(--line);border-radius:22px;padding:18px;box-shadow:0 24px 50px -34px rgba(15,20,30,.5)}.rg-mapa>h4{font:600 17px/1 var(--tx);letter-spacing:.14em;text-transform:uppercase;color:var(--red);margin-bottom:12px}
+.rg-mapa .rg-des{width:430px;transform-origin:0 0}
 .rg-go{margin-left:16px;cursor:pointer;color:var(--red);font-weight:600;text-decoration:underline;pointer-events:auto}
 .ag[data-go]{cursor:pointer}.rg-next{color:#9A6300!important}
 .rg-fonte{display:grid;grid-template-columns:1fr 1fr;gap:6px 30px;margin-top:6px}.rg-fonte div{display:flex;justify-content:space-between;gap:14px;border-bottom:1px solid var(--line);padding:7px 0;font:400 22px/1.25 var(--tx);color:var(--ink2)}
@@ -57,6 +72,7 @@ function grafico(serie) {
 const ranking = (linhas, cor, vazio) => (linhas.length ? `<div class="rg-rank">${linhas.map((r, i) => `<div class="rg-row${i === 0 ? " top" : ""}" style="--c:${cor}"><i>${i + 1}</i><span>${esc(r.nome)}</span><u><s style="width:${Math.max(6, Math.round((r.n / linhas[0].n) * 100))}%"></s></u><b>${r.n}</b></div>`).join("")}</div>` : `<p class="rg-vazio">${esc(vazio)}</p>`);
 const kpi = (valor, rotulo, nota, cor, un = "") => `<div class="rg-kpi" style="--c:${cor}"><b>${esc(valor)}${un ? `<small>${esc(un)}</small>` : ""}</b><span>${esc(rotulo)}</span>${nota ? `<em>${esc(nota)}</em>` : ""}</div>`;
 const pontos = (frases, de = 1, icone = null) => frases.map((f, i) => `<div class="pt" data-step="${de + i}"><i>${icone || i + 1}</i><div>${esc(f)}</div></div>`).join("");
+const somarISO = (iso, q) => { const d = new Date(iso + "T12:00:00Z"); d.setUTCDate(d.getUTCDate() + q); return d.toISOString().slice(0, 10); };
 const VERDE = "#23845A", AMBAR = "#C98204", VERM = "#C1121F", TINTA = "#15181E";
 const corPct = (v, bom = 90, meio = 70) => (typeof v !== "number" ? TINTA : v >= bom ? VERDE : v >= meio ? AMBAR : VERM);
 const COR_RISCO = { 1: VERDE, 2: AMBAR, 3: "#D9601A", 4: VERM, 0: "#5E6470" };
@@ -80,8 +96,18 @@ function barrasMes(meses) {
   return `<svg viewBox="0 0 ${W} ${H}" style="display:block;width:100%;height:auto" role="img" aria-label="Faltas e folgas trabalhadas por mês"><line x1="5" x2="${W - 5}" y1="${H - B}" y2="${H - B}" stroke="#D5D9E0"/>${cols}</svg><div class="rg-leg"><span><i style="background:#C1121F"></i>Faltas</span><span><i style="background:#2B303A"></i>FT</span></div>`;
 }
 
+// Barras de um valor por mês; o maior mês em vermelho. `sub` = texto pequeno acima da barra (ex.: tempo sem energia).
+function barrasValor(meses, { W = 900, H = 300 } = {}) {
+  const B = 34, T = 44, n = meses.length, max = Math.max(1, ...meses.map((m) => m.v)), passo = (W - 10) / n, lb = Math.min(64, passo * 0.56), y = (v) => T + (1 - v / max) * (H - T - B);
+  const maiorI = meses.reduce((b, m, i) => (m.v > meses[b].v ? i : b), 0);
+  const cols = meses.map((m, i) => { const c = 5 + passo * i + passo / 2, alto = Math.max(m.v ? 4 : 0, H - B - y(m.v)), cor = m.v && i === maiorI ? "#C1121F" : "#2B303A";
+    return `<rect x="${(c - lb / 2).toFixed(1)}" y="${y(m.v).toFixed(1)}" width="${lb.toFixed(1)}" height="${alto.toFixed(1)}" rx="5" fill="${m.v ? cor : "#D5D9E0"}"/><text x="${c.toFixed(1)}" y="${(y(m.v) - (m.sub ? 26 : 8)).toFixed(1)}" text-anchor="middle" font-family="Barlow Condensed,Arial" font-weight="700" font-size="26" fill="${cor}">${m.v}</text>${m.sub ? `<text x="${c.toFixed(1)}" y="${(y(m.v) - 8).toFixed(1)}" text-anchor="middle" font-family="Barlow,Arial" font-size="15" fill="#5E6470">${esc(m.sub)}</text>` : ""}<text x="${c.toFixed(1)}" y="${H - 9}" text-anchor="middle" font-family="Barlow,Arial" font-size="17" fill="#5E6470">${esc(m.rotulo)}</text>`; }).join("");
+  return `<svg viewBox="0 0 ${W} ${H}" style="display:block;width:100%;height:auto" role="img"><line x1="5" x2="${W - 5}" y1="${H - B}" y2="${H - B}" stroke="#D5D9E0"/>${cols}</svg>`;
+}
+const hmin = (m) => (m >= 60 ? `${Math.floor(m / 60)}h${String(m % 60).padStart(2, "0")}` : `${m} min`);
+
 // ── Telas ────────────────────────────────────────────────────────────────────────────────────────────────────────
-function montarTelas(rg, calc, { local, fotos, empresa }) {
+function montarTelas(rg, calc, { local, fotos, empresa, mapaDesenho }) {
   const { equip, equipe, presenca, cco, ocorr, risco } = rg;
   const g = calc.geral, plan = calc.plan, meta = plan[plan.length - 1];
   const camH = calc.layers.find((l) => l.k === "H");
@@ -150,7 +176,7 @@ ${sumario.map(([h, p, alvo], i) => `    <div class="ag" data-go-title="${esc(alv
   <div class="stats">
     <div class="stat"><b>${rg.registros.toLocaleString("pt-BR")}</b><span>registros analisados neste relatório</span></div>
     <div class="stat"><b>${equip.testes || 0}</b><span>testes semanais de equipamentos${equip.totalItens ? `, ${equip.totalItens} itens em cada um` : ""}</span></div>
-    <div class="stat"><b>${presenca.mapas || 0}</b><span>mapas de equipe, um por plantão${presenca.temDado ? `, em ${presenca.dias} dias` : ""}</span></div>
+    <div class="stat"><b>${presenca.mapas || 0}</b><span>mapas de equipe, um por plantão${presenca.temMapas ? `, em ${presenca.dias} dias` : ""}</span></div>
     <div class="stat"><b>${rg.fontesAtivas}</b><span>rotinas diferentes com registro no período</span></div>
   </div>
   <div class="mid scope">
@@ -170,7 +196,7 @@ ${sumario.map(([h, p, alvo], i) => `    <div class="ag" data-go-title="${esc(alv
   <div class="mid cols3">
     <div class="col" data-step="1" style="border-top-color:${corPct(equip.hoje?.pct)}"><div class="n" style="color:${corPct(equip.hoje?.pct)}">${equip.hoje ? equip.hoje.pct + "%" : "—"}</div><h3>Equipamentos</h3><ul>${tres(equip.frases)}</ul></div>
     <div class="col" data-step="2" style="border-top-color:${corFaixa(camH?.v)}"><div class="n" style="color:${corFaixa(camH?.v)}">${equipe.temDado ? equipe.ativos : "—"}<small style="font-size:26px;color:var(--muted)"> ${equipe.temDado ? "pessoas" : ""}</small></div><h3>Equipe</h3><ul>${tres(equipe.frases)}</ul></div>
-    <div class="col" data-step="3" style="border-top-color:${corPct(cco.ronda.execucao)}"><div class="n" style="color:${corPct(cco.ronda.execucao)}">${cco.ronda.execucao != null ? cco.ronda.execucao + "%" : presenca.temDado ? presenca.envioPct + "%" : "—"}</div><h3>Operação</h3><ul>${tres([...cco.frases.slice(0, 2), presenca.frases[0]])}</ul></div>
+    <div class="col" data-step="3" style="border-top-color:${corPct(cco.ronda.execucao)}"><div class="n" style="color:${corPct(cco.ronda.execucao)}">${cco.ronda.execucao != null ? cco.ronda.execucao + "%" : presenca.temMapas ? presenca.envioPct + "%" : "—"}</div><h3>Operação</h3><ul>${tres([...cco.frases.slice(0, 2), presenca.frases[0]])}</ul></div>
   </div>
   <div class="bar" data-step="4">${esc(sintese)}</div>`, { mini: [[g], "Geral"] });
 
@@ -268,21 +294,63 @@ ${turno(equipe.postos.N, "Noite")}
   </div>`, { mini: [[vEq], "Pessoas"] });
   }
 
+  // 8b · Equipe atual: quem é quem, líder → equipe, com o tempo de empresa
+  if (equipe.temDado && (equipe.times || []).length) {
+    const COR_TURNO = { Diurno: "#C98204", Noturno: "#2B303A", Folguista: "#23845A", Ferista: "#5E6470" };
+    const tempo = (m) => (m == null ? "admissão não informada" : m < 1 ? "menos de 1 mês" : m < 12 ? pl(m, "mês", "meses") : `${pl(Math.floor(m / 12), "ano")}${m % 12 ? ` e ${pl(m % 12, "mês", "meses")}` : ""}`);
+    const curto = (n) => { const p = String(n || "").trim().split(/\s+/); return p.length > 3 ? `${p[0]} ${p[1].length <= 3 ? p[1] + " " + p[2] : p[1]} ${p[p.length - 1]}`.replace(/(\S+) \1$/, "$1") : p.join(" "); };
+    const iniciais = (n) => String(n || "?").trim().split(/\s+/).filter((x, i, a) => i === 0 || i === a.length - 1).map((x) => x[0] || "").join("").toUpperCase();
+    const pessoa = (c, lid) => `<div class="rg-p${lid ? " lid" : ""}">${c.foto ? `<img class="rg-f" src="${c.foto}" alt="${esc(c.nome)}">` : `<div class="rg-f">${esc(iniciais(c.nome))}</div>`}<div><b>${esc(curto(c.nome))}</b><span>${esc(c.cargo || "Função não informada")}</span><div class="rg-tb"><u><s style="width:${c.meses == null ? 0 : Math.max(4, Math.round((c.meses / equipe.maiorTempo) * 100))}%"></s></u><small>${esc(tempo(c.meses))}</small></div></div></div>`;
+    const times = equipe.times, nT = times.length, colunas = nT <= 4 ? nT : Math.ceil(nT / 2), maiorTime = Math.max(...times.map((t) => t.membros.length + (t.lider ? 1 : 0)));
+    const denso = nT > 4 || maiorTime > 5 || (nT > 3 && maiorTime > 4);
+    const cartoes = times.map((t, i) => `<div class="rg-time" data-step="${i + 1}" style="--c:${COR_TURNO[t.turno] || "#C1121F"}"><div class="rg-tt"><i></i>${esc(t.lider ? `${t.turno || "Equipe"} · equipe ${i + 1}` : t.titulo || t.turno || "Equipe")}</div>${t.lider ? pessoa(t.lider, true) : ""}${t.membros.length ? `<div class="rg-ms${t.lider ? "" : " sem"}">${t.membros.map((m) => pessoa(m, false)).join("")}</div>` : t.lider ? '<p class="rg-vazio" style="margin:10px 0 0 4px;font-size:18px">Sem membros vinculados no aplicativo.</p>' : ""}</div>`).join("\n    ");
+    const comFoto = times.flatMap((t) => [t.lider, ...t.membros]).filter((c) => c && c.foto).length;
+    tela("Equipe atual", "05 · Equipe atual", `  <h1>Quem cuida do condomínio, <em>${equipe.comVinculo ? "equipe por equipe." : "turno por turno."}</em></h1>
+  <div class="mid"><div class="rg-times${denso ? " denso" : ""}" style="grid-template-columns:repeat(${colunas},minmax(0,1fr))">
+    ${cartoes}
+  </div>
+  <p class="note" style="margin-top:18px">A barra mostra o tempo de empresa de cada pessoa, em relação a quem está há mais tempo no projeto (${esc(tempo(equipe.maiorTempo))}).${equipe.comVinculo ? "" : " As equipes por líder ainda não foram montadas no aplicativo; a tela mostra a divisão por turno."}${comFoto ? "" : " Sem foto cadastrada no aplicativo."}</p>
+  ${linkRel("equipe")}</div>`, { mini: [[camH ? camH.v : g], "Pessoas"] });
+  }
+
   // 9 · Presença
-  tela("Presença", "05 · Presença no posto", `  <h1>${!presenca.temDado ? "Sem mapa de equipe <em>no período.</em>" : presenca.faltas === 0 ? "Nenhuma falta <em>no período.</em>" : presenca.ft >= presenca.faltas ? `${pl(presenca.faltas, "falta")} no período, <em>todas com cobertura.</em>` : `${pl(presenca.faltas, "falta")} <em>e ${pl(presenca.ft, "folga trabalhada", "folgas trabalhadas")} no período.</em>`}</h1>
+  tela("Presença", "05 · Presença no posto", `  <h1>${!presenca.temDado ? "Sem registro de presença <em>no período.</em>" : presenca.faltas === 0 ? "Nenhuma falta <em>no período.</em>" : presenca.ft >= presenca.faltas ? `${pl(presenca.faltas, "falta")} no período, <em>todas com cobertura.</em>` : `${pl(presenca.faltas, "falta")} <em>e ${pl(presenca.ft, "folga trabalhada", "folgas trabalhadas")} no período.</em>`}</h1>
   <p class="lead">${esc(presenca.frases[0])}</p>
   <div class="mid"><div class="rg-kpis">
-    ${kpi(presenca.temDado ? presenca.envioPct + "%" : "—", "dos mapas de plantão enviados", presenca.temDado ? `${presenca.mapas} de ${presenca.esperados}` : "", corPct(presenca.envioPct))}
-    ${kpi(presenca.faltas ?? "—", "faltas", presenca.temDado ? `em ${presenca.dias} dias` : "", presenca.faltas ? VERM : VERDE)}
+    ${kpi(presenca.temMapas ? presenca.envioPct + "%" : "—", "dos mapas de plantão enviados", presenca.temMapas ? `${presenca.mapas} de ${presenca.esperados}` : "sem mapa no período", corPct(presenca.envioPct))}
+    ${kpi(presenca.faltas ?? "—", "faltas", presenca.temDado ? `desde ${br(presenca.desde)}` : "", presenca.faltas ? VERM : VERDE)}
     ${kpi(presenca.ft ?? "—", "folgas trabalhadas (FT)", "cobertura de falta ou reforço", TINTA)}
     ${kpi(presenca.atrasos ?? "—", "atrasos", presenca.vagos ? `${pl(presenca.vagos, "posto vago", "postos vagos")} nos mapas` : "sem posto vago", presenca.atrasos ? AMBAR : VERDE)}
   </div>
   <div class="rg-three">
-    <div class="rg-box"><h4>Mês a mês <small>faltas e FT</small></h4>${(presenca.porMes || []).length ? barrasMes(presenca.porMes) : '<p class="rg-vazio">Sem mapa no período.</p>'}</div>
+    <div class="rg-box"><h4>Mês a mês <small>faltas e FT desde ${brCurta(presenca.desde)}</small></h4>${(presenca.porMes || []).length ? barrasMes(presenca.porMes) : '<p class="rg-vazio">Sem mapa no período.</p>'}</div>
     <div class="rg-box" data-step="1"><h4>Quem mais faltou <small>faltas no período</small></h4>${ranking(presenca.quemFalta || [], VERM, "Nenhuma falta registrada.")}</div>
     <div class="rg-box" data-step="2"><h4>Quem mais fez FT <small>folgas trabalhadas</small></h4>${ranking(presenca.quemFT || [], TINTA, "Nenhuma FT registrada.")}</div>
   </div>
   ${linkRel("presenca")}</div>`, { mini: [[camH ? camH.v : g], "Pessoas"] });
+
+  // 9b · Rotina registrada: o desenho do último mapa de equipe, o calendário de envio e a cadência do teste semanal
+  const cad = equip.cadencia, cal = presenca.calendario || [];
+  if (presenca.temMapas || cad) {
+    const desenho = mapaDesenho && mapaDesenho.html ? mapaDesenho.html : "";
+    const tiraSem = cad ? `<div class="rg-cal" style="--n:${cad.tira.length}"><em>Teste</em>${cad.tira.map((x) => `<i class="${x.feito ? "s" : "n"}" title="${br(x.inicio)}"></i>`).join("")}<small><span>${brCurta(cad.tira[0].inicio)}</span><span>semana atual</span></small></div>` : "";
+    const linhaCal = (t, rot) => `<em>${rot}</em>${cal.map((d) => `<i class="${!d.valido ? "" : d[t] ? "s" : "n"}" title="${br(d.data)}"></i>`).join("")}`;
+    const semMapa = cal.filter((d) => d.valido).reduce((n, d) => n + (d.D ? 0 : 1) + (d.N ? 0 : 1), 0);
+    const pctCad = cad ? Math.round((cad.feitas / cad.esperadas) * 100) : null;
+    tela("Rotina registrada", "055 · Rotina registrada", `  <h1>${presenca.temMapas && cad ? `Mapa em todo plantão, <em>teste em toda semana.</em>` : presenca.temMapas ? "O mapa de equipe, <em>plantão por plantão.</em>" : "O teste semanal, <em>semana por semana.</em>"}</h1>
+  <div class="mid" style="display:grid;grid-template-columns:${desenho ? "auto 1fr" : "1fr"};gap:44px;align-items:start;margin-top:26px">
+    ${desenho ? `<div class="rg-mapa"><h4>Último mapa enviado${mapaDesenho.data ? ` · ${brCurta(mapaDesenho.data)} · ${esc(mapaDesenho.turno || "")}` : ""}</h4><div class="rg-des" data-encaixe="650" data-zoom-max="1.75">${desenho}</div></div>` : ""}
+    <div class="rg-rot">
+      ${presenca.temMapas ? `<div class="rg-box" data-step="1" style="--c:${corPct(presenca.envioPct)}"><h4><span>Mapa de equipe <small>todo plantão, dia e noite</small></span><b>${presenca.envioPct}%</b></h4>
+        <div class="rg-cal" style="--n:${cal.length}">${linhaCal("D", "Dia")}${linhaCal("N", "Noite")}<small><span>${brCurta(cal[0].data)}</span><span>${brCurta(cal[cal.length - 1].data)}</span></small></div>
+        <p class="rg-vazio" style="margin-top:10px;font-size:20px">${presenca.mapas} de ${presenca.esperados} mapas enviados desde ${br(presenca.primeiroMapa)}. Nos últimos 30 dias, ${semMapa ? pl(semMapa, "plantão ficou", "plantões ficaram") + " sem mapa" : "nenhum plantão ficou sem mapa"}.</p></div>` : ""}
+      ${cad ? `<div class="rg-box" data-step="2" style="--c:${corPct(pctCad)}"><h4><span>Teste semanal <small>todos os equipamentos, toda semana</small></span><b>${cad.feitas} de ${cad.esperadas}</b></h4>${tiraSem}
+        <p class="rg-vazio" style="margin-top:10px;font-size:20px">${cad.feitas === cad.esperadas ? "Nenhuma semana sem teste" : pl(cad.esperadas - cad.feitas, "semana sem teste", "semanas sem teste")} desde ${br(cad.desde)}${equip.totalItens ? `; ${equip.totalItens} itens verificados em cada um` : ""}.</p></div>` : ""}
+      <div class="pts" data-step="3">${pontos([desenho ? "O mapa é preenchido pelo líder no início do plantão: quem está em cada posto, faltas, FT, material e veículo. O desenho ao lado é o último enviado." : "O mapa é preenchido pelo líder no início do plantão: quem está em cada posto, faltas, FT, material e veículo.", cco.frases[0]].filter(Boolean), 3, "✓").replace(/ data-step="\d+"/g, "")}</div>
+      ${linkRel("presenca")}
+    </div>
+  </div>`, { mini: [[g], "Geral"] });
+  }
 
   // 10 · Operação (CCO e supervisão)
   const rv = cco.ronda, sup = cco.supervisao;
@@ -300,6 +368,34 @@ ${turno(equipe.postos.N, "Noite")}
       ${linkRel("cco")}
     </div>
   </div></div>`, { mini: [[g], "Geral"] });
+
+  // 10b · Energia: oscilação mês a mês do projeto
+  const enr = ocorr.energia;
+  if (enr.usa && enr.n > 0 && (enr.porMes || []).length) {
+    const pico = enr.pico, fr = [];
+    if (pico && pico.n) fr.push(`O mês com mais quedas foi ${pico.rotulo}: ${pl(pico.n, "queda")}, ${hmin(pico.min)} sem fornecimento.`);
+    fr.push(enr.mesesSemQueda ? `${pl(enr.mesesSemQueda, "mês passou", "meses passaram")} sem nenhuma queda.` : "Houve queda em todos os meses do período.");
+    if (enr.maior) fr.push(`A queda mais longa durou ${hmin(enr.maior.min)}, em ${br(enr.maior.data)}.`);
+    if (enr.intervaloMedio != null) fr.push(`Em média, uma queda a cada ${pl(enr.intervaloMedio, "dia")}.`);
+    if (enr.noturnas) fr.push(`${enr.noturnas} de ${enr.n} ${enr.noturnas === 1 ? "aconteceu" : "aconteceram"} à noite, quando a equipe é menor.`);
+    if (enr.emAberto) fr.push(`${pl(enr.emAberto, "ocorrência segue", "ocorrências seguem")} em aberto no aplicativo.`);
+    tela("Energia", "075 · Energia", `  <h1>${pl(enr.n, "queda")} de energia desde ${esc(enr.porMes[0].rotulo)}: <em>${hmin(enr.minutos)} sem fornecimento.</em></h1>
+  <div class="mid m2" style="grid-template-columns:960px 1fr;margin-top:28px;align-items:start">
+    <div>
+      <div class="rg-chart"><h4>Quedas de energia por mês · tempo sem fornecimento</h4>${barrasValor(enr.porMes.map((m) => ({ rotulo: m.rotulo, v: m.n, sub: m.n ? hmin(m.min) : "" })))}</div>
+      <div class="rg-kpis" style="grid-template-columns:repeat(3,1fr);margin-top:20px">
+        ${kpi(hmin(enr.minutos), "sem fornecimento no período", `${pl(enr.n, "queda")}`, AMBAR)}
+        ${kpi(enr.maior ? hmin(enr.maior.min) : "—", "a queda mais longa", enr.maior ? br(enr.maior.data) : "", enr.maior && enr.maior.min >= 120 ? VERM : AMBAR)}
+        ${kpi(`${enr.comGerador} de ${enr.n}`, "com o gerador assumindo", enr.comGerador === enr.n ? "em todas" : enr.comGerador ? "nas demais, sem gerador" : "gerador não acionado", enr.comGerador === enr.n ? VERDE : AMBAR)}
+      </div>
+    </div>
+    <div>
+      <div class="pts">${pontos(fr.slice(0, 5))}</div>
+      <div class="do" data-step="${Math.min(5, fr.length) + 1}"><b>Por que importa</b>Sem energia, câmeras, cancelas e alarmes dependem do no-break e do gerador. Cada queda é registrada com início, fim e protocolo da concessionária.</div>
+      ${linkRel("ocorr")}
+    </div>
+  </div>`, { mini: [[g], "Geral"] });
+  }
 
   // 11 · Ocorrências e sistemas
   const en = ocorr.energia, si = ocorr.sistemas;
@@ -349,7 +445,7 @@ ${turno(equipe.postos.N, "Noite")}
   // 14 · Plano em três tempos
   const imed = [], noventa = [], estrut = [];
   if (equip.abertos?.length) imed.push(`Registrar tratativa para ${pl(equip.abertos.length, "item", "itens")} fora de operação`);
-  if (presenca.temDado && presenca.envioPct < 100) imed.push("Enviar o mapa de equipe em todos os plantões");
+  if (presenca.temMapas && presenca.envioPct < 100) imed.push("Enviar o mapa de equipe em todos os plantões");
   if (cco.ronda.execucao != null && cco.ronda.execucao < 100) imed.push("Cumprir a ronda virtual no horário da grade");
   if (!imed.length) imed.push("Manter teste semanal, mapa e ronda em dia");
   equip.cronicos?.slice(0, 3).forEach((r) => noventa.push(`Recuperar ${r.nome}`));
@@ -392,9 +488,9 @@ ${turno(equipe.postos.N, "Noite")}
 const trocar = (texto, de, para, rotulo) => { if (!texto.includes(de)) throw new Error(`Molde da apresentação mudou: não achei "${rotulo}".`); return texto.replace(de, () => para); };
 const entre = (texto, ini, fim, de = 0) => { const a = texto.indexOf(ini, de); const b = a < 0 ? -1 : texto.indexOf(fim, a + ini.length); if (a < 0 || b < 0) throw new Error(`Molde da apresentação mudou: não achei o trecho "${ini.slice(0, 40)}".`); return [a, b + fim.length]; };
 
-export function montarApresentacao({ rg, calc, molde, fontesCss, logo, fotos = {}, local = "", empresa = "", emitidoEm = new Date() }) {
+export function montarApresentacao({ rg, calc, molde, fontesCss, logo, fotos = {}, local = "", empresa = "", mapaDesenho = null, emitidoEm = new Date() }) {
   if (!calc) throw new Error("Projeto sem dados suficientes para calcular o SIS⁺.");
-  const telas = montarTelas(rg, calc, { local, fotos, empresa });
+  const telas = montarTelas(rg, calc, { local, fotos, empresa, mapaDesenho });
   const meta = calc.plan[calc.plan.length - 1];
   const corpoIni = molde.indexOf("<body>");
   const [aSec] = entre(molde, '<section class="slide cover"', ">", corpoIni);
@@ -451,10 +547,10 @@ export function montarApresentacao({ rg, calc, molde, fontesCss, logo, fotos = {
   cauda = cauda.replace(/No quadro de equipe, a camada de pessoas e procedimentos vai de '\+CALC\.scen\[0\]\+'% hoje para '\+CALC\.scen\[1\]\+'% no cenário aceitável e '\+CALC\.scen\[2\]\+'% no recomendado\./, () => "Equipamento fica com teto de 95% e equipe de 85%, porque sempre há item em manutenção e a equipe se renova.");
   cauda = cauda.replace("Estes requisitos ficam parciais até o projeto técnico: ", "Indicadores que não chegam ao teto na projeção: ");
   const ordemCam = calc.layers.map((l) => l.k), idx = (k) => Math.max(0, ordemCam.indexOf(k));
-  const mapaX = { "Equipamentos": idx("M"), "Item crítico": idx("M"), "Equipe": idx("H"), "Presença": idx("H"), "Operação": idx("H"), "Ocorrências": idx("I"), "Prioridades": calc.layers.length, "Considerações finais": calc.layers.length, "Próximos passos": calc.layers.length };
+  const mapaX = { "Equipamentos": idx("M"), "Item crítico": idx("M"), "Equipe": idx("H"), "Presença": idx("H"), "Operação": idx("H"), "Ocorrências": idx("I"), "Prioridades": calc.layers.length, "Considerações finais": calc.layers.length, "Próximos passos": calc.layers.length, "Equipe atual": idx("H"), "Rotina registrada": idx("H"), "Energia": idx("I") };
   cauda = cauda.replace(/function cxOpen\(\)\{const m=\{[^}]*\};/, () => `function cxOpen(){const m=${JSON.stringify(mapaX)};`);
   // Navegação por tema (sumário e "Sumário" em cada tela): usa o próprio motor do molde.
-  cauda = trocar(cauda, "</body>", `<script>(function(){var s=[].slice.call(document.querySelectorAll('.slide'));document.querySelectorAll('[data-go-title]').forEach(function(e){var i=s.findIndex(function(x){return x.dataset.title===e.dataset.goTitle});if(i>=0)e.dataset.go=i;else e.removeAttribute('data-go-title')});function caber(){if(document.documentElement.classList.contains('m'))return;s.forEach(function(sl){if(sl.classList.contains('cover')||sl.classList.contains('close')||sl.querySelector('.layers'))return;var corpo=[].filter.call(sl.children,function(c){return c.tagName!=='H1'});var tr=sl.style.transform,ti=sl.style.transition;sl.style.transition='none';sl.style.transform='none';for(var z=1;z>0.6;z-=0.04){corpo.forEach(function(c){c.style.zoom=z<1?z.toFixed(2):''});var r=sl.getBoundingClientRect(),k=r.height/1080,f=0;[].forEach.call(sl.children,function(c){var b=c.getBoundingClientRect();if(b.height)f=Math.max(f,(b.bottom-r.top)/k)});if(f<=996)break}sl.style.transform=tr;sl.offsetWidth;sl.style.transition=ti})}
+  cauda = trocar(cauda, "</body>", `<script>(function(){var s=[].slice.call(document.querySelectorAll('.slide'));document.querySelectorAll('[data-go-title]').forEach(function(e){var i=s.findIndex(function(x){return x.dataset.title===e.dataset.goTitle});if(i>=0)e.dataset.go=i;else e.removeAttribute('data-go-title')});function caber(){if(document.documentElement.classList.contains('m'))return;[].forEach.call(document.querySelectorAll('[data-encaixe]'),function(e){e.style.zoom='';var h=e.offsetHeight||1,z=Math.min(+e.dataset.zoomMax||2,+e.dataset.encaixe/h);e.style.zoom=z.toFixed(3)});s.forEach(function(sl){if(sl.classList.contains('cover')||sl.classList.contains('close')||sl.querySelector('.layers'))return;var corpo=[].filter.call(sl.children,function(c){return c.tagName!=='H1'});var tr=sl.style.transform,ti=sl.style.transition;sl.style.transition='none';sl.style.transform='none';for(var z=1;z>0.6;z-=0.04){corpo.forEach(function(c){c.style.zoom=z<1?z.toFixed(2):''});var r=sl.getBoundingClientRect(),k=r.height/1080,f=0;[].forEach.call(sl.children,function(c){var b=c.getBoundingClientRect();if(b.height)f=Math.max(f,(b.bottom-r.top)/k)});if(f<=996)break}sl.style.transform=tr;sl.offsetWidth;sl.style.transition=ti})}
 if(document.fonts&&document.fonts.ready)document.fonts.ready.then(caber);else addEventListener('load',caber);
 document.getElementById('stage').addEventListener('click',function(e){var g=e.target.closest('[data-go]');if(!g||!window.__deck)return;e.stopPropagation();e.preventDefault();var i=+g.dataset.go;window.__deck.go(i,i>=window.__deck.cur?1:-1)},true)})();</script>\n</body>`, "</body>");
 
