@@ -111,18 +111,13 @@ function barrasValor(meses, { W = 900, H = 300 } = {}) {
 const hmin = (m) => (m >= 60 ? `${Math.floor(m / 60)}h${String(m % 60).padStart(2, "0")}` : `${m} min`);
 
 // Universo do projeto (tecla U): cada rotina vira um ponto com o número de hoje. g: pr (proteção) · pe (pessoas) · op (operação).
-// Onde cada número do projeto aparece no Universo SIS⁺ 3D do app (id do módulo em src/entrada/sisMotor.js).
-const MODULO_DO_ITEM = { "Teste semanal": "tsem", "Semanas com teste": "tsem", "Análise de risco": "risco", Energia: "ilum", Sistemas: "acc", Equipe: "equipe", Rotatividade: "equipe", Treinamento: "mapaeq", Faltas: "mapadia", "Mapa de equipe": "mapadia", "Ronda virtual": "rondav", "Supervisão": "cco", "Acessos à CCO": "cco" };
-export function extrasDoUniverso3D(universo) {
-  const por = {};
-  const pct = {}; // o primeiro índice em % do módulo troca o número ilustrativo do cartão pelo do projeto
-  (universo || []).forEach((it) => { const m = MODULO_DO_ITEM[it.nome]; if (!m) return; (por[m] = por[m] || []).push(`${it.nome}: ${it.valor}`); const v = /^(\d{1,3})%$/.exec(String(it.valor)); if (v && pct[m] == null) pct[m] = +v[1]; });
-  return Object.fromEntries(Object.entries(por).map(([m, l]) => [m, `<span class="rg-np"${pct[m] != null ? ` data-pct="${pct[m]}"` : ""}><b>Neste projeto</b>${l.map(esc).join(" · ")}</span>`]));
-}
 export function montarUniverso(rg, calc) {
   const { equip, equipe, presenca, cco, ocorr, risco, tratativas } = rg, U = [];
   const st = (v, bom, meio) => (typeof v !== "number" ? "nt" : v >= bom ? "ok" : v >= meio ? "at" : "cr");
-  const por = (g, nome, valor, estado, linhas) => U.push({ g, nome, valor: String(valor), st: estado, linhas: linhas.filter(Boolean).slice(0, 3) });
+  // g = órbita do universo simples (pr proteção, pe pessoas, op operação); pilar = pilar do SIS⁺ no universo 3D (eq, pe, pr, out).
+  const PILAR = { "Teste semanal": ["tsem", "eq"], Sistemas: ["sistemas", "eq"], Energia: ["energia", "eq"], Equipe: ["equipe", "pe"], Treinamento: ["trein", "pe"], Rotatividade: ["rotat", "pe"], Faltas: ["faltas", "pe"],
+    "Mapa de equipe": ["mapa", "pr"], "Semanas com teste": ["cadencia", "pr"], "Ronda virtual": ["ronda", "pr"], "Supervisão": ["superv", "pr"], "Acessos à CCO": ["acessos", "pr"], "Análise de risco": ["risco", "out"], Tratativas: ["tratativas", "out"], "SIS⁺": ["sis", "out"] };
+  const por = (g, nome, valor, estado, linhas) => U.push({ id: (PILAR[nome] || [])[0] || `i${U.length}`, pilar: (PILAR[nome] || [])[1] || "pr", g, nome, valor: String(valor), st: estado, linhas: linhas.filter(Boolean).slice(0, 3) });
   if (equip.hoje) por("pr", "Teste semanal", `${equip.hoje.pct}%`, st(equip.hoje.pct, 90, 70), [equip.frases[0], `${pl((equip.abertos || []).length, "item", "itens")} fora de operação hoje.`]);
   if (risco.temDado) por("pr", "Análise de risco", cap(String(risco.hoje.label).toLowerCase()), risco.hoje.nivel <= 1 ? "ok" : risco.hoje.nivel === 2 ? "at" : "cr", risco.frases.slice(0, 2));
   if (ocorr.energia.usa) por("pr", "Energia", ocorr.energia.n, ocorr.energia.n ? "at" : "ok", [ocorr.frases[0]]);
@@ -140,6 +135,18 @@ export function montarUniverso(rg, calc) {
   if (tratativas && tratativas.total) por("op", "Tratativas", tratativas.comRegistro, "nt", [`${tratativas.comRegistro} de ${pl(tratativas.total, "pendência")} com tratativa registrada.`]);
   if (!U.length && calc) por("pr", "SIS⁺", `${calc.geral}%`, st(calc.geral, 86, 61), ["Índice geral do projeto hoje."]);
   return U;
+}
+
+// O universo DO PROJETO no modelo 3D do Universo SIS⁺ do app: núcleo = projeto, pilares do SIS⁺ e cada rotina com o número dela.
+const LIGACOES_U3D = [["tsem", "risco"], ["sistemas", "risco"], ["energia", "risco"], ["tsem", "tratativas"], ["tsem", "cadencia"], ["equipe", "mapa"], ["faltas", "mapa"], ["trein", "equipe"], ["rotat", "equipe"], ["superv", "risco"], ["ronda", "acessos"], ["mapa", "risco"]];
+export function projetoUniverso3D(rg, calc, universo) {
+  const U = universo || montarUniverso(rg, calc), ids = U.map((u) => u.id), g = calc ? calc.geral : null;
+  return {
+    nome: rg.nome, pid: rg.pid, divisao: "MokLog", sis: g != null ? `${g}%` : "", st: g == null ? "nt" : g >= 86 ? "ok" : g >= 61 ? "at" : "cr",
+    linhas: [`${rg.pid} · ${rg.nome}: ${U.length} rotinas acompanhadas pelo Moked CheckTest.`, g != null ? `SIS⁺ de hoje: ${g}% (${nomeFaixa(g).toLowerCase()}).` : "", `Período do relatório: ${br(rg.inicioISO)} a ${br(rg.hojeISO)}.`].filter(Boolean),
+    mods: U.map((u) => [u.id, u.pilar, u.nome, u.linhas[0] || "", u.valor, u.st, u.linhas]),
+    lig: LIGACOES_U3D.filter(([a, b]) => ids.includes(a) && ids.includes(b)),
+  };
 }
 
 // ── Telas ────────────────────────────────────────────────────────────────────────────────────────────────────────
@@ -594,8 +601,8 @@ export function montarApresentacao({ rg, calc, molde, fontesCss, logo, fotos = {
   // Navegação por tema (sumário e "Sumário" em cada tela): usa o próprio motor do molde.
   // Camada interativa (interacoes.js): ajuste a qualquer tela, dicas nos gráficos, logo 3D e as telas das teclas R, M e U.
   const universo = montarUniverso(rg, calc);
-  const dadosRG = JSON.stringify({ universo, u3extras: extrasDoUniverso3D(universo), mapa: MAPA_APP, logo, sis: calc.geral, app: APP_URL, pid: rg.pid }).replace(/</g, "\\u003c");
-  // O Universo SIS⁺ 3D do app vai inteiro dentro do arquivo (sem ele, a tecla U mostra o universo de órbitas).
+  const dadosRG = JSON.stringify({ universo, u3: projetoUniverso3D(rg, calc, universo), mapa: MAPA_APP, logo, sis: calc.geral, app: APP_URL, pid: rg.pid }).replace(/</g, "\\u003c");
+  // O motor do Universo SIS⁺ 3D do app vai dentro do arquivo e desenha o universo DESTE projeto (sem ele, a tecla U mostra o universo de órbitas).
   const scriptU3D = universo3d ? `<script>${String(universo3d).replace(/<\/(script)/gi, "<\\/$1").replace(/<!--/g, "<\\!--")}</script>\n` : "";
   cauda = trocar(cauda, "</body>", `${htmlInteracoes({ pid: rg.pid, nome: rg.nome })}\n<script>window.__RG=${dadosRG};</script>\n${scriptU3D}<script>${SCRIPT_INTERACOES}</script>\n</body>`, "</body>");
   // Celular: só em pé entra no modo de leitura; deitado (ou espelhado na TV) fica em tela de apresentação.
