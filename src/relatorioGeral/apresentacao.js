@@ -111,6 +111,14 @@ function barrasValor(meses, { W = 900, H = 300 } = {}) {
 const hmin = (m) => (m >= 60 ? `${Math.floor(m / 60)}h${String(m % 60).padStart(2, "0")}` : `${m} min`);
 
 // Universo do projeto (tecla U): cada rotina vira um ponto com o número de hoje. g: pr (proteção) · pe (pessoas) · op (operação).
+// Onde cada número do projeto aparece no Universo SIS⁺ 3D do app (id do módulo em src/entrada/sisMotor.js).
+const MODULO_DO_ITEM = { "Teste semanal": "tsem", "Semanas com teste": "tsem", "Análise de risco": "risco", Energia: "ilum", Sistemas: "acc", Equipe: "equipe", Rotatividade: "equipe", Treinamento: "mapaeq", Faltas: "mapadia", "Mapa de equipe": "mapadia", "Ronda virtual": "rondav", "Supervisão": "cco", "Acessos à CCO": "cco" };
+export function extrasDoUniverso3D(universo) {
+  const por = {};
+  const pct = {}; // o primeiro índice em % do módulo troca o número ilustrativo do cartão pelo do projeto
+  (universo || []).forEach((it) => { const m = MODULO_DO_ITEM[it.nome]; if (!m) return; (por[m] = por[m] || []).push(`${it.nome}: ${it.valor}`); const v = /^(\d{1,3})%$/.exec(String(it.valor)); if (v && pct[m] == null) pct[m] = +v[1]; });
+  return Object.fromEntries(Object.entries(por).map(([m, l]) => [m, `<span class="rg-np"${pct[m] != null ? ` data-pct="${pct[m]}"` : ""}><b>Neste projeto</b>${l.map(esc).join(" · ")}</span>`]));
+}
 export function montarUniverso(rg, calc) {
   const { equip, equipe, presenca, cco, ocorr, risco, tratativas } = rg, U = [];
   const st = (v, bom, meio) => (typeof v !== "number" ? "nt" : v >= bom ? "ok" : v >= meio ? "at" : "cr");
@@ -522,7 +530,7 @@ ${turno(equipe.postos.N, "Noite")}
 const trocar = (texto, de, para, rotulo) => { if (!texto.includes(de)) throw new Error(`Molde da apresentação mudou: não achei "${rotulo}".`); return texto.replace(de, () => para); };
 const entre = (texto, ini, fim, de = 0) => { const a = texto.indexOf(ini, de); const b = a < 0 ? -1 : texto.indexOf(fim, a + ini.length); if (a < 0 || b < 0) throw new Error(`Molde da apresentação mudou: não achei o trecho "${ini.slice(0, 40)}".`); return [a, b + fim.length]; };
 
-export function montarApresentacao({ rg, calc, molde, fontesCss, logo, fotos = {}, local = "", empresa = "", mapaDesenho = null, emitidoEm = new Date() }) {
+export function montarApresentacao({ rg, calc, molde, fontesCss, logo, fotos = {}, local = "", empresa = "", mapaDesenho = null, universo3d = "", emitidoEm = new Date() }) {
   if (!calc) throw new Error("Projeto sem dados suficientes para calcular o SIS⁺.");
   const telas = montarTelas(rg, calc, { local, fotos, empresa, mapaDesenho });
   const meta = calc.plan[calc.plan.length - 1];
@@ -585,8 +593,11 @@ export function montarApresentacao({ rg, calc, molde, fontesCss, logo, fotos = {
   cauda = cauda.replace(/function cxOpen\(\)\{const m=\{[^}]*\};/, () => `function cxOpen(){const m=${JSON.stringify(mapaX)};`);
   // Navegação por tema (sumário e "Sumário" em cada tela): usa o próprio motor do molde.
   // Camada interativa (interacoes.js): ajuste a qualquer tela, dicas nos gráficos, logo 3D e as telas das teclas R, M e U.
-  const dadosRG = JSON.stringify({ universo: montarUniverso(rg, calc), mapa: MAPA_APP, logo, sis: calc.geral, app: APP_URL, pid: rg.pid }).replace(/</g, "\\u003c");
-  cauda = trocar(cauda, "</body>", `${htmlInteracoes({ pid: rg.pid, nome: rg.nome })}\n<script>window.__RG=${dadosRG};</script>\n<script>${SCRIPT_INTERACOES}</script>\n</body>`, "</body>");
+  const universo = montarUniverso(rg, calc);
+  const dadosRG = JSON.stringify({ universo, u3extras: extrasDoUniverso3D(universo), mapa: MAPA_APP, logo, sis: calc.geral, app: APP_URL, pid: rg.pid }).replace(/</g, "\\u003c");
+  // O Universo SIS⁺ 3D do app vai inteiro dentro do arquivo (sem ele, a tecla U mostra o universo de órbitas).
+  const scriptU3D = universo3d ? `<script>${String(universo3d).replace(/<\/(script)/gi, "<\\/$1").replace(/<!--/g, "<\\!--")}</script>\n` : "";
+  cauda = trocar(cauda, "</body>", `${htmlInteracoes({ pid: rg.pid, nome: rg.nome })}\n<script>window.__RG=${dadosRG};</script>\n${scriptU3D}<script>${SCRIPT_INTERACOES}</script>\n</body>`, "</body>");
   // Celular: só em pé entra no modo de leitura; deitado (ou espelhado na TV) fica em tela de apresentação.
   cabeca = trocar(cabeca, 'var q="(max-width: 900px), (max-height: 520px)"', 'var q="(max-width: 900px) and (orientation: portrait)"', "regra do modo celular");
   let html = cabeca + telas.map((t) => t.html).join("\n\n") + "\n\n" + fecho + cauda;

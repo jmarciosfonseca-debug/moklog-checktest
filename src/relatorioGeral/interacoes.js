@@ -106,6 +106,12 @@ html.m .rg-foco{display:none}
 #rg-u.vert .pi{left:-62px;top:-62px;width:124px;height:124px}#rg-u.vert .pi b{font-size:36px}#rg-u.vert .pi span{top:128px;font-size:23px}#rg-u.vert .an>b{font-size:19px;top:-16px}#rg-u.vert .sol{width:220px;height:220px;margin:-110px 0 0 -110px}#rg-u.vert .sol b{font-size:42px}#rg-u.vert .sol img{width:156px}#rg-u.vert .sol small{font-size:13px}
 @media (orientation:landscape) and (max-height:520px){#rg-u .tit{top:12px;left:16px}#rg-u .tit h2{font-size:24px}#rg-u .tit .sub{display:none}#rg-u .card{top:58px;right:12px;bottom:auto;left:auto;width:300px;padding:12px 14px;min-height:0}#rg-u .card h3{font-size:23px}#rg-u .card p{font-size:13px;margin-top:5px}#rg-u .pe{display:none}
 #rg-m .rol{overflow-y:auto;-webkit-overflow-scrolling:touch;bottom:58px}#rg-m svg{position:relative;inset:auto;width:100%;height:auto;aspect-ratio:16/9;display:block}#rg-m .leg{bottom:24px;font-size:15px}.rg-ov .pe{font-size:11px;padding:3px 16px 5px}}
+/* U em 3D: o mesmo Universo SIS⁺ do aplicativo, dentro do arquivo */
+#rg-u .u3h,#rg-u .u3t{display:none}#rg-u.tresd .u3h{display:block;position:absolute;inset:0;font-family:'Barlow','Segoe UI',Arial,sans-serif}
+#rg-u.tresd .tit,#rg-u.tresd .uv,#rg-u.tresd>.card,#rg-u.tresd>.pe{display:none}
+#rg-u.tresd .u3t{display:block;position:absolute;left:50%;top:12px;transform:translateX(-50%);z-index:3;padding:11px 22px;border-radius:999px;background:rgba(10,12,20,.78);border:1px solid rgba(255,255,255,.16);font:700 12px/1 'Barlow',Arial,sans-serif;letter-spacing:.2em;text-transform:uppercase;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:calc(100vw - 130px);pointer-events:none}
+#rg-u.tresd .u3t em{font-style:normal;color:#ff5a5f}#rg-u.tresd>.x{top:8px;right:12px;width:42px;height:42px;border-radius:50%}
+#rg-u .u3h h2{font-family:inherit;line-height:1.2;letter-spacing:0}#rg-u .u3h .rg-np{display:block;margin-top:8px;padding-top:8px;border-top:1px dashed rgba(255,255,255,.22);color:#fff}#rg-u .u3h .rg-np b{color:#ff8a93;letter-spacing:.08em;text-transform:uppercase;font-size:11px;display:block;margin-bottom:2px}
 @keyframes rgGira{from{transform:translate(-50%,-50%) rotate(0deg)}to{transform:translate(-50%,-50%) rotate(360deg)}}@keyframes rgGiraR{to{transform:rotate(-360deg)}}
 @media (max-width:760px){.rg-ov h2{font-size:30px}.rg-ov .sub{font-size:15px}.rg-ov .pe{font-size:12px;padding:8px 16px calc(10px + env(safe-area-inset-bottom))}#rg-m .leg{bottom:64px;padding:0 16px}#rg-u .card{min-height:118px}#rg-u .card{left:14px;right:14px;top:auto;bottom:64px;width:auto;padding:14px 16px}#rg-u .card h3{font-size:24px}#rg-u .card p{font-size:14px}#rg-r .in{padding:22px 16px 90px}#rg-r .gr{grid-template-columns:1fr;gap:12px;margin-top:20px}}
 /* celular em pé (modo de leitura do kit): componentes do relatório em uma coluna, com letra de leitura */
@@ -136,7 +142,7 @@ export function htmlInteracoes({ pid, nome }) {
   return `<div id="rg-tip"></div>
 <div class="rg-ov" id="rg-r" aria-hidden="true"><button class="x" data-fechar title="Fechar (Esc)">✕</button><div class="in"><h2>Relatórios de <em>${esc(pid)} · ${esc(nome)}</em></h2><p class="sub">Cada cartão abre o Moked CheckTest direto no relatório deste projeto. Com a sessão ativa no aparelho, entra direto; sem sessão, o aplicativo pede o PIN e segue para o relatório.</p><div class="gr">${cards}</div></div><div class="pe">Precisa de internet e de acesso ao aplicativo · R ou Esc fecha</div></div>
 <div class="rg-ov" id="rg-m" aria-hidden="true"><button class="x" data-fechar title="Fechar (Esc)">✕</button><div class="rol"><svg viewBox="0 0 1920 1080" preserveAspectRatio="xMidYMid meet"></svg></div><div class="leg"></div><div class="pe">O mapa se monta sozinho, módulo por módulo · no celular em pé, arraste para o lado ou vire o aparelho · M ou Esc fecha</div></div>
-<div class="rg-ov" id="rg-u" aria-hidden="true"><button class="x" data-fechar title="Fechar (Esc)">✕</button><div class="tit"><h2>O universo de <em>${esc(nome)}</em></h2><p class="sub">Cada ponto é uma rotina do projeto, com o número de hoje.</p></div><div class="uv"></div><div class="card"><h3>Passe o mouse ou toque em um ponto</h3><p>Verde está na faixa boa, âmbar pede atenção e vermelho é crítico. As órbitas agrupam proteção, pessoas e operação.</p></div><div class="pe">Passe o mouse ou toque em um ponto para ver os números · U ou Esc fecha</div></div>`;
+<div class="rg-ov" id="rg-u" aria-hidden="true"><button class="x" data-fechar title="Fechar (Esc)">✕</button><div class="tit"><h2>O universo de <em>${esc(nome)}</em></h2><p class="sub">Cada ponto é uma rotina do projeto, com o número de hoje.</p></div><div class="uv"></div><div class="u3h"></div><div class="u3t">Universo SIS⁺ · <em>${esc(nome)}</em></div><div class="card"><h3>Passe o mouse ou toque em um ponto</h3><p>Verde está na faixa boa, âmbar pede atenção e vermelho é crítico. As órbitas agrupam proteção, pessoas e operação.</p></div><div class="pe">Passe o mouse ou toque em um ponto para ver os números · U ou Esc fecha</div></div>`;
 }
 
 // Script da apresentação (ES5). Lê window.__RG = { universo, mapa, logo, sis }.
@@ -182,8 +188,8 @@ doc.addEventListener('mouseout',function(e){var t=e.target.closest&&e.target.clo
 [].forEach.call(doc.querySelectorAll('#rg-r a[data-abrir]'),function(a){if(D.app&&D.pid)a.href=D.app+'/?abrir='+encodeURIComponent(a.getAttribute('data-abrir'))+'&p='+encodeURIComponent(D.pid)});
 /* ---- telas de tecla ---- */
 var ovs={r:doc.getElementById('rg-r'),m:doc.getElementById('rg-m'),u:doc.getElementById('rg-u')},aberta=null;
-function fechar(){if(!aberta)return;ovs[aberta].classList.remove('on');ovs[aberta].setAttribute('aria-hidden','true');if(aberta==='m')pararMapa();if(aberta==='u')pararPasseio();aberta=null}
-function abrir(k){if(aberta===k){fechar();return}fechar();if(!ovs[k])return;ovs[k].classList.add('on');ovs[k].setAttribute('aria-hidden','false');aberta=k;if(k==='m')tocarMapa();if(k==='u'){montarUniverso();iniciarPasseio()}if(k==='r'){var a=ovs.r.querySelector('a');if(a)a.focus()}}
+function fechar(){if(!aberta)return;ovs[aberta].classList.remove('on');ovs[aberta].setAttribute('aria-hidden','true');if(aberta==='m')pararMapa();if(aberta==='u'){pararPasseio();if(u3)u3.pausar()}aberta=null}
+function abrir(k){if(aberta===k){fechar();return}fechar();if(!ovs[k])return;ovs[k].classList.add('on');ovs[k].setAttribute('aria-hidden','false');aberta=k;if(k==='m')tocarMapa();if(k==='u')abrirUniverso();if(k==='r'){var a=ovs.r.querySelector('a');if(a)a.focus()}}
 [].forEach.call(doc.querySelectorAll('.rg-ov [data-fechar]'),function(b){b.onclick=function(e){e.stopPropagation();fechar()}});
 addEventListener('keydown',function(e){var k=(e.key||'').toLowerCase();var calc=doc.getElementById('calc'),lb=doc.getElementById('lb');
   if(aberta){if(k==='escape'||k===aberta){fechar()}else if(k==='r'||k==='m'||k==='u'){abrir(k)}else if(aberta==='r'&&(k==='tab'||k==='enter')){e.stopImmediatePropagation();return}e.stopImmediatePropagation();e.preventDefault();return}
@@ -220,7 +226,13 @@ function passoMapa(){var P=montarMapa();if(aberta!=='m')return;
 function pararMapa(){tM.forEach(clearTimeout);tM=[]}
 function tocarMapa(){pararMapa();montarMapa();zerarMapa();passoM=0;depois(passoMapa,350)}
 /* ---- U: o universo do projeto ---- */
-var uni=null,pisU=[],tU=null,iU=0,mostraU=null;
+var uni=null,pisU=[],tU=null,iU=0,mostraU=null,u3=null,u3viu=false;
+/* O universo é o do aplicativo, em 3D. Sem WebGL no aparelho (ou sem o pacote), fica o universo de órbitas com os números do projeto. */
+/* No cartão do módulo, o anel deixa de ser ilustrativo quando o relatório tem o índice daquele módulo. */
+function cartaoDoProjeto(){var c=ovs.u.querySelector('#u3-card');if(!c||!window.MutationObserver)return;new MutationObserver(function(){var np=c.querySelector('.rg-np[data-pct]'),b=c.querySelector('.u3-pv .das b');if(!np||!b)return;var v=+np.getAttribute('data-pct');if(isNaN(v))return;
+  if(b.textContent!==v+'%')b.textContent=v+'%';var f=c.querySelector('.u3-pv .das circle.f');if(f)f.style.setProperty('--o',Math.round(176*(1-Math.min(100,v)/100)));var s=c.querySelector('.u3-pv>s');if(s&&s.textContent!=='índice deste projeto')s.textContent='índice deste projeto'}).observe(c,{childList:true,subtree:true})}
+function abrirUniverso(){if(!u3viu){u3viu=true;ovs.u.classList.add('tresd');/* o palco 3D precisa estar visível para medir a tela */try{if(window.__RGU3D)u3=window.__RGU3D.iniciar(ovs.u.querySelector('.u3h'),D.u3extras||null)}catch(e){u3=null}if(!u3)ovs.u.classList.remove('tresd');else cartaoDoProjeto()}
+  if(u3){try{u3.retomar()}catch(e){}return}montarUniverso();iniciarPasseio()}
 function escalaU(){if(!uni)return;var v=innerHeight>innerWidth*1.15,b=!v&&innerHeight<=520;ovs.u.classList[v||b?'add':'remove']('vert');var s=v?Math.min(innerWidth/1150,(innerHeight-330)/1150):b?Math.min((innerWidth-330)/1150,(innerHeight-34)/1150):Math.min(innerWidth/1120,(innerHeight-96)/1120);uni.style.transform='scale('+Math.max(.26,s).toFixed(3)+')';uni.style.top=v?Math.round(120+(innerHeight-330)/2)+'px':b?'50%':'calc(50% + 12px)';uni.style.left=b?Math.round((innerWidth-320)/2)+'px':'50%'}
 function pararPasseio(){if(tU){clearInterval(tU);tU=null}}
 function iniciarPasseio(){pararPasseio();var toque=false;try{toque=matchMedia('(hover:none)').matches}catch(e){}if(!toque||!pisU.length||!mostraU)return;iU=0;var passo=function(){if(aberta!=='u'){pararPasseio();return}var x=pisU[iU%pisU.length];iU++;mostraU(x[0],x[1],true)};passo();tU=setInterval(passo,3200)}
@@ -236,5 +248,5 @@ function montarUniverso(){var cx=ovs.u.querySelector('.uv');if(uni){escalaU();re
   var sol=doc.createElement('div');sol.className='sol';if(D.logo){var im=doc.createElement('img');im.src=D.logo;im.alt='Moked';sol.appendChild(im)}var b=doc.createElement('b');b.textContent=(D.sis!=null?D.sis+'%':'');sol.appendChild(b);var sm=doc.createElement('small');sm.textContent='SIS⁺ HOJE';sol.appendChild(sm);cx.appendChild(sol);
   cx.onmouseleave=function(){ovs.u.classList.remove('pausa')};ovs.u.addEventListener('click',function(e){if(!e.target.closest('.pi')&&!e.target.closest('.card'))ovs.u.classList.remove('pausa')});
   mostraU=mostra;addEventListener('resize',escalaU);escalaU()}
-window.__rg={abrir:abrir,fechar:fechar,caber:caber,palco:palco};
+window.__rg={abrir:abrir,fechar:fechar,caber:caber,palco:palco,u3:function(){return u3}};
 })();`;
