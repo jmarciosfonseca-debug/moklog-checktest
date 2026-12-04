@@ -116,7 +116,9 @@ async function carregarFixos() {
   const [molde, logoBuf, ...fontes] = await Promise.all([txt(`${BASE}/molde.html`), bin(`${BASE}/logo_h.png`), ...FONTES.map(([, , arq]) => bin(`${BASE}/fontes/${arq}`))]);
   if (!molde.includes('id="stage"')) throw new Error("Molde da apresentação não encontrado.");
   const fontesCss = FONTES.map(([fam, peso], i) => `@font-face{font-family:'${fam}';font-weight:${peso};font-style:normal;font-display:block;src:url(data:font/woff2;base64,${b64(fontes[i])}) format('woff2')}`).join("");
-  cacheFixos = { molde, fontesCss, logo: `data:image/png;base64,${b64(logoBuf)}` };
+  // Universo SIS⁺ 3D (pacote gerado por scripts/gerar-universo-relatorio.js). Se não vier, o relatório sai com o universo de órbitas.
+  const universo3d = await fetch(`${BASE}/universo3d.js`).then((r) => (r.ok ? r.text() : "")).then((t) => (t.includes("__RGU3D") ? t : "")).catch(() => "");
+  cacheFixos = { molde, fontesCss, logo: `data:image/png;base64,${b64(logoBuf)}`, universo3d };
   return cacheFixos;
 }
 
