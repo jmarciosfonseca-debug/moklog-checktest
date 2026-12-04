@@ -191,6 +191,7 @@ import { loadFollowups, addFollowup, canonicalFollowupKey, FOLLOWUP_STATUS, stat
 import GestaoLinks from "./followupLink/GestaoLinks";
 import { montarExportacaoTesteSemanal, exportacaoEmCSV, baixarArquivo } from "./exportacaoTesteSemanal";
 import BotaoRelatorioGeral from "./relatorioGeral/BotaoRelatorioGeral";
+import { lerLinkApp, limparLinkApp, destinoEfetivo, SO_GERENCIAL } from "./relatorioGeral/linkApp";
 import { useResumoFollowup } from "./followupLink/useResumoFollowup";
 import { gerarLinksFaltantes } from "./followupLink/gerarTodos";
 import { linkLiberado, comQuemInfo, semRetorno, diasSemRetorno, PROJETOS_LIBERADOS } from "./followupLink/config";
@@ -1546,7 +1547,7 @@ async function computeScore360Projeto(pid, ctx) {
   } catch(e){ return null; }
 }
 
-function Dashboard({stored, ctmkData={}, onToggleCtmk, onBack, onDeleteReport, onEditReport, onGestaoFV, dark=true}) {
+function Dashboard({stored, ctmkData={}, onToggleCtmk, onBack, onDeleteReport, onEditReport, onGestaoFV, dark=true, acaoInicial=null, onAcaoFeita}) {
   const [ctmkConfirm, setCtmkConfirm] = useState(null);
   const [v360, setV360] = useState(null); // null | "loading" | {rows, media, erro}
   const [showAuditoria,setShowAuditoria]=useState(false);
@@ -1660,6 +1661,13 @@ function Dashboard({stored, ctmkData={}, onToggleCtmk, onBack, onDeleteReport, o
     const t=setInterval(()=>{if(!hasGerencial()){setAuth(false);setPin("");}},30000);
     return ()=>clearInterval(t);
   },[auth]);
+  // Link vindo do Relatório Geral (tecla R): só depois do PIN gerencial, abre direto a Análise de Risco do pacote ou a Visão 360.
+  useEffect(()=>{
+    if(!auth||!acaoInicial) return;
+    const a=acaoInicial; onAcaoFeita&&onAcaoFeita();
+    if(a.destino==="analise-risco"&&a.pacote&&ANALISE_RISCO_ELIGIBLE.includes(a.pid)) setAnaliseRiscoPacote(a.pacote);
+    else if(a.destino==="visao-360") carregarVisao360();
+  },[auth,acaoInicial]);
   const resetSess=()=>{setSessionTime(Date.now());touchSession();};
   const toggleViewLink=async(pid)=>{
     const cur=viewLinks[pid]; const next={...viewLinks};
@@ -2329,9 +2337,14 @@ function PendenciesScreen({stored, onBack}) {
   );
 }
 
-function HistoryScreen({project, stored, onBack, onEdit, onDelete, canManage}) {
+function HistoryScreen({project, stored, onBack, onEdit, onDelete, canManage, abrirUltimo=false, onAbriuUltimo}) {
   const [viewReport, setViewReport] = useState(null);
   const hist=(stored[project.id]?.history??[]).slice().reverse();   // mais recente primeiro
+  // Link vindo do Relatório Geral (tecla R): já abre o último teste semanal. Sem laudo ainda, fica na lista.
+  useEffect(()=>{
+    if(!abrirUltimo) return;
+    if(hist.length){ setViewReport({project,report:hist[0],idx:hist.length-1}); onAbriuUltimo&&onAbriuUltimo(); }
+  },[abrirUltimo,hist.length]);
   // Cascata (ajuste 20/10): 3 últimos à vista, "ver mais" abre o resto; filtro por data (dd/mm, mm/aaaa ou aaaa-mm-dd).
   const [filtroData,setFiltroData]=useState("");
   const [verTodos,setVerTodos]=useState(false);
@@ -3727,6 +3740,10 @@ export default function App(){
   const [avisoFotosRascunho,setAvisoFotosRascunho]=useState(0); // Bug 4: nº de fotos a reanexar
   const [showDraftPrompt,setShowDraftPrompt]=useState(false);
   const [viewParams,setViewParams]=useState(null);
+  // Link do Relatório Geral (?abrir=<destino>&p=<projeto>): lido uma vez; some da barra de endereço quando é atendido.
+  const [linkApp,setLinkApp]=useState(()=>lerLinkApp(window.location.search));
+  const [histAbrirUltimo,setHistAbrirUltimo]=useState(false);
+  const [dashAcao,setDashAcao]=useState(null);
   const [notifGranted,setNotifGranted]=useState(false);
   const [pendingSync,setPendingSync]=useState(null); // {projectId, history} aguardando sincronizar com o servidor
   const savingRef = useRef(false); // trava contra duplo clique no "Confirmar e Enviar"
@@ -3958,6 +3975,32 @@ export default function App(){
     if(pid==="P260A"){ setHomeGroup(null); setScreen("p260a_home"); return; }
     setHomeGroup(GRUPO_DO_PROJETO[pid]||null); setScreen("home");
   };
+  // ── Link do Relatório Geral ─────────────────────────────────────────────────────────────────────────────
+  // 1) Quem já tem sessão válida para o projeto do link pula a tela de entrada (o link não cria sessão nenhuma).
+  useEffect(()=>{
+    if(!linkApp||portal!=="entrada"||!PROJECTS[linkApp.pid]||!getAccess(linkApp.pid)) return;
+    const div=divisaoDoProjeto(linkApp.pid);
+    setDivisaoAtiva(div); setDivisaoEstado(div); setAberturaPendente(false);
+    if(hasGerencial()){ setProject(PROJECTS[linkApp.pid]); setHomeGroup(GRUPO_DO_PROJETO[linkApp.pid]||null); setScreen("home"); } else entrarNoProjetoDoLider(linkApp.pid);
+    setPortal("moklog");
+  },[]);
+  // 2) Dentro do app, leva ao destino. Sem acesso ao projeto, passa antes pelo PIN dele; destino gerencial passa pelo PIN gerencial.
+  useEffect(()=>{
+    if(!linkApp||portal!=="moklog") return;
+    const {pid}=linkApp, proj=PROJECTS[pid]; setLinkApp(null); limparLinkApp();
+    if(!proj) return;
+    const destino=destinoEfetivo(linkApp.destino,pid);
+    if(SO_GERENCIAL.includes(destino)){ setDashAcao({destino,pid,pacote:GRUPO_DO_PROJETO[pid]||null}); setScreen("dashboard"); return; }
+    comPin(pid,()=>{
+      setProject(proj); setHomeGroup(GRUPO_DO_PROJETO[pid]||null);
+      if(destino==="teste-semanal"){ setHistAbrirUltimo(true); setScreen("history"); }
+      else if(destino==="equipe"){ setEquipeProject(proj); setShowEquipe(true); }
+      else if(destino==="cco"){ setAcessoCCOProject(proj); setShowAcessoCCO(true); }
+      else if(destino==="energia"){ setEnergiaProject(proj); setShowEnergia(true); }
+      else if(destino==="perimetral"){ setPerimetralProject(proj); setShowPerimetral(true); }
+      else setScreen("painel_projeto");
+    });
+  },[linkApp,portal]);
   const grantAuth=(pid,mode="lider")=>{grantSession(mode,pid);setProjectAuth(prev=>({...prev,[pid]:{mode,ts:Date.now()}}));};
   // modo já liberado para o projeto (null se sessão expirada/inexistente) — usado pelos módulos CCO/Equipe/Equipamentos/Empresas
   const getProjectAuthMode=(pid)=>getAccess(pid);
@@ -4378,8 +4421,8 @@ export default function App(){
       />
     </ErrorBoundary>
   );
-  if(screen==="dashboard") return <Dashboard stored={stored} ctmkData={ctmkData} onToggleCtmk={toggleCtmk} onBack={()=>setScreen("home")} onDeleteReport={deleteReport} onEditReport={startEditReport} onGestaoFV={()=>setScreen("gestao_fv")} dark={dark}/>;
-  if(screen==="history") return <ErrorBoundary moduleName="Histórico de Relatórios"><HistoryScreen project={project} stored={stored} onBack={()=>setScreen(project?.id==="P260A"?"p260a_home":"home")} onEdit={startEditReport} onDelete={deleteReport} canManage={getProjectAuthMode(project.id)==="admin"}/></ErrorBoundary>;
+  if(screen==="dashboard") return <Dashboard stored={stored} ctmkData={ctmkData} onToggleCtmk={toggleCtmk} onBack={()=>setScreen("home")} onDeleteReport={deleteReport} onEditReport={startEditReport} onGestaoFV={()=>setScreen("gestao_fv")} dark={dark} acaoInicial={dashAcao} onAcaoFeita={()=>setDashAcao(null)}/>;
+  if(screen==="history") return <ErrorBoundary moduleName="Histórico de Relatórios"><HistoryScreen project={project} stored={stored} onBack={()=>{setHistAbrirUltimo(false);setScreen(project?.id==="P260A"?"p260a_home":"home");}} onEdit={startEditReport} onDelete={deleteReport} canManage={getProjectAuthMode(project.id)==="admin"} abrirUltimo={histAbrirUltimo} onAbriuUltimo={()=>setHistAbrirUltimo(false)}/></ErrorBoundary>;
   if(screen==="report") return <ReportScreen project={project} state={state} meta={meta} photos={photos} ctmkData={ctmkData} onBack={()=>setScreen("form")} onHome={()=>setScreen(project?.id==="P260A"?"p260a_home":"home")}/>;
 
   // ── FORM

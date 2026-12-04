@@ -195,7 +195,7 @@ describe("Relatório Geral — apresentação no padrão do kit", () => {
     expect(quadroDaCapa(2210 / 1920)).toEqual({ w: 691, h: 600 }); // P605
     expect(quadroDaCapa(null)).toBeNull();
     const h = montar({ fotos: { capa: "data:image/jpeg;base64,AAAA", capaProp: 0.55 } });
-    expect(h).toContain('id="coverTilt" style="width:330px;height:600px"');
+    expect(h).toContain('class="tilt rg-capa" id="coverTilt" style="width:330px;height:600px;--cp:330/600"');
     expect(montar({ fotos: { capa: "data:image/jpeg;base64,AAAA" } })).toContain('object-fit:contain;background:#0F1115');
   });
   test("tela do condomínio: entra com a vista aérea, traz o inventário e não fura a numeração", () => {
@@ -236,6 +236,21 @@ describe("Relatório Geral — apresentação no padrão do kit", () => {
     expect(html).toContain('data-title="Energia"'); expect(html).toContain("2 quedas de energia desde set/26"); expect(html).toContain("1h50 sem fornecimento");
     const sem = montarApresentacao({ rg: { ...rg, ocorr: { ...rg.ocorr, energia: { ...e, n: 0, porMes: [] } } }, calc, molde, fontesCss: "", logo: "x" });
     expect(sem).not.toContain('data-title="Energia"');
+  });
+  test("camada interativa: teclas R, M e U, dicas nos gráficos, equipe em foco e regra do celular", () => {
+    for (const id of ["rg-r", "rg-m", "rg-u", "rg-tip"]) expect(html).toContain(`id="${id}"`);
+    expect(html).toContain('data-abrir="teste-semanal"'); expect(html).toContain('data-abrir="analise-risco"'); expect(html).not.toMatch(/(?:src|href)=["']https?:/); // arquivo offline: o link do app é montado pelo script
+    const nomes = [...html.matchAll(/<a data-abrir="[^"]*"[^>]*><i>.<\/i><div><b>([^<]+)<\/b>/g)].map((m) => m[1]);
+    expect(nomes).toEqual([...nomes].sort((a, b) => a.localeCompare(b, "pt-BR"))); expect(nomes.length).toBe(7); // ordem alfabética; P605 não tem o módulo perimetral
+    const dados = JSON.parse(/window\.__RG=(\{.*\});<\/script>/.exec(html)[1]);
+    expect(dados.sis).toBe(calc.geral); expect(dados).toMatchObject({ app: "https://moked-checktest.vercel.app", pid: "P605" }); expect(dados.mapa.modulos.length).toBeGreaterThan(8);
+    expect(dados.universo.find((u) => u.nome === "Teste semanal")).toMatchObject({ g: "pr", valor: "97%", st: "ok" }); expect(dados.universo.map((u) => u.g)).toEqual(expect.arrayContaining(["pr", "pe", "op"]));
+    expect(html).toContain('class="rg-hit" data-tip="13/09/2026|95% dos itens operantes'); expect(html).toContain("▼ -13 pontos sobre o anterior"); // dica do gráfico com a variação
+    expect((html.match(/class="rg-foco" data-step=/g) || []).length).toBe(3); expect(html).not.toMatch(/class="rg-time" data-step/); // equipes: foco por passo, visão geral sempre à vista
+    expect(html).toContain('var q="(max-width: 900px) and (orientation: portrait)"'); expect(html).toContain('class="rg-teclas"');
+    // texto do banco não vira marcação dentro do script de dados
+    const sujo = montarApresentacao({ rg: { ...rg, equip: { ...rg.equip, frases: ["</script><img src=x>"] } }, calc, molde, fontesCss: "", logo: "x" });
+    expect(sujo).not.toContain("</script><img src=x>");
   });
   test("molde diferente do esperado dá erro claro, não arquivo quebrado", () => {
     expect(() => montarApresentacao({ rg, calc, molde: molde.split("const SISMAP=").join("const OUTRO="), fontesCss: "", logo: "x" })).toThrow(/SISMAP/);
