@@ -9,7 +9,9 @@ import { totalQuadro, quadroDoProjeto } from "../equipe/quadroPrevisto";
 import { zonasRuinsProjeto } from "../v360Perimetral";
 import { analisarEnergia } from "../relatorios/energiaRelatorio";
 import { consolidarRondas } from "../relatorios/rondaVirtualRelatorio";
-import { calcularMapaEquipe } from "../equipe/maturidade";
+import { calcularMapaEquipe, primeiroRegistro } from "../equipe/maturidade";
+import { ehLider } from "../equipe/EquipesMontadas";
+import { pertenceA, semEquipeAlguma } from "../equipe/vinculos";
 
 // Período do relatório (Marcio, 04/12/2026): desde o início da operação no aplicativo, maio de 2026, até hoje.
 export const INICIO_PADRAO = "2026-05-01";
@@ -31,9 +33,9 @@ const nomeItem = (x) => (x.item && x.item !== "—" ? `${limpaCat(x.cat)} · ${x
 export const faixaKit = (v) => (typeof v !== "number" ? "Sem dado" : v >= 86 ? "Bom" : v >= 61 ? "Atenção" : "Crítico");
 
 // ── 1. Equipamentos: evolução do teste semanal e os itens que mais falham ─────────────────────────────────────────
-export function analisarEquipamentos({ project, history, computeHealth }) {
+export function analisarEquipamentos({ project, history, computeHealth, hojeISO = null }) {
   const h = lista(history).filter((r) => r.state);
-  if (!h.length) return { temDado: false, testes: 0, serie: [], piores: [], cronicos: [], intermitentes: [], abertos: [], categorias: [], inventario: { itens: 0, cameras: 0, sistemas: 0, grupos: [] }, inicio: null, hoje: null, delta: null, totalItens: null, frases: ["Sem teste semanal registrado neste projeto."] };
+  if (!h.length) return { temDado: false, testes: 0, serie: [], piores: [], cronicos: [], intermitentes: [], abertos: [], categorias: [], inventario: { itens: 0, cameras: 0, sistemas: 0, grupos: [] }, cadencia: null, inicio: null, hoje: null, delta: null, totalItens: null, frases: ["Sem teste semanal registrado neste projeto."] };
   const semanas = h.map((r) => {
     const cats = tentar(() => categoriasDoTeste(project, r.state), {});
     const ruins = Object.values(cats).flatMap((g) => g.itens);
@@ -90,22 +92,30 @@ export function analisarEquipamentos({ project, history, computeHealth }) {
   if (!todos.length) frases.push("Nenhum item ficou inoperante ou parcial nos testes guardados.");
 
   const abertos = todos.filter((r) => r.aberto).sort((a, b) => b.seguidos - a.seguidos);
+  // Cadência: uma semana "feita" é a que tem pelo menos um teste (semanas de 7 dias contadas a partir do 1º teste guardado).
+  const datas = semanas.map((x) => x.data).filter(Boolean).sort(), fimCad = hojeISO || datas[datas.length - 1];
+  let cadencia = null;
+  if (datas.length && fimCad) {
+    const nSem = Math.max(1, Math.floor((Date.parse(fimCad) - Date.parse(datas[0])) / (7 * 86400000)) + 1);
+    const tira = Array.from({ length: nSem }, (_, i) => { const a = somarDias(datas[0], i * 7), b = somarDias(datas[0], i * 7 + 6); return { inicio: a, feito: datas.some((d) => d >= a && d <= b) }; });
+    cadencia = { esperadas: nSem, feitas: tira.filter((x) => x.feito).length, tira: tira.slice(-30), desde: datas[0] };
+  }
   // Inventário do último teste: o que está sob verificação toda semana.
   const NOME_GRUPO = { cftv: "CFTV", acesso: "Controle de acesso", perimetro: "Perímetro", panico: "Botões de pânico", incendio: "Alarme de incêndio", cco: "Central CCO", energia: "Energia", iluminacao: "Iluminação", comunicacao: "Comunicação", infra: "Demais equipamentos" };
   const ultCats = tentar(() => categoriasDoTeste(project, h[h.length - 1].state), {});
   const inventario = { itens: Object.values(ultCats).reduce((t, g) => t + g.total, 0), cameras: ultCats.cftv ? ultCats.cftv.total : 0,
     sistemas: (project?.categories || []).filter((c) => ["single", "items", "count"].includes(c.type)).length,
     grupos: Object.entries(ultCats).map(([k, g]) => ({ nome: NOME_GRUPO[k] || k, total: g.total })).filter((g) => g.total > 0).sort((a, b) => b.total - a.total) };
-  return { temDado: true, testes: semanas.length, serie, inicio: prim || null, hoje: ult || null, melhor, pior, queda, alta, piores, cronicos, intermitentes, categorias, abertos, frases, inventario,
+  return { temDado: true, testes: semanas.length, serie, inicio: prim || null, hoje: ult || null, melhor, pior, queda, alta, piores, cronicos, intermitentes, categorias, abertos, frases, inventario, cadencia,
     totalItens: ult?.total ?? null, delta: prim && ult ? ult.pct - prim.pct : null };
 }
 
 // ── 2. Equipe: efetivo, rotatividade, capacitação, férias e o quadro de cada plantão ───────────────────────────────
-export function analisarEquipe({ pid, equipeDoc, hojeISO }) {
+export function analisarEquipe({ pid, equipeDoc, hojeISO, fotosEquipe = null }) {
   const eq = equipeDoc || {};
   const res = tentar(() => equipeResumo(eq, hojeISO, eq.treinamentosEsperados || []), null);
   const ativos = lista(eq.colaboradores).filter((c) => (c.status || "ativo") === "ativo");
-  if (!ativos.length) return { temDado: false, ativos: 0, previsto: totalQuadro(pid) || null, porCargo: [], turnover: null, treinadosPct: null, emFerias: [], proximas: [], frases: ["Sem equipe cadastrada neste projeto."], postos: { D: [], N: [] }, resumo: res, maturidadeBruta: null };
+  if (!ativos.length) return { temDado: false, ativos: 0, previsto: totalQuadro(pid) || null, porCargo: [], turnover: null, treinadosPct: null, emFerias: [], proximas: [], times: [], maiorTempo: 1, frases: ["Sem equipe cadastrada neste projeto."], postos: { D: [], N: [] }, resumo: res, maturidadeBruta: null };
   const previsto = totalQuadro(pid) || null;
   const porCargo = Object.entries(res?.porCargo || {}).sort((a, b) => b[1] - a[1]).map(([cargo, n]) => ({ cargo, n }));
   const mat = tentar(() => calcularMapaEquipe(eq, hojeISO), null);
@@ -114,6 +124,24 @@ export function analisarEquipe({ pid, equipeDoc, hojeISO }) {
   const nomeDe = (id) => (ativos.find((c) => c.id === id) || {}).nome || "";
   const emFerias = ferias.filter((f) => f.dataInicio <= hojeISO && (!f.dataRetorno || hojeISO <= f.dataRetorno)).map((f) => ({ nome: nomeDe(f.colabId), retorno: f.dataRetorno || null }));
   const proximas = ferias.filter((f) => f.dataInicio > hojeISO && f.dataInicio <= somarDias(hojeISO, 30)).sort((a, b) => a.dataInicio.localeCompare(b.dataInicio)).map((f) => ({ nome: nomeDe(f.colabId), inicio: f.dataInicio, cobertura: f.cobertura || "" }));
+  // Equipe atual por líder (mesma montagem do módulo Equipe): líder → membros, com o tempo de empresa de cada um.
+  const fotos = fotosEquipe || {};
+  const mesesDe = (c) => { const d = dia(c.dataContratacao); return d && d <= hojeISO ? Math.max(0, Math.round((Date.parse(hojeISO) - Date.parse(d)) / (86400000 * 30.4375))) : null; };
+  const cartao = (c) => ({ id: c.id, nome: c.nome || "", cargo: c.cargo || "", turno: c.turno || "", desde: dia(c.dataContratacao), meses: mesesDe(c), foto: fotos[c.id] || "" });
+  const ordemTurno = (x) => ({ Diurno: 0, Noturno: 1, Folguista: 2, Ferista: 3 }[x] ?? 4);
+  const lideres = ativos.filter((c) => ehLider(c, ativos)).sort((a, b) => ordemTurno(a.turno) - ordemTurno(b.turno) || String(a.nome).localeCompare(String(b.nome), "pt-BR"));
+  const comVinculo = lideres.some((l) => ativos.some((c) => c.id !== l.id && pertenceA(c, l.id)));
+  let times = [];
+  if (lideres.length && comVinculo) {
+    times = lideres.map((l) => ({ turno: l.turno || "", lider: cartao(l), membros: ativos.filter((c) => c.id !== l.id && pertenceA(c, l.id)).map(cartao) }));
+    const soltos = ativos.filter((c) => !lideres.includes(c) && semEquipeAlguma(c)).map(cartao);
+    if (soltos.length) times.push({ turno: "", lider: null, titulo: "Demais funções", membros: soltos });
+  } else if (ativos.length) {
+    // Sem montagem de equipe no app: agrupa por turno, com quem lidera na frente.
+    const porTurno = new Map(); ativos.forEach((c) => { const k = c.turno || "Equipe"; porTurno.set(k, [...(porTurno.get(k) || []), c]); });
+    times = [...porTurno.entries()].sort((a, b) => ordemTurno(a[0]) - ordemTurno(b[0])).map(([turno, l]) => { const lid = l.find((c) => ehLider(c, ativos)) || null; return { turno, lider: lid ? cartao(lid) : null, titulo: lid ? "" : turno, membros: l.filter((c) => c !== lid).map(cartao), semVinculo: true }; });
+  }
+  const maiorTempo = Math.max(1, ...ativos.map((c) => mesesDe(c) || 0));
   const t = res || {};
   const frases = [];
   frases.push(previsto ? `São ${pl(ativos.length, "colaborador ativo", "colaboradores ativos")} para um quadro previsto de ${previsto}${ativos.length < previsto ? `: ${pl(previsto - ativos.length, "posição em aberto", "posições em aberto")}` : ""}.` : `São ${pl(ativos.length, "colaborador ativo", "colaboradores ativos")}.`);
@@ -124,30 +152,66 @@ export function analisarEquipe({ pid, equipeDoc, hojeISO }) {
   if (emFerias.length || proximas.length) frases.push(`${emFerias.length ? `${pl(emFerias.length, "pessoa está", "pessoas estão")} de férias hoje` : "Ninguém de férias hoje"}${proximas.length ? `; ${pl(proximas.length, "saída prevista", "saídas previstas")} nos próximos 30 dias` : ""}.`);
   return { temDado: true, ativos: ativos.length, previsto, porCargo, quadro: quadroDoProjeto(pid) || [], turnover: t.turnover ?? null, entradas12m: t.entradas12m || 0, saidas12m: t.saidas12m || 0, tempoMedioMeses: t.tempoMedioMeses ?? null,
     treinadosPct: t.treinadosPct ?? null, ultimosTreinos: lista(t.ultimosTreinos).slice(0, 6).map((x) => ({ data: dia(x.data), titulo: x.label || x.detalhe || "Treinamento", nome: x.colabNome || "" })),
-    maturidade: mat && typeof mat.indice === "number" ? { indice: Math.round(mat.indice), classe: mat.classe || "" } : null, postos, emFerias, proximas, frases, resumo: res, maturidadeBruta: mat };
+    maturidade: mat && typeof mat.indice === "number" ? { indice: Math.round(mat.indice), classe: mat.classe || "" } : null, postos, times, maiorTempo, comVinculo, emFerias, proximas, frases, resumo: res, maturidadeBruta: mat };
 }
 
-// ── 3. Presença: mapas de equipe do período (faltas, FT, atrasos, postos vagos) ────────────────────────────────────
-export function analisarPresenca({ pid, mapas, hojeISO, dias = JANELA_DIAS }) {
-  const de = somarDias(hojeISO, -dias), ate = somarDias(hojeISO, -1);
-  const per = `desde ${br(somarDias(de, 1))}`;
-  const doPeriodo = lista(mapas).map((m) => ({ projetoId: pid, ...m, data: dia(m.data) })).filter((m) => m.data && m.data >= de && m.data <= ate);
-  if (!doPeriodo.some((m) => m.status === "enviado")) return { temDado: false, dias, de, ate, frases: [`Sem mapa de equipe enviado ${per}.`], quemFalta: [], quemFT: [], porMes: [] };
-  const r = consolidar(doPeriodo, { de, ate }), rk = tentar(() => rankingDoConsolidado(r, { top: 5 }), { quemFalta: [], quemFT: [] });
-  const primeiro = doPeriodo.filter((m) => m.status === "enviado").map((m) => m.data).sort()[0];
-  const diasCobertos = Math.max(1, Math.round((Date.parse(ate) - Date.parse(primeiro)) / 86400000) + 1);
-  const esperados = diasCobertos * 2, t = r.totais;
-  const frases = [`Em ${diasCobertos} dias (${br(primeiro)} a ${br(ate)}), ${t.mapas} de ${esperados} mapas de plantão foram enviados (${pct(t.mapas, esperados)}%).`];
-  frases.push(t.falta + t.ft + t.atraso === 0 ? "Não houve falta, FT nem atraso registrados no período." : `Foram ${pl(t.falta, "falta")}, ${pl(t.ft, "folga trabalhada", "folgas trabalhadas")} (FT) e ${pl(t.atraso, "atraso")}.`);
-  if (t.vago) frases.push(`Posto vago apareceu ${pl(t.vago, "vez", "vezes")} nos mapas.`);
-  if (t.falta && t.ft) frases.push(t.ft >= t.falta ? "As faltas foram cobertas, na maior parte, por folga trabalhada." : `${pl(t.falta - t.ft, "falta ficou", "faltas ficaram")} sem FT correspondente.`);
-  // Oscilação mês a mês (do primeiro mapa até hoje), com os meses sem ocorrência zerados.
-  const MESES = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez"];
+// ── 3. Presença: faltas, FT e atrasos desde o início + envio dos mapas de equipe ─────────────────────────────────
+// Fonte das ocorrências: a FICHA de cada colaborador (lançamentos desde o início do app, ativos e desligados) somada
+// aos mapas de equipe do período. O mesmo evento (pessoa + dia + tipo) nas duas fontes conta uma vez só.
+// Os mapas de equipe só existem desde que o módulo entrou em uso; sozinhos, mostravam apenas os meses recentes.
+const semAcento = (t) => String(t || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/\s+/g, " ").trim();
+const MESES = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez"];
+export function analisarPresenca({ pid, mapas, equipeDoc, hojeISO, dias = JANELA_DIAS, inicioISO = null }) {
+  const de = inicioISO || somarDias(hojeISO, -dias + 1), ateMapas = somarDias(hojeISO, -1);
+  const doPeriodo = lista(mapas).map((m) => ({ projetoId: pid, ...m, data: dia(m.data) })).filter((m) => m.data && m.data >= de && m.data <= ateMapas);
+  const enviados = doPeriodo.filter((m) => m.status === "enviado");
+  const temMapas = enviados.length > 0;
+  const r = temMapas ? consolidar(doPeriodo, { de, ate: ateMapas }) : { ocorrencias: [], totais: { mapas: 0, vago: 0, cobertura: 0, troca: 0 } };
+  const primeiroMapa = temMapas ? enviados.map((m) => m.data).sort()[0] : null;
+
+  const eq = equipeDoc || {}, pessoas = [...lista(eq.colaboradores), ...lista(eq.desligados)];
+  const idPorNome = new Map(pessoas.filter((c) => c.id && c.nome).map((c) => [semAcento(c.nome), c.id])), nomePorId = new Map(pessoas.filter((c) => c.id).map((c) => [c.id, c.nome || ""]));
+  const TIPO = { Falta: "falta", FT: "ft", Atraso: "atraso" };
+  const eventos = new Map();
+  const somar = (id, nome, tipo, data, fonte) => {
+    if (!data || data < de || data > hojeISO || (!id && !semAcento(nome))) return;
+    const quem = (id && nomePorId.has(id) ? id : idPorNome.get(semAcento(nome))) || id || `n:${semAcento(nome)}`, k = `${quem}|${data}|${tipo}`;
+    if (!eventos.has(k)) eventos.set(k, { quem, nome: nomePorId.get(quem) || nome || "", tipo, data, fonte });
+  };
+  pessoas.forEach((c) => lista(c.historico).forEach((h) => { if (TIPO[h.tipo]) somar(c.id, c.nome, TIPO[h.tipo], dia(h.data), "ficha"); }));
+  lista(r.ocorrencias).forEach((l) => { if (["falta", "ft", "atraso"].includes(l.tipo)) somar(l.pessoaId, l.pessoa, l.tipo, dia(l.data), "mapa"); });
+  const ev = [...eventos.values()];
+
+  // Início efetivo: o que vier primeiro entre o 1º lançamento da ficha e o 1º mapa — nunca antes do início do relatório.
+  const iniFicha = tentar(() => dia(eq.historicoDesde) || primeiroRegistro(eq), null);
+  const primeira = [iniFicha, primeiroMapa, ev.map((e) => e.data).sort()[0]].filter(Boolean).sort()[0] || null;
+  if (!primeira) return { temDado: false, temMapas: false, dias, de, desde: de, frases: [`Sem falta, FT ou mapa de equipe registrado desde ${br(de)}.`], quemFalta: [], quemFT: [], porMes: [], calendario: [], ultimoMapa: null, mapas: 0, esperados: 0, envioPct: null, faltas: 0, ft: 0, atrasos: 0, vagos: 0 };
+  const desde = primeira > de ? primeira : de;
+  const conta = (t) => ev.filter((e) => e.tipo === t).length;
+  const faltas = conta("falta"), ft = conta("ft"), atrasos = conta("atraso");
+  const rank = (t) => { const m = new Map(); ev.filter((e) => e.tipo === t && e.nome).forEach((e) => { const o = m.get(e.quem) || { nome: e.nome, n: 0, ultima: "" }; o.n++; if (e.data > o.ultima) o.ultima = e.data; m.set(e.quem, o); });
+    return [...m.values()].sort((a, b) => b.n - a.n || b.ultima.localeCompare(a.ultima) || a.nome.localeCompare(b.nome, "pt-BR")).slice(0, 5); };
   const porMes = [];
-  for (let m = primeiro.slice(0, 7); m <= ate.slice(0, 7); m = (() => { const [a, b] = m.split("-").map(Number); return b === 12 ? `${a + 1}-01` : `${a}-${String(b + 1).padStart(2, "0")}`; })()) porMes.push({ mes: m, rotulo: `${MESES[Number(m.slice(5)) - 1]}/${m.slice(2, 4)}`, falta: 0, ft: 0, atraso: 0 });
-  for (const l of r.ocorrencias || []) { const o = porMes.find((x) => x.mes === String(l.data || "").slice(0, 7)); if (o && o[l.tipo] !== undefined) o[l.tipo]++; }
-  return { temDado: true, dias: diasCobertos, de: primeiro, ate, porMes, mapas: t.mapas, esperados, envioPct: pct(t.mapas, esperados), faltas: t.falta, ft: t.ft, atrasos: t.atraso, vagos: t.vago, coberturas: t.cobertura, trocas: t.troca,
-    quemFalta: lista(rk.quemFalta).map((x) => ({ nome: x.pessoa, n: x.qtd, ultima: x.ultima })), quemFT: lista(rk.quemFT).map((x) => ({ nome: x.pessoa, n: x.qtd, ultima: x.ultima })), frases };
+  for (let m = desde.slice(0, 7); m <= hojeISO.slice(0, 7); m = (() => { const [a, b] = m.split("-").map(Number); return b === 12 ? `${a + 1}-01` : `${a}-${String(b + 1).padStart(2, "0")}`; })()) porMes.push({ mes: m, rotulo: `${MESES[Number(m.slice(5)) - 1]}/${m.slice(2, 4)}`, falta: 0, ft: 0, atraso: 0 });
+  ev.forEach((e) => { const o = porMes.find((x) => x.mes === e.data.slice(0, 7)); if (o) o[e.tipo]++; });
+
+  // Calendário dos últimos 30 dias: mapa do plantão diurno e do noturno enviado ou não (dia anterior ao 1º mapa fica sem cor).
+  const chavesEnv = new Set(enviados.map((m) => `${m.data}|${String(m.turno || "D").toUpperCase().slice(0, 1)}`));
+  const calendario = temMapas ? Array.from({ length: 30 }, (_, i) => { const d = somarDias(ateMapas, i - 29); return { data: d, valido: d >= primeiroMapa, D: chavesEnv.has(`${d}|D`), N: chavesEnv.has(`${d}|N`) }; }) : [];
+  const ultimoMapa = temMapas ? [...enviados].sort((a, b) => `${b.data}${b.turno === "N" ? 1 : 0}`.localeCompare(`${a.data}${a.turno === "N" ? 1 : 0}`))[0] : null;
+  const diasCobertos = temMapas ? Math.max(1, Math.round((Date.parse(ateMapas) - Date.parse(primeiroMapa)) / 86400000) + 1) : 0;
+  const esperados = diasCobertos * 2, t = r.totais;
+  const frases = [];
+  frases.push(faltas + ft + atrasos === 0 ? `Não há falta, FT nem atraso lançados desde ${br(desde)}.` : `Desde ${br(desde)}, foram ${pl(faltas, "falta")}, ${pl(ft, "folga trabalhada", "folgas trabalhadas")} (FT) e ${pl(atrasos, "atraso")}.`);
+  if (temMapas) frases.push(`Mapas de equipe: ${t.mapas} de ${esperados} enviados (${pct(t.mapas, esperados)}%) em ${diasCobertos} dias, de ${br(primeiroMapa)} a ${br(ateMapas)}.`);
+  if (t.vago) frases.push(`Posto vago apareceu ${pl(t.vago, "vez", "vezes")} nos mapas.`);
+  if (faltas && ft) frases.push(ft >= faltas ? "As faltas foram cobertas, na maior parte, por folga trabalhada." : `${pl(faltas - ft, "falta ficou", "faltas ficaram")} sem FT correspondente.`);
+  if (desde > de) frases.push(`Os lançamentos deste projeto começam em ${br(desde)}; antes disso não há registro no aplicativo.`);
+  const pico = [...porMes].sort((a, b) => b.falta - a.falta)[0];
+  if (pico && pico.falta >= 2 && porMes.length > 2) frases.push(`O mês com mais faltas foi ${pico.rotulo}, com ${pico.falta}.`);
+  return { temDado: true, temMapas, dias: diasCobertos, de: desde, desde, ate: hojeISO, porMes, mapas: t.mapas, esperados, envioPct: temMapas ? pct(t.mapas, esperados) : null, faltas, ft, atrasos, vagos: t.vago || 0, coberturas: t.cobertura || 0, trocas: t.troca || 0,
+    calendario, primeiroMapa, ultimoMapa: ultimoMapa ? { data: ultimoMapa.data, turno: ultimoMapa.turno === "N" ? "Noturno" : "Diurno", postos: lista(ultimoMapa.postos).length } : null,
+    daFicha: ev.filter((e) => e.fonte === "ficha").length, dosMapas: ev.filter((e) => e.fonte === "mapa").length, quemFalta: rank("falta"), quemFT: rank("ft"), frases };
 }
 
 // ── 4. CCO e supervisão: acessos, intervalos, visitas, manutenção e ronda virtual ─────────────────────────────────
@@ -190,6 +254,18 @@ export function analisarOcorrencias({ pid, ctmk, keyDoc, periDoc, rondasDoc, ene
   const minutos = (e) => (e.fimQueda ? Math.max(0, Math.round((Date.parse(e.fimQueda) - Date.parse(e.inicioQueda)) / 60000)) : null);
   const tempoP = quedasP.reduce((s, e) => s + (minutos(e) || 0), 0);
   const energia = { usa: !!en && en.quedas.length > 0, n: quedasP.length, minutos: tempoP, total: en ? en.quedas.length : 0, diasDesdeUltima: en ? en.diasDesdeUltima : null, comGerador: quedasP.filter((e) => e.gerador === "sim").length, emAberto: en ? en.emAberto.length : 0 };
+  // Oscilação da energia mês a mês no período (meses sem queda aparecem zerados) e os extremos.
+  const iniEn = [somarDias(de, 1), en && en.inicioRegistro ? dia(en.inicioRegistro) : null].filter(Boolean).sort().pop();
+  const enMes = [];
+  if (energia.usa && iniEn) for (let m = iniEn.slice(0, 7); m <= hojeISO.slice(0, 7); m = (() => { const [a, b] = m.split("-").map(Number); return b === 12 ? `${a + 1}-01` : `${a}-${String(b + 1).padStart(2, "0")}`; })()) enMes.push({ mes: m, rotulo: `${MESES[Number(m.slice(5)) - 1]}/${m.slice(2, 4)}`, n: 0, min: 0 });
+  quedasP.forEach((e) => { const o = enMes.find((x) => x.mes === dia(e.inicioQueda).slice(0, 7)); if (o) { o.n++; o.min += minutos(e) || 0; } });
+  const maiorQ = quedasP.filter((e) => minutos(e) != null).sort((a, b) => minutos(b) - minutos(a))[0] || null;
+  const ordenadas = quedasP.map((e) => dia(e.inicioQueda)).sort();
+  const intervalos = ordenadas.slice(1).map((d, i) => Math.round((Date.parse(d) - Date.parse(ordenadas[i])) / 86400000));
+  Object.assign(energia, { porMes: enMes, desde: iniEn, maior: maiorQ ? { min: minutos(maiorQ), data: dia(maiorQ.inicioQueda) } : null,
+    noturnas: quedasP.filter((e) => { const h = new Date(e.inicioQueda).getHours(); return h < 6 || h >= 18; }).length,
+    intervaloMedio: intervalos.length ? Math.round(intervalos.reduce((a, b) => a + b, 0) / intervalos.length) : null,
+    pico: enMes.length ? [...enMes].sort((a, b) => b.n - a.n || b.min - a.min)[0] : null, mesesSemQueda: enMes.filter((m) => m.n === 0).length, afetaram: quedasP.filter((e) => e.impactoOperacao || e.inquilinoImpactado).length });
   const amb = lista(ambulancias), ambP = amb.filter((r) => dia(r.data) > de);
   const ambulancia = { usa: amb.length > 0, n: ambP.length, graves: ambP.filter((r) => r.gravidade === "Grave").length };
   const sinDia = sinistroDoc && sinistroDoc.houve === true ? dia(sinistroDoc.dataOcorrido) : null;
@@ -248,9 +324,9 @@ function montarSIS({ pid, project, history, computeHealth, docs, ctmk, hojeISO, 
 // ── Relatório completo ──────────────────────────────────────────────────────────────────────────────────────────
 export function analisarProjeto({ pid, project, history, computeHealth, docs = {}, ctmk = null, risco = null, riscoSerie = [], hojeISO, agoraMs, inicioISO = INICIO_PADRAO }) {
   const dias = diasDesde(inicioISO, hojeISO);
-  const equip = analisarEquipamentos({ project, history, computeHealth });
-  const equipe = analisarEquipe({ pid, equipeDoc: docs.equipeDoc, hojeISO });
-  const presenca = analisarPresenca({ pid, mapas: docs.mapas, hojeISO, dias });
+  const equip = analisarEquipamentos({ project, history, computeHealth, hojeISO });
+  const equipe = analisarEquipe({ pid, equipeDoc: docs.equipeDoc, hojeISO, fotosEquipe: docs.fotosEquipe });
+  const presenca = analisarPresenca({ pid, mapas: docs.mapas, equipeDoc: docs.equipeDoc, hojeISO, dias, inicioISO });
   const cco = analisarCCO({ project, acessoDoc: docs.acessoDoc, intervaloDoc: docs.intervaloDoc, supervisaoDoc: docs.supervisaoDoc, manutencaoDoc: docs.manutencaoDoc, rondaDoc: docs.rondaDoc, hojeISO, agoraMs, dias });
   const ocorr = analisarOcorrencias({ pid, ctmk, keyDoc: docs.keyDoc, periDoc: docs.periDoc, rondasDoc: docs.rondasDoc, energiaDoc: docs.energiaDoc, ambulancias: docs.ambulancias, sinistroDoc: docs.sinistroDoc, hojeISO, agoraMs, dias });
   const riscoA = analisarRisco({ risco, serie: riscoSerie, equip });
@@ -262,6 +338,7 @@ export function analisarProjeto({ pid, project, history, computeHealth, docs = {
   const coleta = [
     ["Testes semanais de equipamentos", equip.testes || 0, "semanal"],
     ["Mapas de equipe", presenca.mapas || 0, "2 por dia"],
+    ["Faltas, FT e atrasos lançados", (presenca.faltas || 0) + (presenca.ft || 0) + (presenca.atrasos || 0), "eventual"],
     ["Turnos de ronda virtual", cco.ronda.turnos, "diário"],
     ["Visitas de supervisão", cco.supervisao.n, "eventual"],
     ["Acessos à CCO", cco.acessos.n, "eventual"],
@@ -281,7 +358,7 @@ export function analisarProjeto({ pid, project, history, computeHealth, docs = {
   if (typeof equip.delta === "number" && equip.delta > 0) add(conquistas, `Evolução de ${equip.delta} pontos`, `O índice saiu de ${equip.inicio.pct}% e chegou a ${equip.hoje.pct}% no período.`);
   if (typeof equipe.turnover === "number" && equipe.turnover <= 15) add(conquistas, "Equipe estável", `Rotatividade de ${String(equipe.turnover).replace(".", ",")}% em 12 meses: a equipe conhece o condomínio.`);
   if (typeof equipe.treinadosPct === "number" && equipe.treinadosPct >= 85) add(conquistas, "Equipe capacitada", `${equipe.treinadosPct}% com treinamento ou reciclagem em dia.`);
-  if (presenca.temDado && presenca.envioPct >= 90) add(conquistas, "Rotina documentada", `${presenca.envioPct}% dos mapas de plantão enviados no período.`);
+  if (presenca.temMapas && presenca.envioPct >= 90) add(conquistas, "Rotina documentada", `${presenca.envioPct}% dos mapas de plantão enviados no período.`);
   if (cco.ronda.execucao != null && cco.ronda.execucao >= 90) add(conquistas, "Ronda virtual cumprida", `${cco.ronda.execucao}% das rondas previstas foram executadas.`);
   if (cco.supervisao.n >= 3) add(conquistas, "Supervisão presente", `${cco.supervisao.n} visitas registradas ${cco.per}.`);
   if (ocorr.sinistro.registrado && !ocorr.sinistro.noPeriodo) add(conquistas, "Sem sinistro no período", "Nenhum sinistro registrado no período do relatório.");
@@ -292,7 +369,7 @@ export function analisarProjeto({ pid, project, history, computeHealth, docs = {
   if (equipe.previsto && equipe.ativos < equipe.previsto) add(evolucoes, "Quadro incompleto", `${pl(equipe.previsto - equipe.ativos, "posição em aberto", "posições em aberto")} no efetivo previsto.`);
   if (typeof equipe.turnover === "number" && equipe.turnover >= 30) add(evolucoes, "Rotatividade alta", `${String(equipe.turnover).replace(".", ",")}% em 12 meses.`);
   if (typeof equipe.treinadosPct === "number" && equipe.treinadosPct < 85) add(evolucoes, "Capacitação a completar", `${100 - equipe.treinadosPct}% da equipe sem treinamento ou reciclagem em dia.`);
-  if (presenca.temDado && presenca.envioPct < 90) add(evolucoes, "Mapas de plantão", `${presenca.esperados - presenca.mapas} mapas não enviados no período.`);
+  if (presenca.temMapas && presenca.envioPct < 90) add(evolucoes, "Mapas de plantão", `${presenca.esperados - presenca.mapas} mapas não enviados no período.`);
   if (cco.ronda.execucao != null && cco.ronda.execucao < 90) add(evolucoes, "Ronda virtual", `${cco.ronda.naoExec} rondas não executadas e ${cco.ronda.atraso} com atraso.`);
   if (ocorr.sistemas.ctmk.offline) add(evolucoes, "CTMK fora do ar", `Há ${pl(ocorr.sistemas.ctmk.diasOff, "dia")}.`);
   if (ocorr.sistemas.key.abertas) add(evolucoes, "KeyAccess", `${pl(ocorr.sistemas.key.abertas, "falha", "falhas")} em aberto.`);

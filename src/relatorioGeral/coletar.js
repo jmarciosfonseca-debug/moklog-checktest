@@ -7,6 +7,10 @@ import { semPostosEncerrados } from "../mapaDiario/postos";
 import { PERIMETRAL_VIA_RONDAS } from "../v360Perimetral";
 import { LOCAIS } from "../entorno/locais";
 import { getTheme } from "../generatePDF";
+import { carregarFotos, fotoDe } from "../fotosEquipe";
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import MapaVisual from "../mapaDiario/MapaVisual";
 import { analisarProjeto, dia } from "./analisar";
 import { montarCalc } from "./sisMais";
 import { montarApresentacao } from "./apresentacao";
@@ -79,6 +83,31 @@ async function fotosDoProjeto(pid) {
 }
 // Empresa de vigilância do projeto (mesmo cadastro dos relatórios). Projeto sem cadastro próprio fica sem o nome.
 function empresaDoProjeto(pid) { try { const t = getTheme(pid); return t && t.empresaNome && (pid === "P601" || t !== getTheme("P601")) ? t.empresaNome : ""; } catch { return ""; } }
+// Fotos da equipe ativa, reduzidas (220 px, recorte quadrado) para a tela "Equipe atual". Sem foto ou falha: fica sem.
+async function reduzirRosto(dataUrl, lado = 220) {
+  try {
+    const img = await createImageBitmap(await (await fetch(dataUrl)).blob());
+    const q = Math.min(img.width, img.height), c = document.createElement("canvas"); c.width = c.height = lado;
+    c.getContext("2d").drawImage(img, (img.width - q) / 2, Math.max(0, (img.height - q) / 2 - (img.height - q) * 0.15), q, q, 0, 0, lado, lado);
+    return c.toDataURL("image/jpeg", 0.82);
+  } catch { return dataUrl; }
+}
+export async function coletarFotosEquipe(pid, equipeDoc) {
+  try {
+    const ativos = ((equipeDoc && equipeDoc.colaboradores) || []).filter((c) => c && c.id && (c.status || "ativo") === "ativo");
+    const mapa = await carregarFotos(db(), pid).catch(() => ({}));
+    const pares = await Promise.all(ativos.map(async (c) => { const f = fotoDe(c, mapa); return [c.id, f ? await reduzirRosto(f) : ""]; }));
+    return Object.fromEntries(pares.filter(([, f]) => f));
+  } catch { return {}; }
+}
+// O desenho do último mapa de equipe enviado: o mesmo componente da tela "Ver mapa" do app, em versão clara e estática.
+export function desenharUltimoMapa(mapas, fotosEquipe) {
+  try {
+    const enviados = (mapas || []).filter((m) => m && m.status === "enviado" && dia(m.data));
+    const ult = [...enviados].sort((a, b) => `${dia(b.data)}${b.turno === "N" ? 1 : 0}`.localeCompare(`${dia(a.data)}${a.turno === "N" ? 1 : 0}`))[0];
+    return ult ? { html: renderToStaticMarkup(createElement(MapaVisual, { mapa: ult, dark: false, fotos: { porId: fotosEquipe || {}, porNome: {} } })), data: dia(ult.data), turno: ult.turno === "N" ? "Noturno" : "Diurno" } : null;
+  } catch { return null; }
+}
 let cacheFixos = null;
 async function carregarFixos() {
   if (cacheFixos) return cacheFixos;
@@ -97,11 +126,12 @@ export async function gerarRelatorioGeral({ project, stored, computeHealth, ctmk
   const [docs, risco, fixos, fotos] = await Promise.all([
     coletarDocs(pid), coletarRisco(project, stored, hojeISO), carregarFixos(), fotosDoProjeto(pid),
   ]);
+  docs.fotosEquipe = await coletarFotosEquipe(pid, docs.equipeDoc);
   const rg = analisarProjeto({ pid, project, history: stored?.[pid]?.history || [], computeHealth, docs, ctmk, risco: risco.hoje, riscoSerie: risco.serie, hojeISO, agoraMs: agora.getTime() });
   const calc = montarCalc(rg.sis);
   if (!calc || (!rg.equip.temDado && !rg.equipe.temDado)) throw new Error("Este projeto ainda não tem dados suficientes para o relatório geral (falta teste semanal ou equipe).");
   const l = LOCAIS[pid], local = l ? `${l.cidade}/${l.uf}` : "";
-  const apresentacao = montarApresentacao({ rg, calc, ...fixos, fotos, empresa: empresaDoProjeto(pid), local, emitidoEm: agora });
+  const apresentacao = montarApresentacao({ rg, calc, ...fixos, fotos, empresa: empresaDoProjeto(pid), mapaDesenho: desenharUltimoMapa(docs.mapas, docs.fotosEquipe), local, emitidoEm: agora });
   const pdf = montarPdfGeral({ rg, calc, project, local, hoje: agora });
   return { rg, calc, apresentacao, pdf, nomeBase: `relatorio-geral_${pid}_${hojeISO}` };
 }
