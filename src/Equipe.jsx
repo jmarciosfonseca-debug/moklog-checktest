@@ -1,4 +1,5 @@
 import { Ico } from "./Icones";
+import { ordenarSequencia } from "./equipe/feriasSequencia";
 import { LOGO_FAIXA_HTML } from "./logoOficial";
 import { CARGOS_MOKPAT, divisaoDoProjeto, DIVISAO_IDS } from "./divisoes";
 import { getDocsSeguro } from "./lerServidor";
@@ -1844,6 +1845,13 @@ export function ProjecaoFerias({ project, colaboradores, adminAuth, liderAuth, o
 
   const [editId, setEditId] = useState(null);
   const [saving, setSaving] = useState(false);
+  // "sequencia" = quem está de férias, o próximo a sair, os previstos e, no fim, quem já saiu (concluído).
+  // "equipe" = a ordem montada à mão (setas).
+  const [modo, setModo] = useState("sequencia");
+  const hojeFerias = new Date().toLocaleDateString("sv-SE");
+  const emSequencia = ordenarSequencia(lista, hojeFerias);
+  const sitDe = Object.fromEntries(emSequencia.map((x) => [x.colabId, x.sit]));
+  const visivel = modo === "sequencia" ? emSequencia : lista;
 
   function calcRetorno(inicio, dias=30) {
     if(!inicio) return "";
@@ -1923,11 +1931,12 @@ export function ProjecaoFerias({ project, colaboradores, adminAuth, liderAuth, o
   // PDF Projeção
   const gerarPDF = () => {
     const hoje = new Date().toLocaleDateString("pt-BR");
-    const rows = lista.map(item => {
+    const rows = emSequencia.map(item => {
       const pa = calcPeriodoAquisitivo(item.dataContratacao);
       const alerta = alertaFerias(item);
-      return `<tr>
+      return `${item.grupo?`<tr><td colspan="7" style="background:#f1f5f9;font-weight:800;font-size:11px;text-transform:uppercase;letter-spacing:.5px;color:${item.sit.cor}">${item.grupo}</td></tr>`:""}<tr>
         <td><strong>${item.nome}</strong><br><span style="font-size:11px;color:#64748b">${item.cargo}</span></td>
+        <td><span style="color:${item.sit.cor};font-weight:700">${item.sit.rotulo}</span>${item.sit.detalhe?`<br><span style="font-size:11px;color:#64748b">${item.sit.detalhe}</span>`:""}</td>
         <td>${item.dataInicio?fmtD(item.dataInicio):"—"}</td>
         <td>${item.dataRetorno?fmtD(item.dataRetorno):"—"}${item.dataInicio?` <span style="font-size:11px;color:#64748b">(${item.dias===20?20:30}d)</span>`:""}</td>
         <td>${item.cobertura||"—"}</td>
@@ -1949,7 +1958,7 @@ export function ProjecaoFerias({ project, colaboradores, adminAuth, liderAuth, o
     ${LOGO_FAIXA_HTML}
 <div class="header"><h1 style="margin:0 0 4px;font-size:18px">🏖️ Projeção de Férias</h1>
     <p style="margin:0;font-size:12px;opacity:.8">${project.id} — ${project.name||""} · Gerado em ${hoje}</p></div>
-    <table><thead><tr><th>Colaborador</th><th>Início</th><th>Retorno</th><th>Cobertura</th><th>Período Aq.</th><th>Alerta</th></tr></thead>
+    <table><thead><tr><th>Colaborador</th><th>Situação</th><th>Início</th><th>Retorno</th><th>Cobertura</th><th>Período Aq.</th><th>Alerta</th></tr></thead>
     <tbody>${rows}</tbody></table>
     <div style="margin-top:14px;font-size:10px;color:#94a3b8;text-align:center">Moked CheckTest © Moked Consulting Security · ${project.id}</div>
     </body></html>`;
@@ -1976,15 +1985,28 @@ export function ProjecaoFerias({ project, colaboradores, adminAuth, liderAuth, o
           </div>
         </div>
 
+        <div style={{padding:"12px 16px 0",display:"flex",gap:6}}>
+          {[["sequencia","Sequência das férias"],["equipe","Ordem da equipe"]].map(([k,l])=>(
+            <button key={k} aria-pressed={modo===k} onClick={()=>setModo(k)}
+              style={{...S.btnSm,flex:1,fontSize:11,fontWeight:700,color:modo===k?"#0ea5e9":(dark?"#64748b":"#94a3b8"),border:`1px solid ${modo===k?"#0ea5e966":(dark?"#1e293b":"#e2e8f0")}`,background:modo===k?"#0ea5e914":"transparent"}}>{l}</button>
+          ))}
+        </div>
+        <div style={{padding:"4px 16px 0",fontSize:10,...S.txtSecondary}}>{modo==="sequencia"?"Quem está de férias, o próximo a sair, os previstos e, no fim, quem já saiu. A ordem vem das datas.":"Ordem montada à mão: use as setas para reorganizar."}</div>
         <div style={{padding:"12px 16px",display:"flex",flexDirection:"column",gap:8}}>
-          {lista.map((item,idx) => {
+          {visivel.map((item,idx) => {
+            const sit = sitDe[item.colabId];
             const pa = calcPeriodoAquisitivo(item.dataContratacao);
             const alerta = alertaFerias(item);
             const tc = TURNO_CONFIG[item.turno] || TURNO_CONFIG["Diurno"];
             const isEditing = editId===item.colabId;
 
-            return (
-              <div key={item.colabId} style={{...S.card, border:`2px solid ${alerta?.tipo==="urgente"?"#ef444444":alerta?"#f59e0b33":dark?"#0f172a":"#e2e8f0"}`}}>
+            return (<Fragment key={item.colabId}>
+              {modo==="sequencia" && item.grupo && <div style={{fontSize:10,fontWeight:800,textTransform:"uppercase",letterSpacing:.8,color:sit.cor,marginTop:idx?8:0}}>{item.grupo}</div>}
+              <div style={{...S.card, opacity:sit?.chave==="concluido"?0.72:1, border:`2px solid ${sit?.chave==="emferias"?"#0ea5e955":sit?.chave==="proximo"?"#f59e0b55":alerta?.tipo==="urgente"?"#ef444444":alerta?"#f59e0b33":dark?"#0f172a":"#e2e8f0"}`}}>
+                {sit && sit.chave!=="semdata" && <div data-testid={"tarja-"+item.colabId} style={{display:"flex",alignItems:"center",gap:8,margin:"-2px 0 8px",fontSize:10,fontWeight:800,textTransform:"uppercase",letterSpacing:.6}}>
+                  <span style={{background:sit.cor,color:"#fff",borderRadius:5,padding:"2px 8px"}}>{sit.chave==="concluido"?"✓ ":""}{sit.rotulo}</span>
+                  {sit.detalhe && <span style={{color:sit.cor,textTransform:"none",letterSpacing:0,fontWeight:700}}>{sit.detalhe}</span>}
+                </div>}
                 <div style={{display:"flex",alignItems:"center",gap:10}}>
                   {/* Foto */}
                   <div style={{width:44,height:44,borderRadius:10,overflow:"hidden",border:`2px solid ${tc.badge}44`,flexShrink:0,background:dark?"#0f172a":"#f1f5f9",display:"flex",alignItems:"center",justifyContent:"center"}}>
@@ -1999,8 +2021,8 @@ export function ProjecaoFerias({ project, colaboradores, adminAuth, liderAuth, o
                       {pa && <span style={{fontSize:9,color:pa.completo?"#22c55e":"#f59e0b",fontWeight:700}}>{pa.completo?<><Ico n="checkCirculo"/>{" Aquisitivo OK"}</>:`⏳ ${pa.meses}m/12`}</span>}
                     </div>
                   </div>
-                  {/* Reorder buttons — líder ou gerencial */}
-                  {podeEditar && (
+                  {/* Reorder buttons — líder ou gerencial (só na ordem da equipe; na sequência a ordem vem das datas) */}
+                  {podeEditar && modo==="equipe" && (
                     <div style={{display:"flex",flexDirection:"column",gap:2,flexShrink:0}}>
                       <button onClick={()=>moveUp(idx)} disabled={idx===0}
                         style={{background:"transparent",border:`1px solid ${dark?"#1e293b":"#e2e8f0"}`,color:idx===0?dark?"#1e293b":"#e2e8f0":dark?"#64748b":"#94a3b8",borderRadius:4,width:24,height:22,cursor:idx===0?"not-allowed":"pointer",fontSize:11,display:"flex",alignItems:"center",justifyContent:"center"}}>↑</button>
@@ -2089,7 +2111,7 @@ export function ProjecaoFerias({ project, colaboradores, adminAuth, liderAuth, o
                   </div>
                 )}
               </div>
-            );
+            </Fragment>);
           })}
 
           {podeEditar && (
