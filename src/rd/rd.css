@@ -125,3 +125,32 @@
 .rd-pasta-cab{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px}
 .rd-pasta-cab span{display:block;font-size:11.5px;color:var(--rd-txt2)}
 .rd-mes-btn{margin-left:4px}
+
+/* ── 05/12/2026 · retroativo, cascata que minimiza e lembretes do período ── */
+.rd-atual-topo{display:flex;align-items:flex-start;gap:10px}
+.rd-atual-topo h2{flex:1;margin:0}
+.rd-minimizar{background:transparent;border:1px solid var(--rd-line2);border-radius:10px;color:var(--rd-txt2);font-size:17px;line-height:1;padding:6px 12px;cursor:pointer;flex-shrink:0}
+.rd-recolhido{padding-bottom:10px}
+.rd-trecho-topo{display:flex;align-items:center;gap:8px}
+.rd-trecho-topo .rd-trecho-head{flex:1;min-width:0}
+.rd-trecho-apagar{background:transparent;border:1px solid #ef444455;border-radius:10px;color:#dc2626;padding:6px 10px;cursor:pointer;flex-shrink:0}
+.rd-st{display:inline-block;font-style:normal;font-weight:800;width:20px;height:20px;line-height:20px;text-align:center;border-radius:50%;font-size:12px;margin-right:6px;vertical-align:1px}
+.rd-st-completo{background:#16a34a;color:#fff}
+.rd-st-incompleto{background:#b45309;color:#fff}
+.rd-st-andamento{background:#2f81f7;color:#fff}
+.rd-hora-linha{display:flex;align-items:center;gap:10px;margin:10px 0 2px;font-size:13px}
+.rd-hora-linha .rd-hora{font-size:16px;padding:6px 10px}
+.rd-ordem{display:flex;flex-wrap:wrap;gap:0;margin-top:4px}
+.rd-perigo{color:#dc2626 !important;border-color:#ef444455 !important}
+.rd-alerta{background:#b4530914;border:1px solid #b4530966;border-radius:10px;color:#b45309;font-size:12.5px;font-weight:700;padding:8px 10px;margin:8px 0 0}
+.rd-selo{color:#b45309 !important;font-weight:700}
+.rd-lembretes{padding-top:10px}
+.rd-ciclo,.rd header p.rd-ciclo{font-size:12px;color:var(--rd-txt2);margin:3px 0 0}
+.rd-ciclo-perto,.rd header p.rd-ciclo-perto{color:#b45309;font-weight:700}
+.rd-retro-barra{margin:0}
+.rd-retro{flex-wrap:wrap;margin-top:8px}
+.rd-retro .rd-micro{flex-basis:100%}
+.rd-retro-faixa{background:#b4530914;border:1px solid #b4530966;border-radius:10px;font-size:12.5px;padding:8px 10px;margin:6px 0}
+.rd-incompletos{margin:0 0 12px}
+.rd-incompletos p{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.rd-destino>p{margin:0}

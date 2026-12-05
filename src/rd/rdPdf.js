@@ -1,5 +1,5 @@
 import { LOGO_MOKED_30 } from "../fvLogo";
-import { kmDoTrecho, permanencias, minutosFmt, totaisDoDia, horaDe, brl, kmFmt, dataBR, rotuloDestino } from "./rdCalc";
+import { kmDoTrecho, permanencias, minutosFmt, totaisDoDia, horaDe, brl, kmFmt, dataBR, rotuloDestino, ehRetroativo, seloRetro } from "./rdCalc";
 import { linkMapa } from "./rdGeo";
 
 const esc = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -20,12 +20,12 @@ export function htmlRd(dia, memoria, consultor, fotos = {}) {
   const marco2 = (m) => {
     if (!m) return "<b>—</b>";
     const mapa = linkMapa(m.gps);
-    return `<b>${hhmm(m)}</b>${m.endereco ? `<small>${esc(m.endereco)}${mapa ? ` · <a href="${mapa}">mapa</a>` : ""}</small>` : ""}`;
+    return `<b>${hhmm(m)}</b>${m.endereco ? `<small>${esc(m.endereco)}${mapa ? ` · <a href="${mapa}">mapa</a>` : ""}</small>` : m.retro ? "<small>hora informada · sem localização</small>" : ""}`;
   };
   const linhas = ts.map((t, i) => {
     const pedagios = (t.pedagios || []).reduce((a, p) => a + (Number(String(p.valor).replace(",", ".")) || 0), 0);
     return `<tr>
-     <td class="rota"><b>${i + 1}</b><div>${esc(rotuloDestino(memoria, t.origem))} → ${esc(rotuloDestino(memoria, t.destino))}<small>${t.veiculo === "moto" ? "Moto" : "Carro"}</small></div></td>
+     <td class="rota"><b>${i + 1}</b><div>${esc(rotuloDestino(memoria, t.origem))} → ${esc(rotuloDestino(memoria, t.destino))}<small>${t.veiculo === "moto" ? "Moto" : "Carro"}${ehRetroativo(t) ? ` · <span class="rt">${esc(seloRetro(t))}</span>` : ""}</small></div></td>
      <td class="mrc">${marco2(t.abertura)}</td><td class="mrc">${marco2(t.chegada)}</td>
      <td class="num">${esc(kmFmt(kmDoTrecho(t)))}</td><td class="num">${pedagios ? esc(brl(pedagios)) : "—"}</td><td class="num">${perm[i] == null ? "—" : esc(minutosFmt(perm[i]))}</td></tr>`;
   }).join("");
@@ -52,7 +52,7 @@ export function htmlRd(dia, memoria, consultor, fotos = {}) {
   tr:nth-child(even) td{background:#f8fafc}
   td.rota{display:flex;gap:8px;font-weight:700}td.rota>b{color:#d55a26;font-size:13px}td.rota small,td.mrc small{display:block;font-weight:400;color:#64748b;font-size:9.5px;margin-top:2px}
   td.mrc b{font-size:12.5px}td.num{font-weight:700;white-space:nowrap}
-  a{color:#2563eb;text-decoration:none}
+  a{color:#2563eb;text-decoration:none}.rt{color:#b45309;font-weight:700}
   .tot{display:flex;gap:10px;flex-wrap:wrap;margin-top:12px}.tot div{flex:1;min-width:110px;border:1px solid #d6dde4;border-left:4px solid #d55a26;border-radius:8px;padding:8px 12px;font-size:10px;color:#64748b;text-transform:uppercase;letter-spacing:.6px}.tot strong{display:block;font-size:16px;color:#142335;letter-spacing:0;text-transform:none;margin-top:2px}
   .vis{border-left:4px solid #2563eb;background:#f8fafc;border-radius:0 8px 8px 0;padding:10px 14px;margin-top:12px}
   .at{margin:4px 0}.st-finalizado{color:#15803d}.obs{color:#475569;font-style:italic;margin:6px 0 0}
@@ -62,7 +62,7 @@ export function htmlRd(dia, memoria, consultor, fotos = {}) {
   footer{margin-top:26px;border-top:1px solid #c7ced5;padding-top:8px;font-size:9.5px;color:#64748b}
   ${CSS_BARRA_PDF}</style></head><body>
   ${barraPdf(`MK RD · ${dataBR(dia?.data)} — toque no botão para salvar em PDF`)}
-  <header><div><h1>MK RD · Relatório Diário</h1><div class="sub">${esc(dataBR(dia?.data))}${consultor ? " · " + esc(consultor) : ""}</div></div><img src="${LOGO_MOKED_30}" alt="Moked Security Consulting"/></header>
+  <header><div><h1>MK RD · Relatório Diário</h1><div class="sub">${esc(dataBR(dia?.data))}${consultor ? " · " + esc(consultor) : ""}${ts.some(ehRetroativo) ? ' · <span class="rt">com lançamento retroativo</span>' : ""}</div></div><img src="${LOGO_MOKED_30}" alt="Moked Security Consulting"/></header>
   <h2>01 · Trechos do dia</h2>
   <table><thead><tr><th>Trecho</th><th>Saída</th><th>Chegada</th><th class="num">Km</th><th class="num">Pedágios</th><th class="num">Permanência</th></tr></thead><tbody>${linhas || '<tr><td colspan="6">Sem trechos.</td></tr>'}</tbody></table>
   <div class="tot">
@@ -80,12 +80,12 @@ export function htmlRd(dia, memoria, consultor, fotos = {}) {
     if (!itens.length) return "";
     return `<h2>Comprovantes</h2><div class="cps">` + itens.map((x) => `<figure><img src="${fotos[x.fotoId]}" alt="Comprovante"/><figcaption>${esc(x.descricao || "Gasto")} · ${esc(brl(Number(String(x.valor).replace(",", ".")) || 0))}<br/>${esc(x.rota)}</figcaption></figure>`).join("") + `</div>`;
   })()}
-  <footer>Horários e localizações cravados pelo aparelho no momento de cada marcação. Documento gerado pelo Moked CheckTest · MK RD.</footer>
+  <footer>Horários e localizações cravados pelo aparelho no momento de cada marcação.${ts.some(ehRetroativo) ? " Trechos marcados como retroativos foram lançados depois do dia: a hora é a informada pelo consultor, sem localização, e a data e a hora reais do lançamento ficam registradas." : ""} Documento gerado pelo Moked CheckTest · MK RD.</footer>
   </body></html>`;
 }
 
-export function imprimirRd(dia, memoria, consultor) {
+export function imprimirRd(dia, memoria, consultor, fotos = {}) {
   const win = window.open("", "_blank");
   if (!win) throw new Error("Permita a abertura da janela do relatório.");
-  win.document.open(); win.document.write(htmlRd(dia, memoria, consultor)); win.document.close();
+  win.document.open(); win.document.write(htmlRd(dia, memoria, consultor, fotos)); win.document.close();
 }

@@ -111,3 +111,22 @@ test("excluir (fase de teste): apaga o RD do próprio usuário; o de outro usuá
   expect(db.values["rd_dias/a_2026-10-14"]).toBeDefined();   // o do auditor fica
   expect((await executar(db, G, { acao: "dias" })).dias).toHaveLength(0);
 });
+
+test("lançamento retroativo: marca, hora real do lançamento e limite configurável ficam gravados; o nascimento do dia não muda depois", async () => {
+  const db = banco();
+  const retro = { ...T, id: "r1", kmFinal: 180, abertura: { em: "2026-11-25T06:00:00.000-03:00", retro: true }, chegada: { em: "2026-11-25T12:00:00.000-03:00", retro: true }, lancadoEm: "2026-12-05T12:07:00.000-03:00" };
+  const r = await executar(db, G, { acao: "salvar", data: "2026-11-25", revisao: 0, dia: { estado: "aberto", trechos: [retro] }, memoria: { config: { valorKm: 1.1, retroDias: "60" } }, memoriaRevisao: 0 });
+  expect(r.dia.trechos[0]).toMatchObject({ lancadoEm: "2026-12-05T12:07:00.000-03:00", abertura: { retro: true }, chegada: { retro: true } });
+  expect(r.dia.trechos[0].abertura.gps).toBeUndefined();
+  expect(r.dia.retroativo).toBe(true);                      // o servidor marca o dia mesmo que o aparelho não mande
+  expect(r.memoria.config.retroDias).toBe(60);
+  expect(typeof r.dia.criadoEm).toBe("string");
+  const nasceu = r.dia.criadoEm;
+  const r2 = await executar(db, G, { acao: "salvar", data: "2026-11-25", revisao: 1, dia: { estado: "fechado", trechos: [retro] } });
+  expect(r2.dia.criadoEm).toBe(nasceu); expect(r2.dia.estado).toBe("fechado");
+  expect((await executar(db, G, { acao: "dias" })).dias[0]).toMatchObject({ data: "2026-11-25", estado: "fechado", retroativo: true });
+  // dia comum não ganha a marca; lançamento com data inválida é recusado; limite fora da faixa é ignorado
+  const comum = await executar(db, G, { acao: "salvar", data: "2026-12-05", revisao: 0, dia: { estado: "aberto", trechos: [T] }, memoria: { config: { retroDias: 9999 } }, memoriaRevisao: 1 });
+  expect(comum.dia.retroativo).toBeUndefined(); expect(comum.dia.trechos[0].lancadoEm).toBeUndefined(); expect(comum.memoria.config.retroDias).toBeUndefined();
+  await expect(executar(db, G, { acao: "salvar", data: "2026-12-04", revisao: 0, dia: { estado: "aberto", trechos: [{ ...retro, lancadoEm: "ontem" }] } })).rejects.toMatchObject({ status: 400 });
+});

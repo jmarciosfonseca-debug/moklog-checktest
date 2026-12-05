@@ -3,6 +3,8 @@
 // mês em que FECHA: outubro/26 = 20/09 a 19/10. Se o dia de abrir cair em sábado/domingo, o ciclo
 // abre na segunda; se o dia de fechar cair em sábado/domingo, fecha na sexta anterior.
 // Dia não útil = sábado, domingo ou feriado nacional (fixos + móveis calculados pela Páscoa).
+import { kmDoTrecho, rotuloDestino, ehRetroativo, diasEntre } from "./rdCalc";
+
 export const FECHAMENTO_PADRAO = 19;
 const MESES = ["janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho", "agosto", "setembro", "outubro", "novembro", "dezembro"];
 export const nomeMes = (m) => MESES[m - 1] || "";
@@ -58,4 +60,33 @@ export const ANOS_PASTA = [2026, 2027];
 export function csvDoCiclo(linhas) {
   const q = (s) => `"${String(s ?? "").replace(/"/g, '""')}"`;
   return "﻿" + ["Data;Trechos;Km;Projetos", ...linhas.map((l) => [l.data, l.trechos, String(l.km ?? 0).replace(".", ","), q(l.projetos)].join(";"))].join("\r\n");
+}
+
+// Lembrete de abertura e fechamento do período, sempre à vista: "abriu 20/11 · fecha 18/12 · faltam 13 dias".
+export function resumoCiclo(hojeISO, f = FECHAMENTO_PADRAO) {
+  const c = cicloDaData(hojeISO, f), dm = (iso) => iso.slice(8, 10) + "/" + iso.slice(5, 7);
+  // Fim de semana ou feriado entre o fechamento ajustado e a próxima abertura: o período já fechou, o próximo abre no dia útil.
+  if (hojeISO > c.ate) { const pm = c.mes === 12 ? 1 : c.mes + 1, pa = c.mes === 12 ? c.ano + 1 : c.ano, prox = ciclo(pa, pm, f); return { ...c, faltam: 0, fechado: true, texto: `Período ${c.nome}: fechou em ${dm(c.ate)} · o próximo (${prox.nome}) abre em ${dm(prox.de)}` }; }
+  const faltam = diasEntre(hojeISO, c.ate);
+  return { ...c, faltam, fechado: false, texto: `Período ${c.nome}: abriu em ${dm(c.de)} · fecha em ${dm(c.ate)} · ${faltam === 0 ? "FECHA HOJE" : faltam === 1 ? "fecha amanhã" : `faltam ${faltam} dias`}` };
+}
+
+// Exportação completa (uma linha por trecho): horários, km do painel, despesas, reembolso, o que foi tratado e a marca de retroativo.
+export function csvDetalhado(dias, memoria) {
+  const q = (s) => `"${String(s ?? "").replace(/"/g, '""').replace(/\r?\n/g, " ")}"`;
+  const n = (v) => { const x = Number(String(v ?? "").replace(",", ".")); return Number.isFinite(x) ? x : 0; };
+  const dec = (v, casas = 2) => (v == null || v === "" ? "" : Number(v).toLocaleString("pt-BR", { minimumFractionDigits: casas, maximumFractionDigits: casas, useGrouping: false }));
+  const hh = (m) => (m?.em ? String(m.em).slice(11, 16) : "");
+  const vKm = memoria?.config?.valorKm != null && memoria.config.valorKm !== "" ? n(memoria.config.valorKm) : null;
+  const vMoto = memoria?.config?.valorKmMoto != null && memoria.config.valorKmMoto !== "" ? n(memoria.config.valorKmMoto) : vKm;
+  const cab = ["Data", "Trecho", "Origem", "Destino", "Saída", "Chegada", "Km inicial", "Km final", "Km rodado", "Veículo", "Pedágios (R$)", "Outros gastos (R$)", "Reembolso km (R$)", "Contatos e atividades", "Observações", "Retroativo", "Lançado em"];
+  const linhas = [...(dias || [])].filter((d) => d?.data).sort((a, b) => String(a.data).localeCompare(String(b.data))).flatMap((d) => (d.trechos || []).map((t, i) => {
+    const km = kmDoTrecho(t), ped = (t.pedagios || []).reduce((a, p) => a + n(p.valor), 0), gas = (t.gastos || []).reduce((a, g) => a + n(g.valor), 0);
+    const valor = t.veiculo === "moto" ? vMoto : vKm;
+    return [d.data.slice(8, 10) + "/" + d.data.slice(5, 7) + "/" + d.data.slice(0, 4), i + 1, q(rotuloDestino(memoria, t.origem)), q(rotuloDestino(memoria, t.destino)), hh(t.abertura), hh(t.chegada),
+      t.kmInicial ?? "", t.kmFinal ?? "", km == null ? "" : dec(km, 1), t.veiculo === "moto" ? "Moto" : "Carro", dec(ped), dec(gas), km != null && valor != null ? dec(km * valor) : "",
+      q((t.atividades || []).map((a) => (a.status === "aberto" ? "Lembrete: " : a.status === "finalizado" ? "Concluído: " : "") + a.texto).join(" | ")), q(t.obs || ""),
+      ehRetroativo(t) ? "sim" : "não", t.lancadoEm ? q(t.lancadoEm.slice(8, 10) + "/" + t.lancadoEm.slice(5, 7) + "/" + t.lancadoEm.slice(0, 4) + " " + t.lancadoEm.slice(11, 16)) : ""].join(";");
+  }));
+  return "\uFEFF" + [cab.join(";"), ...linhas].join("\r\n");
 }

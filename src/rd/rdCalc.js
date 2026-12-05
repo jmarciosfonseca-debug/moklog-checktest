@@ -36,6 +36,8 @@ export const brl = (v) => (Number(v) || 0).toLocaleString("pt-BR", { style: "cur
 export const kmFmt = (v) => (v == null ? "—" : Number(v).toLocaleString("pt-BR", { maximumFractionDigits: 1 }) + " km");
 
 export function kmDoTrecho(t) {
+  // Km em branco é "não informado", nunca zero: sem os dois números não há km rodado.
+  if (t?.kmInicial == null || t.kmInicial === "" || t?.kmFinal == null || t.kmFinal === "") return null;
   const a = num(t?.kmInicial), b = num(t?.kmFinal);
   if (a == null || b == null) return null;
   return b >= a ? Math.round((b - a) * 10) / 10 : null;
@@ -45,7 +47,7 @@ export const trechoAberto = (dia) => (dia?.trechos || []).find((t) => !t.chegada
 export const ultimoFechado = (dia) => [...(dia?.trechos || [])].reverse().find((t) => t.chegada) || null;
 
 // Km inicial herdado do km final do trecho anterior (editável na tela).
-export const herdarKmInicial = (dia) => num(ultimoFechado(dia)?.kmFinal);
+export const herdarKmInicial = (dia) => { const k = ultimoFechado(dia)?.kmFinal; return k == null || k === "" ? null : num(k); };
 
 // Onde o consultor está agora (destino do último trecho fechado) — vira a origem do próximo.
 export const origemAtual = (dia) => ultimoFechado(dia)?.destino || "MK_HOME";
@@ -128,3 +130,48 @@ export function totaisDoDia(dia) {
 
 export const hojeISO = () => { const d = new Date(); return new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10); };
 export const dataBR = (iso) => (iso ? iso.slice(8, 10) + "/" + iso.slice(5, 7) + "/" + iso.slice(0, 4) : "—");
+
+// ── Lançamento retroativo e edição completa do dia (05/12/2026) ────────────────────────────────
+// Dia esquecido não pode se perder: o consultor lança depois, com a hora DIGITADA (nada de relógio
+// do aparelho) e sem GPS. Tudo que entra assim fica marcado para auditoria.
+export const RETRO_DIAS_PADRAO = 45;
+export const retroDias = (memoria) => { const n = parseInt(memoria?.config?.retroDias, 10); return n >= 1 && n <= 365 ? n : RETRO_DIAS_PADRAO; };
+export const diasEntre = (deISO, ateISO) => Math.round((Date.parse(ateISO + "T12:00:00Z") - Date.parse(deISO + "T12:00:00Z")) / 86400000);
+export const somarDiasISO = (iso, n) => { const d = new Date(iso + "T12:00:00Z"); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
+
+// Pode lançar este dia agora? Só passado, e até `limite` dias atrás (o limite muda em Configurar).
+export function avaliarRetro(dataISO, hoje, limite = RETRO_DIAS_PADRAO) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(String(dataISO || "")) || isNaN(Date.parse(dataISO))) return { ok: false, motivo: "Escolha a data do RD." };
+  if (dataISO > hoje) return { ok: false, motivo: "Data futura não entra: o RD é do que já aconteceu." };
+  if (dataISO === hoje) return { ok: true, hoje: true };
+  const atras = diasEntre(dataISO, hoje);
+  if (atras > limite) return { ok: false, motivo: `Este dia foi há ${atras} dias. O limite para lançamento retroativo é de ${limite} dias (muda em Configurar).` };
+  return { ok: true, atras };
+}
+
+export const ehRetroativo = (t) => !!(t && (t.lancadoEm || t.abertura?.retro));
+// "lançado em 05/12 às 12:07 (retroativo)" — a hora REAL em que o trecho foi digitado.
+export const seloRetro = (t) => (t?.lancadoEm ? `lançado em ${t.lancadoEm.slice(8, 10)}/${t.lancadoEm.slice(5, 7)} às ${t.lancadoEm.slice(11, 16)} (retroativo)` : ehRetroativo(t) ? "retroativo" : "");
+
+const ehHomeOffice = (t) => t.origem === "MK_HOME" && t.destino === "MK_HOME";
+// andamento = saiu e ainda não fechou · incompleto = fechou sem km (não entra no reembolso) · completo.
+export function statusTrecho(t) {
+  if (!t?.chegada) return "andamento";
+  if (ehHomeOffice(t)) return "completo";
+  return kmDoTrecho(t) != null ? "completo" : "incompleto";
+}
+
+export function removerTrecho(dia, id) { return { ...dia, trechos: (dia?.trechos || []).filter((t) => t.id !== id) }; }
+export function moverTrecho(dia, id, delta) {
+  const ts = [...(dia?.trechos || [])], i = ts.findIndex((t) => t.id === id), j = i + delta;
+  if (i < 0 || j < 0 || j >= ts.length) return dia;
+  [ts[i], ts[j]] = [ts[j], ts[i]];
+  return { ...dia, trechos: ts };
+}
+
+// Último km final registrado ANTES de um dia (para avisar quando o km inicial vem menor que ele).
+export function ultimoKmAntes(dias, dataISO) {
+  const antes = (dias || []).filter((d) => d?.data && d.data < dataISO).sort((a, b) => String(b.data).localeCompare(String(a.data)));
+  for (const d of antes) for (const t of [...(d.trechos || [])].reverse()) { const k = t.kmFinal == null || t.kmFinal === "" ? null : num(t.kmFinal); if (k != null && k > 0) return { km: k, data: d.data }; }
+  return null;
+}

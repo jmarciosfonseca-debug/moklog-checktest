@@ -45,3 +45,13 @@ export async function criarMarco(deps = {}) {
   const endereco = gps ? await resolverEndereco(gps, deps.request) : null;
   return { em: agoraLocalISO(), ...(gps ? { gps } : {}), ...(endereco ? { endereco } : {}) };
 }
+
+// Marco DIGITADO (lançamento retroativo): a data é a do RD, a hora é a que o consultor informou.
+// Sem GPS e com a marca `retro` — nunca se confunde com marcação cravada pelo aparelho.
+export function marcoManual(dataISO, hhmm) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(String(dataISO || "")) || !/^\d{2}:\d{2}$/.test(String(hhmm || ""))) return null;
+  const [a, m, d] = dataISO.split("-").map(Number), [h, mi] = hhmm.split(":").map(Number);
+  if (h > 23 || mi > 59) return null;
+  const off = -new Date(a, m - 1, d, h, mi).getTimezoneOffset(), s2 = Math.abs(off);
+  return { em: `${dataISO}T${hhmm}:00.000${off >= 0 ? "+" : "-"}${String(Math.floor(s2 / 60)).padStart(2, "0")}:${String(s2 % 60).padStart(2, "0")}`, retro: true };
+}
