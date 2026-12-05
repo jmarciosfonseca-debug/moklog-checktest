@@ -26,6 +26,8 @@ const fbApp = getApps().length ? getApps()[0] : initializeApp(firebaseConfig);
 const db = getFirestore(fbApp);
 
 import { getAccess, grantSession } from "./session";
+import { baixarPendenciasDaVisita } from "./equipamentosBaixaVisita";
+import { gravarSecaoEquipamentos } from "./equipamentosStore";
 import { padronizarNome, listaSugestoes } from "./nomes";
 
 
@@ -446,7 +448,7 @@ function RegistroCard({ tema, r, dark, S, adminAuth, onContinuar, onArquivar, on
               <div style={{fontSize:11,fontWeight:700,color:"#f59e0b",marginBottom:3}}><Ico n="escudo"/> Equipamentos:</div>
               {(r.equipamentos||[]).filter(e=>e.acao).map((e,i)=>(
                 <div key={i} style={{fontSize:11,marginLeft:8,color:e.acao==="trocado"?"#22c55e":"#ef4444"}}>
-                  {e.acao==="trocado"?<><Ico n="checkCirculo"/></>:<><Ico n="ampulheta"/></>} {e.catLabel}{e.identificacao?` (${e.identificacao})`:""} — {e.acao==="trocado"?"trocado/resolvido":"em aberto"}
+                  {e.acao==="trocado"?<><Ico n="checkCirculo"/></>:<><Ico n="ampulheta"/></>} {e.catLabel}{e.identificacao?` (${e.identificacao})`:""} — {e.acao==="trocado"?(e.baixa==="feita"?"trocado/resolvido · baixado em Equipamentos":e.baixa==="pendente"?"trocado/resolvido · baixa pendente em Equipamentos":"trocado/resolvido"):"em aberto"}
                 </div>
               ))}
             </div>
@@ -598,7 +600,7 @@ function TemaForm({ tema, form, setF, S, dark, equipe, usados }) {
           <div style={{fontSize:12,color:"#22c55e"}}><Ico n="check"/> Nenhum equipamento danificado registrado no projeto.</div>
         ) : (
           <>
-            <div style={{fontSize:11,...S.txt2,marginBottom:8}}>Marque a ação tomada nesta supervisão:</div>
+            <div style={{fontSize:11,...S.txt2,marginBottom:8}}>Marque a ação tomada nesta supervisão. O que for "Trocado/Resolvido" já volta para OK na aba Equipamentos ao concluir.</div>
             {(form.equipamentos||[]).map((eq,i)=>(
               <div key={i} style={{background:dark?"#020510":"#f8fafc",border:`1px solid ${dark?"#0f172a":"#e2e8f0"}`,borderRadius:8,padding:"8px 10px",marginBottom:6}}>
                 <div style={{fontSize:12,fontWeight:700,...S.txt}}>{eq.catLabel}{eq.identificacao?` — ${eq.identificacao}`:""}</div>
@@ -819,6 +821,20 @@ export default function AcessoCCO({ project, onBack, dark, onToggleTheme, shared
       // Se este form já existe como rascunho no Firestore (mesmo id), PROMOVE:
       // vira registro definitivo (rascunho:false) sem criar duplicata.
       const novo = {...form, ...(form.nome!==undefined?{nome:padronizarNome(form.nome)}:{}), ...(form.supervisor!==undefined?{supervisor:padronizarNome(form.supervisor)}:{}), rascunho:false, arquivado:false, registradoEm: form.registradoEm || new Date().toISOString(), updatedAt:new Date().toISOString()};
+      // Supervisão: "Trocado/Resolvido" já dá baixa na pendência na aba Equipamentos (sem repetir o procedimento lá).
+      let avisoBaixa="";
+      if(tema==="supervisao" && (novo.equipamentos||[]).some(e=>e&&e.acao==="trocado")){
+        const b=await baixarPendenciasDaVisita(project.id, novo.equipamentos, {
+          ler: async()=>{ const snap=await getDocPrazo(doc(db,"equipamentos",project.id)); return snap.exists()?snap.data():{}; },
+          gravar: gravarSecaoEquipamentos,
+          por: `Visita da supervisão${novo.supervisor?` — ${novo.supervisor}`:""}`,
+        });
+        const falhou=new Set(b.falhas.map(f=>f.rotulo));
+        novo.equipamentos=novo.equipamentos.map(e=>e&&e.acao==="trocado"?{...e,baixa:falhou.has(`${e.catLabel||e.catKey}${e.identificacao?` (${e.identificacao})`:""}`)?"pendente":"feita"}:e);
+        if(b.doc){ try{localStorage.setItem(`equipamentos_${project.id}`,JSON.stringify(b.doc));}catch{} }
+        if(b.falhas.length) avisoBaixa=`A visita foi salva, mas a baixa não foi feita em:\n${b.falhas.map(f=>`• ${f.rotulo}: ${f.erro}`).join("\n")}\n\nResolva estes itens na aba Equipamentos.`;
+        loadEquipDanificados(project.id).then(setEquipDan).catch(()=>{});
+      }
       const semEste = registros.filter(r=>r.id!==novo.id);
       const newList = [novo, ...semEste];
       setRegistros(newList);
@@ -828,6 +844,7 @@ export default function AcessoCCO({ project, onBack, dark, onToggleTheme, shared
       formTocado.current=false; if(autosaveTimer.current) clearTimeout(autosaveTimer.current);
       setForm(emptyForm(tema));
       setScreen("list");
+      if(avisoBaixa) alert(avisoBaixa);
     } catch(e) { console.error(e); alert("Erro ao salvar. Verifique sua conexão."); }
     setSaving(false);
   };
