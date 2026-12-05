@@ -55,6 +55,13 @@ ${(presenca.porMes || []).length ? `<h2 class="mk-h2">Mês a mês</h2>${tabela([
 <div class="mk-duas"><div class="mk-card"><div class="mk-lb">Acessos à CCO por empresa</div>${tabela(["Empresa", "Acessos"], (cco.acessos.empresas || []).map((r) => [e(r.nome), `<b>${r.n}</b>`]), "Sem acesso de terceiros registrado.")}</div>
 <div class="mk-card"><div class="mk-lb">Supervisão e manutenção</div>${tabela(["Quem", "Registros"], [...(cco.supervisao.supervisores || []).map((r) => [`Supervisor ${e(r.nome)}`, `<b>${r.n}</b>`]), ...(cco.manutencao.sistemas || []).map((r) => [`Manutenção · ${e(r.nome)}`, `<b>${r.n}</b>`])], "Sem visita nem manutenção registrada.")}</div></div>`]);
 
+  const peri = rg.perimetro || {};
+  if (peri.temDado) S.push(["perimetro", "Perímetro e rondas", `${frases(peri.frases)}
+<div class="mk-kpis">${k(peri.testes, "testes do perímetro")}${k(peri.cobertura != null ? peri.cobertura + "%" : "—", "dos dias com teste", cls(peri.cobertura, 90, 70))}${k(peri.ultimo ? `${peri.ultimo.ok}/${peri.ultimo.total}` : "—", "zonas em ordem no último teste", peri.ultimo ? (peri.ultimo.ruins ? "mk-wa" : "mk-ok") : "")}${k(peri.plantoes || peri.rondasVspp || 0, peri.plantoes ? "plantões de ronda diária" : "dias com ronda")}</div>
+<div class="mk-duas"><div class="mk-card"><div class="mk-lb">Zona a zona, no período</div>${tabela(["Zona", "Testes", "Falhas", "% de falha", "Situação hoje"], (peri.zonas || []).filter((z) => z.noUltimo || z.falhas).map((z) => [`<b>${e(z.nome)}</b>`, z.testes, z.falhas, `${z.pctFalha ?? 0}%`, z.ruimHoje ? `<span class="mk-b mk-b-da">Com problema</span>${z.seguidos > 1 ? ` há ${z.seguidos} testes` : ""}${z.ultimaObs ? ` · ${e(z.ultimaObs.slice(0, 80))}` : ""}` : z.noUltimo ? '<span class="mk-b mk-b-ok">Em ordem</span>' : "fora do último teste"]), "Sem teste com as zonas no período.")}</div>
+<div class="mk-card"><div class="mk-lb">Mês a mês</div>${tabela(["Mês", "Testes", "Com zona com problema", "Rondas adicionais"], (peri.porMes || []).map((m) => [e(`${m.mes.slice(5, 7)}/${m.mes.slice(0, 4)}`), `<b>${m.testes}</b>`, m.comProblema, m.rondas]), "Sem registro no período.")}</div></div>
+<p class="mk-nota">Reúne o Teste Perimetral e o perímetro percorrido na Ronda Diária. Zona com qualquer estado diferente de "ok" conta como zona com problema.</p>`]);
+
   const enr = ocorr.energia || {};
   S.push(["ocorr", "Ocorrências e sistemas", frases(ocorr.frases) + ((enr.porMes || []).length && enr.n ? `<h2 class="mk-h2">Energia mês a mês</h2>${tabela(["Mês", "Quedas", "Tempo sem fornecimento"], enr.porMes.map((m) => [e(m.rotulo), `<b>${m.n}</b>`, m.n ? (m.min >= 60 ? `${Math.floor(m.min / 60)}h${String(m.min % 60).padStart(2, "0")}` : `${m.min} min`) : "—"]))}` : "")]);
 

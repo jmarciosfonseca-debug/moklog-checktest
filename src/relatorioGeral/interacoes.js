@@ -125,10 +125,11 @@ html.m .rg-nivel{font-size:30px;padding:8px 16px;border-radius:10px}html.m .rg-r
 html.m .rg-times{grid-template-columns:1fr!important;gap:12px;margin-top:12px}html.m .rg-time{padding:14px;border-radius:14px}html.m .rg-tt{font-size:12px;margin-bottom:10px}
 html.m .rg-p,html.m .rg-times.denso .rg-p{--f:52px;gap:12px}html.m .rg-p.lid,html.m .rg-times.denso .rg-p.lid{--f:68px}html.m .rg-p b,html.m .rg-times.denso .rg-p b{font-size:19px}html.m .rg-p.lid b,html.m .rg-times.denso .rg-p.lid b{font-size:23px}html.m .rg-p span,html.m .rg-times.denso .rg-p span{font-size:13px}html.m .rg-tb small{font-size:12px}
 html.m .rg-ms,html.m .rg-times.denso .rg-ms{margin-left:33px;padding-left:24px;gap:10px}html.m .rg-ms:not(.sem) .rg-p::before{left:-24px;width:16px}html.m .rg-ms:not(.sem) .rg-p::after{left:-12px}
+html.m .rg-zonas{grid-template-columns:repeat(4,1fr)!important;gap:6px}html.m .rg-zonas i{font-size:14px;padding:9px 3px}
 html.m .rg-cal{grid-template-columns:36px repeat(var(--n),1fr);gap:2px}html.m .rg-cal i{height:13px;border-radius:3px}html.m .rg-cal em{font-size:11px}html.m .rg-cal small{font-size:11px}
 html.m .rg-rot{gap:12px}html.m .rg-rot .rg-box h4 b{font-size:24px}html.m .rg-mapa{padding:10px;border-radius:14px}html.m .rg-mapa>h4{font-size:11px;margin-bottom:8px}html.m .rg-mapa .rg-des{width:100%;zoom:1!important}
 html.m .rg-foto{width:100%!important;height:auto!important;aspect-ratio:var(--cp,4/3)!important}
-html.m .slide div[style*="grid-template-columns"]:not(.rg-kpis):not(.rg-cal):not(.rg-fm){grid-template-columns:1fr!important}
+html.m .slide div[style*="grid-template-columns"]:not(.rg-kpis):not(.rg-cal):not(.rg-fm):not(.rg-zonas){grid-template-columns:1fr!important}
 html.m .slide [style*="zoom"]{zoom:1!important}
 html.m .cover .tilt.rg-capa{width:100%!important;height:auto!important;aspect-ratio:var(--cp,16/10)!important}
 `;

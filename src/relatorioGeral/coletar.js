@@ -4,7 +4,6 @@ import { getFirestore, doc, getDoc, getDocs, collection, query, orderBy, limit }
 import { getApps } from "firebase/app";
 import { carregarEncerrados } from "../mapaDiario/dados";
 import { semPostosEncerrados } from "../mapaDiario/postos";
-import { PERIMETRAL_VIA_RONDAS } from "../v360Perimetral";
 import { LOCAIS } from "../entorno/locais";
 import { getTheme } from "../generatePDF";
 import { carregarFotos, fotoDe } from "../fotosEquipe";
@@ -23,16 +22,16 @@ const FONTES = [["Barlow", 400, "barlow-latin-400-normal.woff2"], ["Barlow", 500
   ["Barlow Condensed", 600, "barlow-condensed-latin-600-normal.woff2"], ["Barlow Condensed", 700, "barlow-condensed-latin-700-normal.woff2"]];
 
 export async function coletarDocs(pid) {
-  const [equipeDoc, mapas, rondaDoc, keyDoc, periDoc, rondasDoc, energiaDoc, ambulancias, sinistroDoc, followupsDoc, intervaloDoc, supervisaoDoc, acessoDoc, manutencaoDoc, ilumDoc] = await Promise.all([
+  const [equipeDoc, mapas, rondaDoc, keyDoc, periDoc, rondasDoc, energiaDoc, ambulancias, sinistroDoc, followupsDoc, intervaloDoc, supervisaoDoc, acessoDoc, manutencaoDoc, ilumDoc, rondaVsppDoc] = await Promise.all([
     ler("equipes", pid),
     carregarEncerrados(pid).catch(() => null).then(() => getDocs(query(collection(db(), "equipes", pid, "mapas"), orderBy("data", "desc"), limit(1500)))).then((s) => s.docs.map((d) => semPostosEncerrados({ projetoId: pid, ...d.data() }))).catch(() => []),
     ler("cco_ronda", pid), ler("keyaccess_falhas", pid), ler("perimetral", pid),
-    PERIMETRAL_VIA_RONDAS.includes(pid) ? ler("rondas", pid) : Promise.resolve(null),
+    ler("rondas", pid), // ronda diária de todos os projetos (o perímetro percorrido no plantão entra na tela de Perímetro e rondas)
     ler("energia_ocorrencias", pid),
     getDocs(collection(db(), "ambulancias", pid, "registros")).then((s) => s.docs.map((d) => d.data())).catch(() => []),
-    ler("sinistros", pid), ler("followups", pid), ler("cco_intervalo", pid), ler("cco_supervisao", pid), ler("acesso_cco", pid), ler("cco_manutencao", pid), ler("iluminacao", pid),
+    ler("sinistros", pid), ler("followups", pid), ler("cco_intervalo", pid), ler("cco_supervisao", pid), ler("acesso_cco", pid), ler("cco_manutencao", pid), ler("iluminacao", pid), ler("ronda_vspp", pid),
   ]);
-  return { equipeDoc, mapas, rondaDoc, keyDoc, periDoc, rondasDoc, energiaDoc, ambulancias, sinistroDoc, followupsDoc, intervaloDoc, supervisaoDoc, acessoDoc, manutencaoDoc, ilumDoc };
+  return { equipeDoc, mapas, rondaDoc, keyDoc, periDoc, rondasDoc, energiaDoc, ambulancias, sinistroDoc, followupsDoc, intervaloDoc, supervisaoDoc, acessoDoc, manutencaoDoc, ilumDoc, rondaVsppDoc };
 }
 
 // Risco de hoje (todas as fontes) e a trajetória: o mesmo motor aplicado a cada teste semanal guardado.
