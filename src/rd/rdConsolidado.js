@@ -7,7 +7,7 @@
 // - Despesas separadas por tipo (pedágio, estacionamento, alimentação, outros) e, com o valor
 //   do km em Configurar, o reembolso de km = km rodados × valor.
 import { LOGO_MOKED_30 } from "../fvLogo";
-import { kmDoTrecho, rotuloDestino, listarDestinos, brl, kmFmt, dataBR } from "./rdCalc";
+import { kmDoTrecho, rotuloDestino, listarDestinos, brl, kmFmt, dataBR, ehRetroativo } from "./rdCalc";
 import { CSS_BARRA_PDF, barraPdf } from "./rdPdf";
 
 const num = (v) => { const n = Number(String(v ?? "").replace(",", ".")); return Number.isFinite(n) ? n : 0; };
@@ -38,28 +38,28 @@ export function dedicacaoDoTrecho(dia, i) {
 export function consolidarPeriodo(dias, memoria) {
   const ordenados = [...(dias || [])].filter((d) => d?.trechos?.length).sort((a, b) => String(a.data).localeCompare(String(b.data)));
   const porProjeto = {}, despesasPorTipo = {}, kmPorDia = [], agenda = [];
-  let horas = 0, km = 0, kmMoto = 0, despesas = 0, diasCampo = 0, registros = 0;
+  let horas = 0, km = 0, kmMoto = 0, despesas = 0, diasCampo = 0, registros = 0, retroativos = 0;
   for (const dia of ordenados) {
     let kmDia = 0, campo = false;
     dia.trechos.forEach((t, i) => {
-      registros++;
+      registros++; const retro = ehRetroativo(t); if (retro) retroativos++;
       const ded = dedicacaoDoTrecho(dia, i);
       horas += ded;
       const kmT = kmDoTrecho(t) || 0; kmDia += kmT; if (t.veiculo === "moto") kmMoto += kmT;
       const gastosT = [...(t.pedagios || []), ...(t.gastos || [])];
       for (const g of gastosT) { const v = num(g.valor); if (!v) continue; despesas += v; const tipo = tipoClassificado(g.descricao); despesasPorTipo[tipo] = (despesasPorTipo[tipo] || 0) + v; }
       if (ehHomeOffice(t)) {
-        agenda.push({ data: dia.data, destino: "MK_HOME", tipo: "Home office", inicio: t.abertura?.em, fim: t.chegada?.em, km: null, despesas: 0, texto: resumoTrecho(t) });
+        agenda.push({ retro, data: dia.data, destino: "MK_HOME", tipo: "Home office", inicio: t.abertura?.em, fim: t.chegada?.em, km: null, despesas: 0, texto: resumoTrecho(t) });
         return;
       }
       campo = true;
       const despTrecho = gastosT.reduce((a, g) => a + num(g.valor), 0);
       if (ehRetorno(t)) {
-        agenda.push({ data: dia.data, destino: "MK_HOME", tipo: "Retorno para casa", inicio: t.abertura?.em, fim: t.chegada?.em, km: kmT || null, despesas: despTrecho, texto: resumoTrecho(t) || "Casa" });
+        agenda.push({ retro, data: dia.data, destino: "MK_HOME", tipo: "Retorno para casa", inicio: t.abertura?.em, fim: t.chegada?.em, km: kmT || null, despesas: despTrecho, texto: resumoTrecho(t) || "Casa" });
       } else {
         const p = (porProjeto[t.destino] = porProjeto[t.destino] || { horas: 0, visitas: 0 });
         p.horas += ded; p.visitas++;
-        agenda.push({ data: dia.data, destino: t.destino, tipo: "Visita in loco", inicio: t.abertura?.em, fim: t.chegada?.em, km: kmT || null, despesas: despTrecho, texto: resumoTrecho(t) });
+        agenda.push({ retro, data: dia.data, destino: t.destino, tipo: "Visita in loco", inicio: t.abertura?.em, fim: t.chegada?.em, km: kmT || null, despesas: despTrecho, texto: resumoTrecho(t) });
       }
     });
     km += kmDia; if (campo) diasCampo++;
@@ -77,7 +77,7 @@ export function consolidarPeriodo(dias, memoria) {
   const reembolsoKm = valorKm != null ? Math.round((kmCarro * valorKm + kmMotoArr * (valorKmMoto ?? valorKm)) * 100) / 100 : null;
   return {
     de: ordenados[0]?.data || null, ate: ordenados[ordenados.length - 1]?.data || null,
-    registros, dias: ordenados.length, diasCampo, visitas,
+    registros, retroativos, dias: ordenados.length, diasCampo, visitas,
     horas: Math.round(horas * 10) / 10, km: kmArr, kmCarro, kmMoto: kmMotoArr, valorKmMoto,
     despesas: Math.round(despesas * 100) / 100, despesasPorTipo, reembolsoKm, valorKm,
     totalGeral: reembolsoKm != null ? Math.round((reembolsoKm + despesas) * 100) / 100 : null,
@@ -145,7 +145,7 @@ export function htmlConsolidado(c, memoria, consultor) {
   table{width:100%;border-collapse:collapse;margin-top:8px}th,td{border-bottom:1px solid #e2e8f0;padding:6px 8px;font-size:10.8px;text-align:left;vertical-align:top}
   th{background:#f1f5f9;font-size:10px;text-transform:uppercase;letter-spacing:.4px;color:#475569}
   td.n,th.n{text-align:right;white-space:nowrap}td.c{white-space:nowrap}
-  .ab{color:#b45309;font-weight:700}
+  .ab{color:#b45309;font-weight:700}.rt{display:inline-block;border:1px solid #b45309;color:#b45309;border-radius:4px;font-size:8.5px;font-weight:700;padding:0 4px;text-transform:uppercase;letter-spacing:.4px}
   footer{margin-top:24px;border-top:1px solid #c7ced5;padding-top:8px;font-size:10px;color:#64748b;line-height:1.6}
   ${CSS_BARRA_PDF}</style></head><body>
   ${barraPdf(`MK RD · Consolidado ${dataBR(c.de)} a ${dataBR(c.ate)} — toque no botão para salvar em PDF`)}
@@ -176,8 +176,9 @@ export function htmlConsolidado(c, memoria, consultor) {
   </div></div>
   <h2>Agenda do período</h2>
   <table><thead><tr><th>Dia</th><th>Projeto</th><th>Tipo</th><th class="n">Horário</th><th class="n">Km</th><th class="n">Despesas</th><th>O que foi tratado</th></tr></thead><tbody>
-  ${c.agenda.map((a) => `<tr><td class="c">${esc(diaSemana(a.data))}</td><td>${esc(nome(a.destino))}</td><td class="c">${esc(a.tipo)}</td><td class="n">${hhmm(a.inicio)}–${hhmm(a.fim)}</td><td class="n">${a.km != null ? esc(kmFmt(a.km)) : "—"}</td><td class="n">${a.despesas ? esc(brl(a.despesas)) : "—"}</td><td>${esc(a.texto || "—").replace(/Em aberto:/g, '<span class="ab">Em aberto:</span>')}</td></tr>`).join("")}
+  ${c.agenda.map((a) => `<tr><td class="c">${esc(diaSemana(a.data))}</td><td>${esc(nome(a.destino))}</td><td class="c">${esc(a.tipo)}${a.retro ? ' <span class="rt">retroativo</span>' : ""}</td><td class="n">${hhmm(a.inicio)}–${hhmm(a.fim)}</td><td class="n">${a.km != null ? esc(kmFmt(a.km)) : "—"}</td><td class="n">${a.despesas ? esc(brl(a.despesas)) : "—"}</td><td>${esc(a.texto || "—").replace(/Em aberto:/g, '<span class="ab">Em aberto:</span>')}</td></tr>`).join("")}
   </tbody></table>
+  ${c.retroativos ? `<p class="nota"><span class="rt">retroativo</span> = trecho lançado depois do dia (${c.retroativos} no período): a hora é a informada pelo consultor, sem localização; a data e a hora reais do lançamento ficam registradas.</p>` : ""}
   <footer>Horas por projeto = da abertura do trecho (saída de casa ou do ponto anterior) até a saída do cliente; o retorno para casa conta nas horas registradas do período. Km = km de término − km de início (painel do veículo), conferido pelas marcações com GPS. Despesas separadas por tipo a partir da descrição de cada lançamento. Reembolso de km = km rodados × valor por km definido em Configurar. Documento gerado pelo Moked CheckTest · MK RD.</footer>
   </body></html>`;
 }

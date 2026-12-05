@@ -17,6 +17,7 @@ function marco(v) {
   }
   if (v.endereco != null) out.endereco = texto(v.endereco, 300);
   if (v.editado === true) out.editado = true;   // horário ajustado manualmente pelo consultor
+  if (v.retro === true) out.retro = true;       // hora DIGITADA em lançamento retroativo (sem GPS)
   return out;
 }
 const valorItem = (p) => ({ descricao: texto(p.descricao, 120), valor: numOuNulo(p.valor), ...(p.fotoId ? { fotoId: texto(p.fotoId, 40) } : {}) });
@@ -32,6 +33,8 @@ function trecho(t) {
     obs: texto(t.obs, 4000),
   };
   if (!out.id || !out.abertura) throw erro(400, "Trecho sem identificação ou abertura.");
+  // Lançamento retroativo: a hora REAL em que o trecho foi digitado (auditoria).
+  if (t.lancadoEm != null && t.lancadoEm !== "") { const l = texto(t.lancadoEm, 40); if (!l || isNaN(Date.parse(l))) throw erro(400, "Data de lançamento inválida."); out.lancadoEm = l; }
   return out;
 }
 function dia(v, uid, data) {
@@ -39,7 +42,7 @@ function dia(v, uid, data) {
   if (new Set(trechos.map((t) => t.id)).size !== trechos.length) throw erro(400, "Trechos repetidos.");
   if (trechos.filter((t) => !t.chegada).length > 1) throw erro(400, "Só pode haver um trecho em aberto.");
   if (!["aberto", "fechado"].includes(v?.estado || "aberto")) throw erro(400, "Estado inválido.");
-  return { uid, data, estado: v?.estado || "aberto", trechos, obs: texto(v?.obs, 4000) };
+  return { uid, data, estado: v?.estado || "aberto", trechos, obs: texto(v?.obs, 4000), ...(v?.retroativo === true || trechos.some((t) => t.lancadoEm) ? { retroativo: true } : {}) };
 }
 function memoria(v) {
   const rotas = {};
@@ -54,6 +57,7 @@ function memoria(v) {
   }
   const config = { valorKm: numOuNulo(v?.config?.valorKm), valorKmMoto: numOuNulo(v?.config?.valorKmMoto), valorDiaria: numOuNulo(v?.config?.valorDiaria) };
   const fd = parseInt(v?.config?.fechamentoDia, 10); if (fd >= 1 && fd <= 28) config.fechamentoDia = fd;
+  const rd = parseInt(v?.config?.retroDias, 10); if (rd >= 1 && rd <= 365) config.retroDias = rd;   // limite do lançamento retroativo
   const destinosExtras = lista(v?.destinosExtras, 100).map((d) => ({ codigo: codigo(d.codigo), sub: texto(d.sub, 60) || "Fora da rotina" }));
   return { rotas, pendencias, destinosExtras, config };
 }
@@ -98,7 +102,7 @@ async function executar(db, u, b) {
   if (action === "dias") {
     const docs = (await db.collection("rd_dias").where("uid", "==", u.uid).limit(120).get()).docs.map((s) => s.data());
     docs.sort((a, b2) => String(b2.data).localeCompare(String(a.data)));
-    return { dias: docs.slice(0, 62).map((d) => ({ data: d.data, estado: d.estado, trechos: (d.trechos || []).length })) };
+    return { dias: docs.slice(0, 62).map((d) => ({ data: d.data, estado: d.estado, trechos: (d.trechos || []).length, ...(d.retroativo ? { retroativo: true } : {}) })) };
   }
   if (action === "excluir") {
     // Fase de teste: o consultor apaga um RD da pasta. Na evolução (RD aprovado/enviado),
@@ -131,7 +135,7 @@ async function executar(db, u, b) {
     if (atualDia && atualDia.uid !== u.uid) throw erro(403, "Dia de outro usuário.");
     if (!Number.isSafeInteger(b.revisao) || b.revisao !== (atualDia?.revisao || 0)) throw erro(409, "Outra gravação alterou este dia. Reabra antes de salvar; seu rascunho local foi preservado.");
     const agora = new Date().toISOString();
-    const gravadoDia = { ...nextDia, revisao: (atualDia?.revisao || 0) + 1, atualizadoEm: agora };
+    const gravadoDia = { ...nextDia, revisao: (atualDia?.revisao || 0) + 1, atualizadoEm: agora, criadoEm: atualDia?.criadoEm || agora };
     if (Buffer.byteLength(JSON.stringify(gravadoDia), "utf8") > 400000) throw erro(400, "Dia muito grande. Reduza as observações.");
     let gravadoMem = null;
     if (nextMem) {
