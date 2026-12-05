@@ -307,6 +307,59 @@ export function analisarRisco({ risco, serie, equip }) {
   return { temDado: true, hoje, serie: s, mudancas, vetores: lista(risco?.vetores).slice(0, 5), faltantes: risco?.faltantes || [], frases, parcial: !risco };
 }
 
+// ── Perímetro e rondas ────────────────────────────────────────────────────────────────────────────────────
+// Duas origens para o mesmo assunto: o Teste Perimetral (perimetral/{pid}: testes[].zonas) e a Ronda Diária
+// (rondas/{pid}: um plantão por turno, com o perímetro percorrido e o estado de cada zona). A Ronda VSPP (P601)
+// entra na contagem de rondas. Zona com qualquer estado diferente de "ok" conta como zona com problema.
+const zonaNome = (v, i) => { const t = String(v == null ? "" : v).trim(); const m = /(?:zona\s*|z\s*-?\s*)0*(\d{1,3})\b/i.exec(t); return m ? `Z-${String(m[1]).padStart(2, "0")}` : t ? t.slice(0, 22) : `Zona ${i + 1}`; };
+const zonaRuim = (z) => String((z && z.status) || "ok").toLowerCase() !== "ok";
+export function analisarPerimetro({ pid, periDoc, rondasDoc, rondaVsppDoc, hojeISO, inicioISO = INICIO_PADRAO }) {
+  const dentro = (d) => !!d && d >= inicioISO && d <= hojeISO;
+  const apagados = Array.isArray(rondasDoc?.deletedIds) ? rondasDoc.deletedIds : [];
+  const plantoes = lista(rondasDoc?.plantoes).filter((p) => !apagados.includes(p.id)).map((p) => ({ ...p, _d: dia(p.dataPlantao || p.data) })).filter((p) => dentro(p._d));
+  const vspp = lista(rondaVsppDoc?.registros).map((r) => dia(r.data)).filter(dentro);
+  // Testes do perímetro, das duas origens, do mais antigo ao mais recente.
+  const testes = [];
+  lista(periDoc?.testes).forEach((t) => { const d = dia(t.data); if (!dentro(d)) return; const zs = Object.entries(t.zonas && typeof t.zonas === "object" ? t.zonas : {}).map(([nome, z], i) => ({ nome: zonaNome(nome, i), ruim: zonaRuim(z), status: String((z && z.status) || "ok").toLowerCase(), obs: String((z && z.obs) || "").trim() })); if (zs.length) testes.push({ data: d, turno: t.turno || "", fonte: "teste", zonas: zs }); });
+  plantoes.forEach((p) => { const r = p.perimetralResumo && p.perimetralResumo.feito ? p.perimetralResumo : p.perimetral && p.perimetral.feito ? p.perimetral : null; const zs = lista(r?.zonas).map((z, i) => ({ nome: zonaNome(z.nome ?? z.zona ?? z.label, i), ruim: zonaRuim(z), status: String(z.status || "ok").toLowerCase(), obs: String(z.obs || "").trim() })); if (zs.length) testes.push({ data: dia(r.data) || p._d, turno: p.turno || "", fonte: "ronda", zonas: zs }); });
+  testes.sort((a, b) => `${a.data}${a.turno}`.localeCompare(`${b.data}${b.turno}`));
+  const rondas = plantoes.reduce((s, p) => s + (Number(p.nRondas) || 0), 0);
+  const diasPlantao = new Set(plantoes.map((p) => p._d)), diasTeste = new Set(testes.map((t) => t.data)), diasVspp = new Set(vspp);
+  const temRonda = plantoes.length > 0 || vspp.length > 0, temTeste = testes.length > 0;
+  if (!temRonda && !temTeste) return { temDado: false, temTeste: false, temRonda: false, testes: 0, plantoes: 0, rondas: 0, rondasVspp: 0, zonas: [], ultimo: null, serie: [], porMes: [], recorrentes: [], frases: ["Sem registro de ronda ou de teste perimetral no período."] };
+  // Cobertura diária: dias com teste do perímetro sobre os dias desde o primeiro teste do período.
+  const primeiro = temTeste ? testes[0].data : null, diasJanela = primeiro ? diasDesde(primeiro, hojeISO) : 0, cobertura = diasJanela ? pct(diasTeste.size, diasJanela) : null;
+  // Zona a zona: quantas vezes foi testada, quantas vezes falhou e há quantos testes seguidos está com problema.
+  const mapa = new Map();
+  testes.forEach((t) => t.zonas.forEach((z) => { const o = mapa.get(z.nome) || { nome: z.nome, testes: 0, falhas: 0, seguidos: 0, ultimoRuim: null, ultimaObs: "", ultimoStatus: "ok" }; o.testes++; if (z.ruim) { o.falhas++; o.seguidos++; o.ultimoRuim = t.data; if (z.obs) o.ultimaObs = z.obs; } else o.seguidos = 0; o.ultimoStatus = z.status; mapa.set(z.nome, o); }));
+  const ord = (a, b) => a.nome.localeCompare(b.nome, "pt-BR", { numeric: true });
+  const ultimo = temTeste ? testes[testes.length - 1] : null;
+  const noUltimo = ultimo ? new Map(ultimo.zonas.map((z) => [z.nome, z])) : new Map();
+  const zonas = [...mapa.values()].map((z) => ({ ...z, pctFalha: pct(z.falhas, z.testes), noUltimo: noUltimo.has(z.nome), ruimHoje: noUltimo.has(z.nome) && noUltimo.get(z.nome).ruim })).sort(ord);
+  const ruinsHoje = zonas.filter((z) => z.ruimHoje), totalHoje = zonas.filter((z) => z.noUltimo).length;
+  const recorrentes = zonas.filter((z) => z.falhas > 0).sort((a, b) => b.falhas - a.falhas || b.pctFalha - a.pctFalha || ord(a, b)).slice(0, 6);
+  const serie = testes.map((t) => ({ data: t.data, total: t.zonas.length, ruins: t.zonas.filter((z) => z.ruim).length, pct: pct(t.zonas.filter((z) => !z.ruim).length, t.zonas.length) }));
+  const meses = new Map();
+  const mesDe = (d) => d.slice(0, 7);
+  for (let m = mesDe(temTeste ? testes[0].data : [...diasPlantao, ...diasVspp].sort()[0]); m <= mesDe(hojeISO); m = somarDias(`${m}-28`, 7).slice(0, 7)) meses.set(m, { mes: m, testes: 0, comProblema: 0, rondas: 0 });
+  testes.forEach((t) => { const o = meses.get(mesDe(t.data)); if (o) { o.testes++; if (t.zonas.some((z) => z.ruim)) o.comProblema++; } });
+  plantoes.forEach((p) => { const o = meses.get(mesDe(p._d)); if (o) o.rondas += Number(p.nRondas) || 0; });
+  const semProblema = serie.filter((x) => x.ruins === 0).length;
+  const frases = [];
+  if (temTeste) {
+    frases.push(`${pl(testes.length, "teste")} do perímetro de ${br(testes[0].data)} a ${br(ultimo.data)}, em ${pl(diasTeste.size, "dia")}${cobertura != null ? `: ${cobertura}% dos dias com o perímetro testado` : ""}.`);
+    frases.push(ruinsHoje.length ? `No último teste (${br(ultimo.data)}), ${ruinsHoje.length} de ${pl(totalHoje, "zona")} com problema: ${ruinsHoje.slice(0, 4).map((z) => z.nome).join(", ")}${ruinsHoje.length > 4 ? "…" : ""}.` : `No último teste (${br(ultimo.data)}), as ${pl(totalHoje, "zona")} estavam em ordem.`);
+    const pior = recorrentes[0];
+    if (pior) frases.push(`A zona que mais falhou foi ${pior.nome}: ${pl(pior.falhas, "falha")} em ${pl(pior.testes, "teste")} (${pior.pctFalha}%)${pior.seguidos > 1 ? `, com problema há ${pior.seguidos} testes seguidos` : ""}.`);
+    else frases.push("Nenhuma zona falhou em nenhum teste do período.");
+    if (testes.length > 1) frases.push(`${semProblema} de ${pl(testes.length, "teste")} sem nenhuma zona com problema.`);
+  } else frases.push("Há rondas registradas, mas nenhum teste do perímetro com as zonas no período.");
+  if (plantoes.length) frases.push(`Ronda diária: ${pl(plantoes.length, "plantão", "plantões")} registrados em ${pl(diasPlantao.size, "dia")}${rondas ? `, com ${pl(rondas, "ronda adicional", "rondas adicionais")}` : ""}.`);
+  if (vspp.length) frases.push(`Ronda VSPP: ${pl(diasVspp.size, "dia")} com a ronda registrada.`);
+  return { temDado: true, temTeste, temRonda, fontes: [...new Set(testes.map((t) => t.fonte))], testes: testes.length, diasTeste: diasTeste.size, cobertura, primeiro, plantoes: plantoes.length, diasPlantao: diasPlantao.size, enviados: plantoes.filter((p) => p.enviado).length, rondas, rondasVspp: diasVspp.size,
+    ultimo: ultimo ? { data: ultimo.data, total: totalHoje, ruins: ruinsHoje.length, ok: totalHoje - ruinsHoje.length } : null, zonas, ruinsHoje, recorrentes, serie, semProblema, porMes: [...meses.values()], frases };
+}
+
 // ── SIS⁺ do app (régua do cliente) ───────────────────────────────────────────────────────────────────────────────
 function montarSIS({ pid, project, history, computeHealth, docs, ctmk, hojeISO, agoraMs, equipe }) {
   const h = lista(history), last = h[h.length - 1];
@@ -329,6 +382,7 @@ export function analisarProjeto({ pid, project, history, computeHealth, docs = {
   const presenca = analisarPresenca({ pid, mapas: docs.mapas, equipeDoc: docs.equipeDoc, hojeISO, dias, inicioISO });
   const cco = analisarCCO({ project, acessoDoc: docs.acessoDoc, intervaloDoc: docs.intervaloDoc, supervisaoDoc: docs.supervisaoDoc, manutencaoDoc: docs.manutencaoDoc, rondaDoc: docs.rondaDoc, hojeISO, agoraMs, dias });
   const ocorr = analisarOcorrencias({ pid, ctmk, keyDoc: docs.keyDoc, periDoc: docs.periDoc, rondasDoc: docs.rondasDoc, energiaDoc: docs.energiaDoc, ambulancias: docs.ambulancias, sinistroDoc: docs.sinistroDoc, hojeISO, agoraMs, dias });
+  const perimetro = tentar(() => analisarPerimetro({ pid, periDoc: docs.periDoc, rondasDoc: docs.rondasDoc, rondaVsppDoc: docs.rondaVsppDoc, hojeISO, inicioISO }), null) || { temDado: false, temTeste: false, temRonda: false, testes: 0, plantoes: 0, rondas: 0, rondasVspp: 0, zonas: [], ultimo: null, serie: [], porMes: [], recorrentes: [], ruinsHoje: [], frases: [] };
   const riscoA = analisarRisco({ risco, serie: riscoSerie, equip });
   const sis = montarSIS({ pid, project, history, computeHealth, docs, ctmk, hojeISO, agoraMs, equipe });
   const followups = lista(docs.followupsDoc?.registros);
@@ -339,6 +393,8 @@ export function analisarProjeto({ pid, project, history, computeHealth, docs = {
     ["Testes semanais de equipamentos", equip.testes || 0, "semanal"],
     ["Mapas de equipe", presenca.mapas || 0, "2 por dia"],
     ["Faltas, FT e atrasos lançados", (presenca.faltas || 0) + (presenca.ft || 0) + (presenca.atrasos || 0), "eventual"],
+    ["Testes do perímetro", perimetro.testes || 0, "diário"],
+    ["Plantões de ronda diária", (perimetro.plantoes || 0) + (perimetro.rondasVspp || 0), "diário"],
     ["Turnos de ronda virtual", cco.ronda.turnos, "diário"],
     ["Visitas de supervisão", cco.supervisao.n, "eventual"],
     ["Acessos à CCO", cco.acessos.n, "eventual"],
@@ -376,5 +432,5 @@ export function analisarProjeto({ pid, project, history, computeHealth, docs = {
   if (ocorr.sistemas.perimetro.zonasRuins) add(evolucoes, "Perímetro", `${pl(ocorr.sistemas.perimetro.zonasRuins, "zona")} com problema no último teste.`);
   if (cco.supervisao.usa && cco.supervisao.diasSemVisita != null && cco.supervisao.diasSemVisita > 30) add(evolucoes, "Supervisão", `Última visita registrada há ${cco.supervisao.diasSemVisita} dias.`);
 
-  return { pid, nome: project?.name || pid, hojeISO, inicioISO, janela: dias, equip, equipe, presenca, cco, ocorr, risco: riscoA, sis, tratativas, coleta, registros, fontesAtivas, conquistas: conquistas.slice(0, 6), evolucoes: evolucoes.slice(0, 6) };
+  return { pid, nome: project?.name || pid, hojeISO, inicioISO, janela: dias, equip, equipe, presenca, cco, ocorr, perimetro, risco: riscoA, sis, tratativas, coleta, registros, fontesAtivas, conquistas: conquistas.slice(0, 6), evolucoes: evolucoes.slice(0, 6) };
 }

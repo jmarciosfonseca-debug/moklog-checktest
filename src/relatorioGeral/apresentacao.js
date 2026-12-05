@@ -15,7 +15,7 @@ const boneco = (cor, rotulo, classe = "") => `<div class="pp ${classe}"><svg vie
 // Onde está o relatório detalhado de cada tema no Moked CheckTest (nomes como aparecem no app).
 const ONDE = {
   equip: "Laudo semanal e Consolidado · Histórico de Relatórios do projeto", equipe: "Equipe → Mapa de Equipe e Projeção de Férias", presenca: "Mapas de Equipe → Consolidado do período",
-  cco: "CCO → Acesso, Intervalo, Supervisão, Manutenção e Ronda Virtual", ocorr: "Ocorrências de Energia, KeyAccess Falha e Teste Perimetral", risco: "Análise de Risco do projeto", sis: "Área do Cliente → SIS⁺",
+  cco: "CCO → Acesso, Intervalo, Supervisão, Manutenção e Ronda Virtual", ocorr: "Ocorrências de Energia, KeyAccess Falha e Teste Perimetral", risco: "Análise de Risco do projeto", perimetro: "Teste Perimetral → Consolidado · Ronda Diária → Consolidado dos plantões", sis: "Área do Cliente → SIS⁺",
 };
 const linkRel = (chave, extra = "") => `<div class="pdf rg-rel" style="margin-top:18px">${ICO_PDF}<span>Relatório detalhado: ${esc(ONDE[chave])}${extra}</span><a class="rg-go" data-go="1">Sumário</a></div>`;
 
@@ -27,7 +27,8 @@ const CSS_EXTRA = `.rg-chart{background:var(--soft);border-radius:20px;padding:2
 .rg-kpi span{display:block;margin-top:8px;font:500 21px/1.3 var(--tx);color:var(--muted)}.rg-kpi em{display:block;margin-top:6px;font:600 17px/1.2 var(--tx);font-style:normal;color:var(--c,var(--muted))}
 .rg-two{display:grid;grid-template-columns:1fr 1fr;gap:36px;margin-top:28px}.rg-box{border:1px solid var(--line);border-radius:18px;padding:22px 26px;background:#fff}
 .rg-box h4{font:700 30px/1.05 var(--hd);margin-bottom:12px}.rg-box h4 small{font:500 18px var(--tx);color:var(--muted);margin-left:10px}
-.rg-rank{display:flex;flex-direction:column;gap:9px}.rg-row{display:grid;grid-template-columns:34px 1fr 150px 70px;gap:12px;align-items:center;font:500 22px/1.2 var(--tx);color:var(--ink2)}
+.rg-rank{display:flex;flex-direction:column;gap:9px}
+.rg-zonas{display:grid;gap:7px;margin-top:4px}.rg-zonas i{font:700 16px/1 var(--hd);font-style:normal;text-align:center;padding:10px 4px;border-radius:8px;background:#E7F4EC;color:#17603F;border:1px solid #BFE3CF;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.rg-zonas i.h{background:#FFF5DC;color:#8A5A00;border-color:#F1D48A}.rg-zonas i.r{background:#C1121F;color:#fff;border-color:#C1121F}.rg-row{display:grid;grid-template-columns:34px 1fr 150px 70px;gap:12px;align-items:center;font:500 22px/1.2 var(--tx);color:var(--ink2)}
 .rg-row i{font:700 22px/1 var(--hd);color:var(--muted);font-style:normal}.rg-row u{display:block;height:12px;border-radius:6px;background:var(--line);overflow:hidden;text-decoration:none}
 .rg-row u s{display:block;height:12px;border-radius:6px;background:var(--c,var(--red))}.rg-row b{font:700 26px/1 var(--hd);text-align:right;color:var(--ink)}
 .rg-row.top{color:var(--ink);font-weight:600}.rg-vazio{font:400 22px/1.4 var(--tx);color:var(--muted)}
@@ -100,6 +101,17 @@ function barrasMes(meses) {
   return `<svg viewBox="0 0 ${W} ${H}" style="display:block;width:100%;height:auto" role="img" aria-label="Faltas e folgas trabalhadas por mês"><line x1="5" x2="${W - 5}" y1="${H - B}" y2="${H - B}" stroke="#D5D9E0"/>${cols}</svg><div class="rg-leg"><span><i style="background:#C1121F"></i>Faltas</span><span><i style="background:#2B303A"></i>FT</span></div>`;
 }
 
+// Duas barras por mês (ex.: testes feitos e testes com zona com problema). a/b = [chave, cor, rótulo, singular, plural].
+function barrasPar(meses, a, b, rotulo = "") {
+  const W = 500, H = 210, B = 30, T = 22, n = meses.length, max = Math.max(1, ...meses.map((m) => Math.max(m[a[0]] || 0, m[b[0]] || 0)));
+  const passo = (W - 10) / n, lb = Math.min(26, passo * 0.32), y = (v) => T + (1 - v / max) * (H - T - B);
+  const barra = (x, v, cor, tipTxt) => `<rect data-tip="${esc(tipTxt)}" x="${x.toFixed(1)}" y="${y(v).toFixed(1)}" width="${lb.toFixed(1)}" height="${Math.max(v ? 3 : 0, H - B - y(v)).toFixed(1)}" rx="3" fill="${cor}"/>${v ? `<text x="${(x + lb / 2).toFixed(1)}" y="${(y(v) - 6).toFixed(1)}" text-anchor="middle" font-family="Barlow Condensed,Arial" font-weight="700" font-size="${n > 6 ? 15 : 18}" fill="#15181E">${v}</text>` : ""}`;
+  const cols = meses.map((m, i) => { const c = 5 + passo * i + passo / 2, va = m[a[0]] || 0, vb = m[b[0]] || 0; const t = `${m.rotulo}|${pl(va, a[3], a[4])}|${pl(vb, b[3], b[4])}`; return barra(c - lb - 2, va, a[1], t) + barra(c + 2, vb, b[1], t) + `<text x="${c.toFixed(1)}" y="${H - 8}" text-anchor="middle" font-family="Barlow,Arial" font-size="${n > 8 ? 13 : 16}" fill="#5E6470">${esc(m.rotulo)}</text>`; }).join("");
+  return `<svg viewBox="0 0 ${W} ${H}" style="display:block;width:100%;height:auto" role="img" aria-label="${esc(rotulo)}"><line x1="5" x2="${W - 5}" y1="${H - B}" y2="${H - B}" stroke="#D5D9E0"/>${cols}</svg><div class="rg-leg"><span><i style="background:${a[1]}"></i>${esc(a[2])}</span><span><i style="background:${b[1]}"></i>${esc(b[2])}</span></div>`;
+}
+const MES_CURTO = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez"];
+const rotuloMes = (m) => `${MES_CURTO[+m.slice(5, 7) - 1]}/${m.slice(2, 4)}`;
+
 // Barras de um valor por mês; o maior mês em vermelho. `sub` = texto pequeno acima da barra (ex.: tempo sem energia).
 function barrasValor(meses, { W = 900, H = 300 } = {}) {
   const B = 34, T = 44, n = meses.length, max = Math.max(1, ...meses.map((m) => m.v)), passo = (W - 10) / n, lb = Math.min(64, passo * 0.56), y = (v) => T + (1 - v / max) * (H - T - B);
@@ -112,17 +124,19 @@ const hmin = (m) => (m >= 60 ? `${Math.floor(m / 60)}h${String(m % 60).padStart(
 
 // Universo do projeto (tecla U): cada rotina vira um ponto com o número de hoje. g: pr (proteção) · pe (pessoas) · op (operação).
 export function montarUniverso(rg, calc) {
-  const { equip, equipe, presenca, cco, ocorr, risco, tratativas } = rg, U = [];
+  const { equip, equipe, presenca, cco, ocorr, risco, tratativas } = rg, peri = rg.perimetro || {}, U = [];
   const st = (v, bom, meio) => (typeof v !== "number" ? "nt" : v >= bom ? "ok" : v >= meio ? "at" : "cr");
   // g = órbita do universo simples (pr proteção, pe pessoas, op operação); pilar = pilar do SIS⁺ no universo 3D (eq, pe, pr, out).
   const PILAR = { "Teste semanal": ["tsem", "eq"], Sistemas: ["sistemas", "eq"], Energia: ["energia", "eq"], Equipe: ["equipe", "pe"], Treinamento: ["trein", "pe"], Rotatividade: ["rotat", "pe"], Faltas: ["faltas", "pe"],
-    "Mapa de equipe": ["mapa", "pr"], "Semanas com teste": ["cadencia", "pr"], "Ronda virtual": ["ronda", "pr"], "Supervisão": ["superv", "pr"], "Acessos à CCO": ["acessos", "pr"], "Análise de risco": ["risco", "out"], Tratativas: ["tratativas", "out"], "SIS⁺": ["sis", "out"] };
+    "Mapa de equipe": ["mapa", "pr"], "Semanas com teste": ["cadencia", "pr"], "Ronda virtual": ["ronda", "pr"], "Supervisão": ["superv", "pr"], "Acessos à CCO": ["acessos", "pr"], "Perímetro": ["perimetro", "eq"], "Ronda diária": ["rondad", "pr"], "Análise de risco": ["risco", "out"], Tratativas: ["tratativas", "out"], "SIS⁺": ["sis", "out"] };
   const por = (g, nome, valor, estado, linhas) => U.push({ id: (PILAR[nome] || [])[0] || `i${U.length}`, pilar: (PILAR[nome] || [])[1] || "pr", g, nome, valor: String(valor), st: estado, linhas: linhas.filter(Boolean).slice(0, 3) });
   if (equip.hoje) por("pr", "Teste semanal", `${equip.hoje.pct}%`, st(equip.hoje.pct, 90, 70), [equip.frases[0], `${pl((equip.abertos || []).length, "item", "itens")} fora de operação hoje.`]);
   if (risco.temDado) por("pr", "Análise de risco", cap(String(risco.hoje.label).toLowerCase()), risco.hoje.nivel <= 1 ? "ok" : risco.hoje.nivel === 2 ? "at" : "cr", risco.frases.slice(0, 2));
   if (ocorr.energia.usa) por("pr", "Energia", ocorr.energia.n, ocorr.energia.n ? "at" : "ok", [ocorr.frases[0]]);
   const sistemas = ocorr.frases.filter((f) => /CTMK|KeyAccess|Perímetro/.test(f));
   if (sistemas.length) por("pr", "Sistemas", ocorr.sistemas.ctmk.offline ? "Fora" : ocorr.sistemas.key.abertas ? ocorr.sistemas.key.abertas : "OK", ocorr.sistemas.ctmk.offline ? "cr" : ocorr.sistemas.key.abertas || ocorr.sistemas.perimetro.zonasRuins ? "at" : "ok", sistemas);
+  if (peri.temTeste && peri.ultimo) por("pr", "Perímetro", `${peri.ultimo.ok}/${peri.ultimo.total}`, peri.ultimo.ruins ? (peri.ultimo.ruins * 5 >= peri.ultimo.total ? "cr" : "at") : "ok", peri.frases.slice(0, 3));
+  if (peri.plantoes) por("op", "Ronda diária", peri.plantoes, "nt", [peri.frases.find((f) => /^Ronda diária/.test(f))]);
   if (equipe.temDado) por("pe", "Equipe", equipe.ativos, equipe.previsto && equipe.ativos < equipe.previsto ? "at" : "ok", equipe.frases.slice(0, 2));
   if (presenca.temDado) por("pe", "Faltas", presenca.faltas, "nt", [presenca.frases[0], presenca.quemFalta[0] ? `Quem mais faltou: ${presenca.quemFalta[0].nome} (${presenca.quemFalta[0].n}).` : ""]);
   if (typeof equipe.treinadosPct === "number") por("pe", "Treinamento", `${equipe.treinadosPct}%`, st(equipe.treinadosPct, 85, 60), [equipe.frases.find((f) => /treinamento/.test(f))]);
@@ -138,7 +152,7 @@ export function montarUniverso(rg, calc) {
 }
 
 // O universo DO PROJETO no modelo 3D do Universo SIS⁺ do app: núcleo = projeto, pilares do SIS⁺ e cada rotina com o número dela.
-const LIGACOES_U3D = [["tsem", "risco"], ["sistemas", "risco"], ["energia", "risco"], ["tsem", "tratativas"], ["tsem", "cadencia"], ["equipe", "mapa"], ["faltas", "mapa"], ["trein", "equipe"], ["rotat", "equipe"], ["superv", "risco"], ["ronda", "acessos"], ["mapa", "risco"]];
+const LIGACOES_U3D = [["perimetro", "risco"], ["rondad", "perimetro"], ["tsem", "risco"], ["sistemas", "risco"], ["energia", "risco"], ["tsem", "tratativas"], ["tsem", "cadencia"], ["equipe", "mapa"], ["faltas", "mapa"], ["trein", "equipe"], ["rotat", "equipe"], ["superv", "risco"], ["ronda", "acessos"], ["mapa", "risco"]];
 export function projetoUniverso3D(rg, calc, universo) {
   const U = universo || montarUniverso(rg, calc), ids = U.map((u) => u.id), g = calc ? calc.geral : null;
   return {
@@ -150,8 +164,8 @@ export function projetoUniverso3D(rg, calc, universo) {
 }
 
 // ── Telas ────────────────────────────────────────────────────────────────────────────────────────────────────────
-function montarTelas(rg, calc, { local, fotos, empresa, mapaDesenho }) {
-  const { equip, equipe, presenca, cco, ocorr, risco } = rg;
+function montarTelas(rg, calc, { local, fotos, empresa, mapaDesenho, semColeta = false }) {
+  const { equip, equipe, presenca, cco, ocorr, risco } = rg, peri = rg.perimetro || { temDado: false };
   const g = calc.geral, plan = calc.plan, meta = plan[plan.length - 1];
   const camH = calc.layers.find((l) => l.k === "H");
   const foto = (src, legenda, extra = "") => (src ? `<div class="ph" ${extra} data-lb="${esc(legenda)}" style="background:#F4F5F7"><img src="${src}" alt="${esc(legenda)}" style="object-fit:contain"><span class="cap">${esc(legenda)}</span></div>` : "");
@@ -187,7 +201,7 @@ function montarTelas(rg, calc, { local, fotos, empresa, mapaDesenho }) {
 
   // 2 · Sumário (cada cartão leva à tela do tema)
   const sumario = [["Equipamentos", "Onde começou, onde chegou e o item que mais apresenta defeito.", "Equipamentos"], ["Segurança em camadas", "O SIS⁺ de cada camada e o que a compõe.", "Segurança em camadas"],
-    ["Equipe", "Efetivo, rotatividade, capacitação, faltas e folgas trabalhadas.", "Equipe"], ["Operação", "Ronda virtual, supervisão, acessos e intervalos da CCO.", "Operação"],
+    ["Equipe", "Efetivo, rotatividade, capacitação, faltas e folgas trabalhadas.", "Equipe"], peri.temDado ? ["Perímetro e operação", "Testes do perímetro, zonas, rondas e a rotina da CCO.", "Perímetro e rondas"] : ["Operação", "Ronda virtual, supervisão, acessos e intervalos da CCO.", "Operação"],
     ["Risco e ocorrências", "A trajetória do risco, o motivo e o que aconteceu no período.", "Análise de risco"], ["Próximos passos", "O que já funciona, o que evoluir e o resultado esperado.", "O que funciona"]];
   tela("Sumário", "Sumário", `  <h1>O que vamos <em>apresentar.</em></h1>
   <div class="mid agenda">
@@ -214,7 +228,7 @@ ${sumario.map(([h, p, alvo], i) => `    <div class="ag" data-go-title="${esc(alv
 
   // 3 · O que a Moked coleta (manual descritivo)
   const fontes = rg.coleta.filter((c) => c.n > 0);
-  tela("O que coletamos", "01 · O que a Moked coleta", `  <h1>Cada rotina do condomínio <em>vira dado.</em></h1>
+  if (!semColeta) tela("O que coletamos", "01 · O que a Moked coleta", `  <h1>Cada rotina do condomínio <em>vira dado.</em></h1>
   <p class="lead">A equipe registra no Moked CheckTest o que testa, quem está no posto e o que acontece. Este relatório reúne tudo em uma leitura só.</p>
   <div class="stats">
     <div class="stat"><b>${rg.registros.toLocaleString("pt-BR")}</b><span>registros analisados neste relatório</span></div>
@@ -285,6 +299,29 @@ ${sumario.map(([h, p, alvo], i) => `    <div class="ag" data-go-title="${esc(alv
       ${linkRel("equip")}
     </div>
   </div>`, { attrs: ` data-sismini="${g},${g},${g},${g},${plan[2]}" data-sismini-label="Equipamentos"` });
+  }
+
+  // 6b · Perímetro e rondas: testes do perímetro, zona a zona, e as rondas registradas
+  if (peri.temDado) {
+    const u = peri.ultimo, camP = calc.layers.find((l) => l.k === "P"), zs = (peri.zonas || []).filter((z) => z.noUltimo);
+    const tituloP = !peri.temTeste ? "As rondas estão registradas. <em>Falta o teste das zonas do perímetro.</em>" : u.ruins === 0 ? `O perímetro está em ordem <em>nas ${u.total} zonas testadas.</em>` : `${u.ruins} de ${pl(u.total, "zona")} do perímetro <em>${u.ruins === 1 ? "pede" : "pedem"} correção.</em>`;
+    const cols = zs.length > 40 ? 8 : zs.length > 24 ? 6 : zs.length > 12 ? 5 : 4;
+    const grade = zs.length ? `<div class="rg-zonas" style="grid-template-columns:repeat(${cols},1fr)">${zs.map((z) => `<i class="${z.ruimHoje ? "r" : z.falhas ? "h" : ""}" data-tip="${esc(z.nome)}|${z.ruimHoje ? `com problema${z.seguidos > 1 ? ` há ${z.seguidos} testes seguidos` : ""}` : "em ordem no último teste"}|${pl(z.falhas, "falha")} em ${pl(z.testes, "teste")}${z.ruimHoje && z.ultimaObs ? `|${esc(z.ultimaObs.replace(/\|/g, " ").slice(0, 90))}` : ""}">${esc(z.nome)}</i>`).join("")}</div><div class="rg-leg"><span><i style="background:${VERDE}"></i>em ordem</span><span><i style="background:${AMBAR}"></i>já falhou no período</span><span><i style="background:${VERM}"></i>com problema hoje</span></div>` : '<p class="rg-vazio">Sem teste com as zonas no período.</p>';
+    const meses = (peri.porMes || []).map((m) => ({ ...m, rotulo: rotuloMes(m.mes) }));
+    tela("Perímetro e rondas", "31 · Perímetro e rondas", `  <h1>${tituloP}</h1>
+  <p class="lead">${esc(peri.frases[0])}</p>
+  <div class="mid"><div class="rg-kpis">
+    ${kpi(peri.testes, peri.testes === 1 ? "teste do perímetro" : "testes do perímetro", peri.cobertura != null ? `${peri.cobertura}% dos dias com teste` : "sem teste no período", peri.temTeste ? corPct(peri.cobertura) : TINTA)}
+    ${kpi(u ? `${u.ok}/${u.total}` : "—", "zonas em ordem no último teste", u ? br(u.data) : "", !u ? TINTA : u.ruins ? (u.ruins * 5 >= u.total ? VERM : AMBAR) : VERDE)}
+    ${kpi(peri.temTeste ? `${Math.round((peri.semProblema / peri.testes) * 100)}%` : "—", "dos testes sem zona com problema", peri.temTeste ? `${peri.semProblema} de ${peri.testes}` : "", peri.temTeste ? corPct(Math.round((peri.semProblema / peri.testes) * 100)) : TINTA)}
+    ${kpi(peri.plantoes || peri.rondasVspp || "—", peri.plantoes ? "plantões de ronda diária" : peri.rondasVspp ? "dias com ronda VSPP" : "rondas registradas", peri.plantoes ? (peri.rondas ? `${pl(peri.rondas, "ronda adicional", "rondas adicionais")}${peri.rondasVspp ? ` · ${peri.rondasVspp} dias de ronda VSPP` : ""}` : `em ${pl(peri.diasPlantao, "dia")}`) : peri.rondasVspp ? "" : "sem ronda no período", TINTA)}
+  </div>
+  <div class="rg-three">
+    <div class="rg-box"><h4>Mês a mês <small>testes do perímetro</small></h4>${meses.length && peri.temTeste ? barrasPar(meses, ["testes", "#2B303A", "Testes", "teste", "testes"], ["comProblema", "#C1121F", "Com zona com problema", "com zona com problema", "com zona com problema"], "Testes do perímetro por mês") : '<p class="rg-vazio">Sem teste do perímetro no período.</p>'}</div>
+    <div class="rg-box"><h4>Zonas que mais falharam <small>falhas no período</small></h4>${ranking((peri.recorrentes || []).map((z) => ({ nome: `${z.nome}${z.ruimHoje ? " · aberta" : ""}`, n: z.falhas, ultima: z.ultimoRuim })), VERM, "Nenhuma zona falhou no período.")}</div>
+    <div class="rg-box"><h4>Zona a zona <small>${u ? `último teste, ${brCurta(u.data)}` : "sem teste"}</small></h4>${grade}</div>
+  </div>
+  ${linkRel("perimetro")}</div>`, { mini: [[camP ? camP.v : g], "Perímetro"] });
   }
 
   // 7 · Camadas 3D
@@ -539,7 +576,10 @@ const entre = (texto, ini, fim, de = 0) => { const a = texto.indexOf(ini, de); c
 
 export function montarApresentacao({ rg, calc, molde, fontesCss, logo, fotos = {}, local = "", empresa = "", mapaDesenho = null, universo3d = "", emitidoEm = new Date() }) {
   if (!calc) throw new Error("Projeto sem dados suficientes para calcular o SIS⁺.");
-  const telas = montarTelas(rg, calc, { local, fotos, empresa, mapaDesenho });
+  // O kit aceita até 20 telas (19 + a de fechamento do molde). Com todas as rotinas ativas, a tela "O que coletamos" cede o lugar:
+  // o conteúdo dela continua na capa (registros e rotinas) e no PDF.
+  let telas = montarTelas(rg, calc, { local, fotos, empresa, mapaDesenho });
+  if (telas.length > 19) telas = montarTelas(rg, calc, { local, fotos, empresa, mapaDesenho, semColeta: true });
   const meta = calc.plan[calc.plan.length - 1];
   const corpoIni = molde.indexOf("<body>");
   const [aSec] = entre(molde, '<section class="slide cover"', ">", corpoIni);
