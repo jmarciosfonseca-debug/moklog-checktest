@@ -2,7 +2,7 @@
 import { montarLaudoSemanal, pendenciasDoLaudo } from "./laudoSemanal";
 import { itensDoEstado, resumo } from "./metricas";
 import { relatorioAnterior, compararSemanas, casosDoFunil, etapaDaPendencia, valorBRL } from "./laudoEvolucao";
-import { projetoP602, estadoP602, estadoP602Anterior, metaP602, metaP602Anterior, followupsP602, hojeP602 } from "./laudoEvolucao.fixture";
+import { projetoP602, estadoP602, estadoP602Anterior, metaP602, metaP602Anterior, followupsP602, hojeP602, historicoP602 } from "./laudoEvolucao.fixture";
 
 const anterior = { state: estadoP602Anterior, meta: metaP602Anterior };
 const html = (opts = {}) => montarLaudoSemanal(projetoP602, estadoP602, metaP602, { followupsInfo: followupsP602, hoje: hojeP602, anterior, ...opts });
@@ -106,4 +106,18 @@ test("item que voltou a operar no teste não aparece no follow-up, mesmo com reg
   const f = casosDoFunil(pendenciasDoLaudo(projetoP602, itensDoEstado(projetoP602, estado), followupsP602, hojeP602), hojeP602);
   expect(f.casos.flatMap((c) => c.itens).some((p) => p.cat.includes("TORNIQUETES") && !p.cat.includes("QR"))).toBe(false);
   expect(f.contagem.execucao).toBe(15);
+});
+
+test("laudo: bloco de reincidência com ranking, ▼ caiu / ▲ voltou e legenda; sem histórico suficiente não aparece", () => {
+  const h = html({ historico: historicoP602 });
+  expect(h).toContain("o que mais sai e volta · últimos 5 testes · 01/11 a 29/11");
+  const bloco = h.slice(h.indexOf("o que mais sai e volta"), h.indexOf("Disponibilidade por sistema"));
+  expect(bloco).toContain("Torniquete 01");
+  expect(bloco).toContain("▼ 3");
+  expect(bloco).toContain("▲ 2");
+  expect(bloco).toContain("vezes que o equipamento entrou em falha");
+  expect(bloco.indexOf("Torniquete 01")).toBeLessThan(bloco.indexOf("Torniquete 02")); // 3 quedas antes de 2
+  expect(html()).not.toContain("o que mais sai e volta");
+  expect(html({ historico: historicoP602.slice(-2) })).not.toContain("o que mais sai e volta");
+  expect(h).toContain("melhorou ·"); // legenda das setas do comparativo
 });

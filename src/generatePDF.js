@@ -196,7 +196,7 @@ async function qrDoFollowup(project, state, meta) {
 export async function generatePDF(project, state, meta, photos, ctmkInfo, inquilinosInfo, energiaInfo, followupsInfo, historico) {
   if(!project||!state||!meta) return;
   const fu = await qrDoFollowup(project, state, meta);
-  const html = montarLaudoSemanal(project, state, meta, { ctmkInfo, energiaInfo, followupsInfo, linkFollowup: fu.url ? fu : null, hoje: new Date(), anterior: relatorioAnterior(historico, meta) });
+  const html = montarLaudoSemanal(project, state, meta, { ctmkInfo, energiaInfo, followupsInfo, linkFollowup: fu.url ? fu : null, hoje: new Date(), anterior: relatorioAnterior(historico, meta), historico });
   abrirParaImpressao(html, `laudo_${project.id}_${meta.date||"relatorio"}.html`);
   if (fu.aviso) setTimeout(() => { try { window.alert(fu.aviso); } catch { /* sem alerta */ } }, 400);
 }

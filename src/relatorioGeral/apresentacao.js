@@ -26,7 +26,7 @@ const CSS_EXTRA = `.rg-chart{background:var(--soft);border-radius:20px;padding:2
 .rg-kpi b{display:block;font:700 62px/1 var(--hd);color:var(--ink)}.rg-kpi b small{font-size:30px;color:var(--muted);margin-left:4px}
 .rg-kpi span{display:block;margin-top:8px;font:500 21px/1.3 var(--tx);color:var(--muted)}.rg-kpi em{display:block;margin-top:6px;font:600 17px/1.2 var(--tx);font-style:normal;color:var(--c,var(--muted))}
 .rg-two{display:grid;grid-template-columns:1fr 1fr;gap:36px;margin-top:28px}.rg-box{border:1px solid var(--line);border-radius:18px;padding:22px 26px;background:#fff}
-.rg-box h4{font:700 30px/1.05 var(--hd);margin-bottom:12px}.rg-box h4 small{font:500 18px var(--tx);color:var(--muted);margin-left:10px}
+.rg-box h4{font:700 30px/1.05 var(--hd);margin-bottom:12px}.rg-reinc h4{font-size:26px}.rg-ri{display:grid;grid-template-columns:30px 1fr auto auto;gap:12px;align-items:center;padding:8px 0;border-top:1px solid var(--line)}.rg-ri:first-of-type{border-top:0}.rg-ri>i{font:700 18px var(--hd);color:var(--muted);font-style:normal}.rg-ri span{display:block;font:600 19px/1.15 var(--tx);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:270px}.rg-ri u{display:flex;gap:4px;margin-top:5px;text-decoration:none}.rg-ri s{width:15px;height:15px;border-radius:3px;display:block;text-decoration:none}.rg-ri s.da{background:#C1121F}.rg-ri s.wa{background:#C98204}.rg-ri s.ok{background:#D9DCE1}.rg-ri s.nd{border:1px dashed #C9CDD4;box-sizing:border-box}.rg-ri b{font:700 22px var(--hd);white-space:nowrap}.rg-reinc .dn{color:#C1121F}.rg-reinc .up{color:#23845A}.rg-ril{font:500 15px/1.3 var(--tx);color:var(--muted);margin-top:8px}.rg-box h4 small{font:500 18px var(--tx);color:var(--muted);margin-left:10px}
 .rg-rank{display:flex;flex-direction:column;gap:9px}
 .rg-zonas{display:grid;gap:7px;margin-top:4px}.rg-zonas i{font:700 16px/1 var(--hd);font-style:normal;text-align:center;padding:10px 4px;border-radius:8px;background:#E7F4EC;color:#17603F;border:1px solid #BFE3CF;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.rg-zonas i.h{background:#FFF5DC;color:#8A5A00;border-color:#F1D48A}.rg-zonas i.r{background:#C1121F;color:#fff;border-color:#C1121F}.rg-row{display:grid;grid-template-columns:34px 1fr 150px 70px;gap:12px;align-items:center;font:500 22px/1.2 var(--tx);color:var(--ink2)}
 .rg-row i{font:700 22px/1 var(--hd);color:var(--muted);font-style:normal}.rg-row u{display:block;height:12px;border-radius:6px;background:var(--line);overflow:hidden;text-decoration:none}
@@ -78,6 +78,7 @@ const ranking = (linhas, cor, vazio) => (linhas.length ? `<div class="rg-rank">$
 const kpi = (valor, rotulo, nota, cor, un = "") => `<div class="rg-kpi" style="--c:${cor}"><b>${esc(valor)}${un ? `<small>${esc(un)}</small>` : ""}</b><span>${esc(rotulo)}</span>${nota ? `<em>${esc(nota)}</em>` : ""}</div>`;
 const pontos = (frases, de = 1, icone = null) => frases.map((f, i) => `<div class="pt" data-step="${de + i}"><i>${icone || i + 1}</i><div>${esc(f)}</div></div>`).join("");
 const somarISO = (iso, q) => { const d = new Date(iso + "T12:00:00Z"); d.setUTCDate(d.getUTCDate() + q); return d.toISOString().slice(0, 10); };
+const limpaRotulo = (lbl) => String(lbl || "").replace(/^\s*\d+[A-Za-z]?\s*[-–.]\s*/, "").trim();
 const VERDE = "#23845A", AMBAR = "#C98204", VERM = "#C1121F", TINTA = "#15181E";
 const corPct = (v, bom = 90, meio = 70) => (typeof v !== "number" ? TINTA : v >= bom ? VERDE : v >= meio ? AMBAR : VERM);
 const COR_RISCO = { 1: VERDE, 2: AMBAR, 3: "#D9601A", 4: VERM, 0: "#5E6470" };
@@ -282,12 +283,15 @@ ${sumario.map(([h, p, alvo], i) => `    <div class="ag" data-go-title="${esc(alv
     const causa = cronico ? `Está fora de operação há ${camp.seguidos} testes seguidos. O defeito é conhecido e permanece: o que falta é a correção, não o diagnóstico.` : interm ? `Voltou a falhar ${camp.episodios} vezes. Cada conserto resolveu o sintoma e a causa continuou.` : camp.aberto ? `Está fora de operação desde ${br(camp.desde)}.` : "Já foi recuperado. Vale acompanhar se volta a falhar.";
     const fazer = cronico ? "Definir responsável e prazo para a correção definitiva e registrar a tratativa no aplicativo, para a pendência não envelhecer." : interm ? "Pedir à manutenção a causa raiz, não só o reparo, e avaliar a troca do componente." : "Manter o item no teste semanal e registrar a tratativa a cada falha.";
     const outros = equip.piores.slice(0, 6).map((r) => ({ nome: r.nome, n: r.vezes }));
+    // Reincidência: quem mais sai e volta nos últimos testes (▼ caiu · ▲ voltou), com um quadrado por teste.
+    const ri = equip.reincidencia && equip.reincidencia.suficiente ? equip.reincidencia : null;
+    const reincBox = ri && ri.itens.length ? `<div class="rg-box rg-reinc" style="margin-top:24px"><h4>Os que mais saem e voltam <small>últimos ${ri.testes} testes</small></h4>${ri.itens.slice(0, 4).map((x, i) => `<div class="rg-ri${i === 0 ? " top" : ""}"><i>${i + 1}</i><div><span>${esc(x.unico ? limpaRotulo(x.cat) : x.item)}</span><u>${x.seq.map((st) => `<s class="${st === "inop" ? "da" : st === "partial" ? "wa" : st === "ok" ? "ok" : "nd"}"></s>`).join("")}</u></div><b class="dn">▼ ${x.quedas}</b><b class="up">▲ ${x.voltas}</b></div>`).join("")}<p class="rg-ril"><b class="dn">▼</b> vezes que caiu · <b class="up">▲</b> vezes que voltou · cada quadrado é um teste semanal</p></div>` : "";
     tela("Item crítico", "03 · O item que mais apresenta defeito", `  <h1>${esc(camp.nome)} <em>${cronico ? "é a pendência mais antiga." : interm ? "é o defeito que mais volta." : "é o item que mais falhou."}</em></h1>
   <div class="mid panic" style="grid-template-columns:520px 1fr">
     <div>
       <div class="big">${camp.vezes}<small> de ${equip.testes}</small></div>
       <p class="bigl">testes semanais em que o item apareceu inoperante ou parcial.</p>
-      <div class="rg-box" style="margin-top:24px"><h4>Os que mais falharam <small>testes com falha</small></h4>${ranking(outros, VERM, "")}</div>
+      ${reincBox || `<div class="rg-box" style="margin-top:24px"><h4>Os que mais falharam <small>testes com falha</small></h4>${ranking(outros, VERM, "")}</div>`}
     </div>
     <div>
       <div class="tl">

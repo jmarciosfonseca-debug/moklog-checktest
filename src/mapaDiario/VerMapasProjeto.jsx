@@ -97,7 +97,7 @@ export default function VerMapasProjeto({ projetoId, data, turno, dark, ler = lo
             </div>
             {aberto_ && (
               <div style={{ marginTop: 6 }}>
-                {m ? <MapaVisual mapa={m} dark={dark} fotos={fotos} onPessoa={onPessoa || abrirCartao} />
+                {m ? <MapaVisual mapa={m} dark={dark} fotos={fotos} onPessoa={onPessoa || abrirCartao} mostrarFaltas={!onPessoa} />
                   : <div style={{ fontSize: 12, color: it.erro ? "#dc2626" : txt2, padding: "6px 4px" }}>{it.erro ? "Não consegui ler este mapa agora. Tente de novo em instantes." : idx === 0 ? "Este plantão ainda não tem mapa preenchido." : "Não há mapa para este plantão."}</div>}
               </div>
             )}

@@ -14,8 +14,36 @@ export const iniciais = (nome) => {
   return (p[0][0] + (p.length > 1 ? p[p.length - 1][0] : "")).toUpperCase();
 };
 
+// Faltas e FT de cada colaborador (Marcio, 06/12/2026): no mapa visual, ao lado do nome, para ver quem mais falta e quem
+// mais faz FT. Fonte: a ficha do colaborador (o próprio mapa lança falta e FT nela). Janela: últimos 12 meses.
+export const MESES_FALTAS_FT = 12;
+export function contarFaltasFt(colaboradores, agora = new Date()) {
+  const corte = new Date(agora); corte.setMonth(corte.getMonth() - MESES_FALTAS_FT);
+  const desde = corte.toISOString().slice(0, 10), ate = new Date(agora.getTime() + 86400000).toISOString().slice(0, 10);
+  const porId = {}, porNome = {};
+  for (const c of colaboradores || []) {
+    if (!c || typeof c !== "object") continue;
+    const r = { faltas: 0, ft: 0 };
+    for (const h of c.historico || []) {
+      const d = String((h && h.data) || "").slice(0, 10);
+      if (!h || !d || d < desde || d > ate) continue;
+      if (h.tipo === "Falta") r.faltas++; else if (h.tipo === "FT") r.ft++;
+    }
+    if (c.id) porId[c.id] = r;
+    const n = norm(c.nome);
+    if (n && !porNome[n]) porNome[n] = r;
+  }
+  return { porId, porNome };
+}
+// { faltas, ft } da pessoa; null = não está no cadastro (nome digitado, cobertura da base) ou contagem não carregada.
+export function faltasFtDaPessoa(fotos, pessoaId, nome) {
+  const c = fotos && fotos.faltasFt;
+  if (!c) return null;
+  return (pessoaId && c.porId[pessoaId]) || (nome && c.porNome[norm(nome)]) || null;
+}
+
 // colaboradores: itens do cadastro (com fotoRef/foto/temFoto); mapaFotos: { ref: dataUrl }. Devolve dados simples { porId, porNome }.
-export function montarFotos(colaboradores, mapaFotos) {
+export function montarFotos(colaboradores, mapaFotos, agora = new Date()) {
   const porId = {}, porNome = {};
   for (const c of colaboradores || []) {
     const f = fotoDe(c, mapaFotos);
@@ -24,7 +52,7 @@ export function montarFotos(colaboradores, mapaFotos) {
     const n = norm(c.nome);
     if (n && !porNome[n]) porNome[n] = f;
   }
-  return { porId, porNome };
+  return { porId, porNome, faltasFt: contarFaltasFt(colaboradores, agora) };
 }
 
 // Foto de uma pessoa: pelo id do cadastro; sem id (ou sem foto), pelo nome completo igual ao do cadastro.
