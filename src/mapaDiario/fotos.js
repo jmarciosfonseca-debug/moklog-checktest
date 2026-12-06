@@ -23,11 +23,12 @@ export function contarFaltasFt(colaboradores, agora = new Date()) {
   const porId = {}, porNome = {};
   for (const c of colaboradores || []) {
     if (!c || typeof c !== "object") continue;
-    const r = { faltas: 0, ft: 0 };
+    const r = { faltas: 0, ft: 0, porMes: {} }; // porMes: { "2026-12": { faltas, ft } }
     for (const h of c.historico || []) {
       const d = String((h && h.data) || "").slice(0, 10);
-      if (!h || !d || d < desde || d > ate) continue;
-      if (h.tipo === "Falta") r.faltas++; else if (h.tipo === "FT") r.ft++;
+      if (!h || !d || d < desde || d > ate || (h.tipo !== "Falta" && h.tipo !== "FT")) continue;
+      const m = r.porMes[d.slice(0, 7)] || (r.porMes[d.slice(0, 7)] = { faltas: 0, ft: 0 });
+      if (h.tipo === "Falta") { r.faltas++; m.faltas++; } else { r.ft++; m.ft++; }
     }
     if (c.id) porId[c.id] = r;
     const n = norm(c.nome);
@@ -35,6 +36,12 @@ export function contarFaltasFt(colaboradores, agora = new Date()) {
   }
   return { porId, porNome };
 }
+// Limites de faltas NO MÊS (Marcio, 06/12/2026): 3 = amarelo · 5 = vermelho · acima de 5 = alerta na pessoa.
+export const FALTAS_MES_AMARELO = 3, FALTAS_MES_VERMELHO = 5;
+export const nivelFaltasMes = (n) => (n > FALTAS_MES_VERMELHO ? "alerta" : n >= FALTAS_MES_VERMELHO ? "vermelho" : n >= FALTAS_MES_AMARELO ? "amarelo" : "normal");
+// Faltas e FT da pessoa no mês informado ("AAAA-MM"), a partir da contagem.
+export const noMes = (c, mes) => (c && c.porMes && c.porMes[mes]) || { faltas: 0, ft: 0 };
+
 // { faltas, ft } da pessoa; null = não está no cadastro (nome digitado, cobertura da base) ou contagem não carregada.
 export function faltasFtDaPessoa(fotos, pessoaId, nome) {
   const c = fotos && fotos.faltasFt;
