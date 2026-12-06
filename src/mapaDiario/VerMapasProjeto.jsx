@@ -66,7 +66,7 @@ export default function VerMapasProjeto({ projetoId, data, turno, dark, ler = lo
   if (!itens) return <div style={{ padding: "8px 4px", fontSize: 12, color: txt2 }}>Lendo os mapas…</div>;
   return (
     <>
-    <div data-testid="ver-mapas" style={{ display: "grid", gap: 6, padding: "6px 0 10px 14px", borderLeft: `2px solid ${borda}`, marginLeft: 3 }}>
+    <div data-testid="ver-mapas" style={{ display: "grid", gap: 6, padding: "6px 0 10px 8px", borderLeft: `2px solid ${borda}`, marginLeft: 2, minWidth: 0 }}>
       {itens.map((it, idx) => {
         const h = horarioDoTurno(projetoId, it.turno);
         const m = it.mapa;

@@ -258,6 +258,7 @@ export function validarParaConcluir(mapa, itensContaveis = []) {
   const erros = [];
   (mapa.postos || []).forEach((p) => {
     const nome = p.rotulo || "Posto";
+    if (/^posto extra\b/i.test(String(p.rotulo || "").trim()) && !p.pessoaNome && !p.pessoaId && (!p.situacao || p.situacao === "presente" || p.situacao === "vago")) return; // extra em branco não trava: some do mapa ao concluir
     if (p.situacao !== "vago" && !p.pessoaNome && !p.pessoaId) erros.push(`${nome}: escolha quem está no posto ou marque "Sem ninguém"`);
     const d = p.detalhe || {};
     if (p.situacao === "atraso" && !d.minutos && !d.hora) erros.push(`${nome}: informe a hora de chegada ou os minutos de atraso`);

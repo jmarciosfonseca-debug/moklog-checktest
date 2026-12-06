@@ -136,10 +136,10 @@ test("mapa visual da gestão: faltas e FT no mês do mapa e em 12 meses, com ama
   await montar(async (pid, chave) => MAPAS[chave] || null, lerFotos); // mapa de 12/10/2026 → mês de outubro
   const linhas = [...host.querySelectorAll('[data-testid="posto-linha"]')];
   const faltas = (l) => l.querySelector('[data-testid="n-faltas"]');
-  expect(faltas(linhas[0]).textContent).toBe("3faltas out12m: 4");
+  expect(faltas(linhas[0]).textContent).toBe("3faltas· 12m 4");
   expect(faltas(linhas[0]).getAttribute("data-nivel")).toBe("amarelo");
-  expect(linhas[0].querySelector('[data-testid="n-ft"]').textContent).toBe("1FT out12m: 1");
-  expect(faltas(linhas[1]).textContent).toBe("6faltas out12m: 6");
+  expect(linhas[0].querySelector('[data-testid="n-ft"]').textContent).toBe("1FT· 12m 1");
+  expect(faltas(linhas[1]).textContent).toBe("6faltas· 12m 6");
   expect(faltas(linhas[1]).getAttribute("data-nivel")).toBe("alerta");
   expect(linhas[1].querySelector('[data-testid="posto-faltas-mes"]').textContent).toBe("⚠ Alerta: 6 faltas em outubro");
   expect(linhas[0].querySelector('[data-testid="posto-faltas-mes"]').textContent).toBe("3 faltas em outubro");

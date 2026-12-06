@@ -92,10 +92,19 @@ export function defDoPosto(pid, turno, rotulo) {
 
 // Tira do mapa o posto encerrado que ficou sem ninguém (vazio ou "Sem ninguém"): deixa de ser posto vago em toda a leitura
 // (painel, avisos, consolidado, Área do Cliente). Se há uma pessoa lançada no posto, ele fica: o registro do líder não se apaga.
+// Posto extra sem ninguém (Marcio, 06/12/2026): o "Posto extra" é efetivo A MAIS; vazio, não é posto vago nem ocorrência.
+// Sai da leitura quando o líder o marcou "Sem ninguém" ou concluiu o mapa com ele em branco. No rascunho, o extra em
+// branco recém-criado continua na tela para o líder escolher a pessoa.
+export const ehPostoExtra = (p) => /^posto extra\b/i.test(String((p && p.rotulo) || "").trim());
+export const extraSemNinguem = (p, mapa) => !!p && ehPostoExtra(p) && !(p.pessoaId || String(p.pessoaNome || "").trim())
+  && (p.situacao === "vago" || ((!p.situacao || p.situacao === "presente") && !!mapa && mapa.status === "enviado"));
+
 export function semPostosEncerrados(mapa) {
-  if (!mapa || !Array.isArray(mapa.postos) || !mapa.projetoId) return mapa;
+  if (!mapa || !Array.isArray(mapa.postos)) return mapa;
   const fica = (p) => {
     if (!p) return true;
+    if (extraSemNinguem(p, mapa)) return false;
+    if (!mapa.projetoId) return true;
     const rot = (defDoPosto(mapa.projetoId, mapa.turno, p.rotulo) || {}).rotulo || p.rotulo;
     if (!postoEncerrado(mapa.projetoId, mapa.turno, rot, mapa.data)) return true;
     return p.situacao !== "vago" && !!(p.pessoaId || String(p.pessoaNome || "").trim());
