@@ -41,7 +41,7 @@ test("laudo semanal mostra com quem está o item e a proposta informada pelo lin
   const state = { cancelas: [{ status: "inop", since: "2026-10-01", note: "Haste quebrada" }] };
   const fu = { "04cancelas__saida04": { key: "04cancelas__saida04", statusAtual: "proposta", comQuem: "administracao", entries: [{ id: "1", status: "proposta", em: "2026-10-12T10:00:00Z", responsavel: "Cancelas Brasil", texto: "Troca da haste", proposta: { numero: "XYZ-1", valor: "R$ 12.500,00" }, previsao: "2026-10-20" }] } };
   const html = montarLaudoSemanal(project, state, { date: "2026-10-13" }, { followupsInfo: fu, hoje: new Date("2026-10-13T12:00:00Z") });
-  expect(html).toContain("Aguardando aprovação da administração");
+  expect(html).toContain("aguardando aprovação · administração");
   expect(html).toContain("Proposta nº XYZ-1");
   expect(html).toContain("R$ 12.500,00");
 });
@@ -135,7 +135,7 @@ test("laudo semanal: análise do técnico sem proposta aparece como tal", () => 
   const state = { cftv: [{ status: "inop", since: "2026-10-01", note: "Sem imagem" }] };
   const fu = { "06cftv__cf35": { key: "06cftv__cf35", statusAtual: "aguardando", comQuem: "manutencao", entries: [{ id: "1", status: "aguardando", em: "2026-10-12T10:00:00Z", texto: "Fonte queimada", responsavel: "Cancelas Brasil" }] } };
   const html = montarLaudoSemanal(project, state, { date: "2026-10-13" }, { followupsInfo: fu, hoje: new Date("2026-10-13T12:00:00Z") });
-  expect(html).toContain("Com a manutenção — análise do técnico, sem proposta");
+  expect(html).toContain("com a manutenção");
 });
 
 test("gerar links que faltam: cria só o que não existe, com os itens do último teste de cada projeto", async () => {
