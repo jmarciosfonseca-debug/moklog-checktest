@@ -1,5 +1,6 @@
 import PainelProjeto from "./painelProjeto/PainelProjeto";
 import ResumoMes from "./resumoMes/ResumoMes";
+import { movimentoSemanal, itensPorSistema } from "./relatorios/movimento";
 import CartaoPainel from "./painelProjeto/CartaoPainel";
 import { Ico, EMOJI_PARA_ICONE } from "./Icones";
 import MokedSelo from "./MokedSimbolo";
@@ -1607,6 +1608,7 @@ function Dashboard({stored, ctmkData={}, onToggleCtmk, onBack, onDeleteReport, o
       const rows = ids.map(pid=>{
         const p=PROJECTS[pid];
         const last=(stored[pid]?.history??[]).slice(-1)[0];
+        const mv360=movimentoSemanal(p,stored[pid]?.history);
         const r = score360Calcular(pid, {
           keyAbertas: keyAbertasBy[pid]||0,
           bolsaoCriticos: bolsaoBy[pid]||0,
@@ -1614,7 +1616,7 @@ function Dashboard({stored, ctmkData={}, onToggleCtmk, onBack, onDeleteReport, o
           rondaPct: pid==="P601"?rondaPct:null,
         }, { stored, ctmkData });
         if (!r) return null;
-        return { id:pid, name:p.name, ...r, semChecklist: !last, ilumDeficientes: ilumBy[pid]?.def||0, ilumTotal: ilumBy[pid]?.total||0, energiaQuedas7d: energiaBy[pid]?.quedas7d||0, energiaAberta: energiaBy[pid]?.aberto||false, energiaTemDados: energiaBy[pid]?.temDados===true };
+        return { id:pid, name:p.name, ...r, mov: mv360.ultimo?{data:mv360.ultimo.data,entraram:mv360.ultimo.entraram.length,voltaram:mv360.ultimo.voltaram.length,salto:mv360.salto?{n:mv360.salto.entraram.length,de:mv360.salto.anterior,ate:mv360.salto.data}:null}:null, semChecklist: !last, ilumDeficientes: ilumBy[pid]?.def||0, ilumTotal: ilumBy[pid]?.total||0, energiaQuedas7d: energiaBy[pid]?.quedas7d||0, energiaAberta: energiaBy[pid]?.aberto||false, energiaTemDados: energiaBy[pid]?.temDados===true };
       }).filter(Boolean).sort((a,b)=>b.score-a.score);
       const media = rows.length?Math.round(rows.reduce((a,r)=>a+r.score,0)/rows.length):0;
       setV360({rows, media});
@@ -1843,6 +1845,15 @@ function Dashboard({stored, ctmkData={}, onToggleCtmk, onBack, onDeleteReport, o
                   ))}
                 </div>}
                 {r.penalidades.length===0&&!r.semChecklist&&<div style={{fontSize:11,color:"#22c55e",marginTop:2}}><Ico n="check"/> Sem pendências ativas em nenhum módulo</div>}
+                {(()=>{ const mv=movimentoSemanal(PROJECTS[r.id],stored[r.id]?.history); const u=mv.ultimo; if(!u) return null; const dm=(d)=>`${d.slice(8,10)}/${d.slice(5,7)}`;
+                  return <div data-testid={`v360-mov-${r.id}`} style={{marginTop:8,fontSize:11.5,color:"#94a3b8",lineHeight:1.5}}>
+                    <span style={{color:"#cbd5e1",fontWeight:700}}>Teste de {dm(u.data)} vs. anterior:</span>{" "}
+                    <b style={{color:u.entraram.length?"#ef4444":"#64748b"}}>▼ {u.entraram.length} {u.entraram.length===1?"entrou":"entraram"} em falha</b>{" · "}
+                    <b style={{color:u.voltaram.length?"#22c55e":"#64748b"}}>▲ {u.voltaram.length} {u.voltaram.length===1?"voltou":"voltaram"} a operar</b>
+                    {u.entraram.length>0&&<div>Entraram: {itensPorSistema(u.entraram,{negrito:false,max:8})}</div>}
+                    {u.voltaram.length>0&&<div>Voltaram: {itensPorSistema(u.voltaram,{negrito:false,max:8})}</div>}
+                    {mv.salto&&<div style={{color:"#f59e0b"}}>Maior salto de falhas no histórico: {mv.salto.entraram.length} itens entre {dm(mv.salto.anterior)} e {dm(mv.salto.data)}.</div>}
+                  </div>; })()}
                 <button type="button" data-testid={`v360-mes-${r.id}`} aria-expanded={v360Mes===r.id} onClick={()=>setV360Mes(v360Mes===r.id?null:r.id)} style={{marginTop:8,width:"100%",textAlign:"left",background:"none",border:"1px solid #1e293b",borderRadius:8,padding:"7px 10px",fontSize:12,fontWeight:700,color:"#cbd5e1",cursor:"pointer",display:"flex",justifyContent:"space-between",alignItems:"center"}}>
                   <span>Resumo do mês <span style={{fontWeight:400,color:"#94a3b8"}}>· faltas, FT, equipamentos e visitas</span></span><span aria-hidden="true" style={{color:"#64748b"}}>{v360Mes===r.id?"▾":"▸"}</span>
                 </button>
@@ -2025,10 +2036,10 @@ function Dashboard({stored, ctmkData={}, onToggleCtmk, onBack, onDeleteReport, o
           </div>}
           {modalFu}
           {sel.length>=2&&<>
-            <button onClick={async()=>{const fu=await loadFollowups(db,p.id).catch(()=>({}));generateConsolidatedPDF(p,sel.map(i=>hist[i]).sort((a,b)=>(a.meta?.date||"").localeCompare(b.meta?.date||"")),{followups:fu});}}
+            <button onClick={async()=>{const fu=await loadFollowups(db,p.id).catch(()=>({}));generateConsolidatedPDF(p,sel.map(i=>hist[i]).sort((a,b)=>(a.meta?.date||"").localeCompare(b.meta?.date||"")),{followups:fu,historico:hist});}}
             style={{...S.primaryBtn,width:"100%",background:"linear-gradient(135deg,#7c3aed,#6d28d9)",marginBottom:6,fontSize:14}}>
             <Ico n="grafico"/> Gerar Consolidado ({sel.length} semanas)</button>
-            <button onClick={async()=>{const fu=await loadFollowups(db,p.id).catch(()=>({}));generateConsolidatedPDF(p,sel.map(i=>hist[i]).sort((a,b)=>(a.meta?.date||"").localeCompare(b.meta?.date||"")),{followups:fu,interno:true});}}
+            <button onClick={async()=>{const fu=await loadFollowups(db,p.id).catch(()=>({}));generateConsolidatedPDF(p,sel.map(i=>hist[i]).sort((a,b)=>(a.meta?.date||"").localeCompare(b.meta?.date||"")),{followups:fu,historico:hist,interno:true});}}
             style={{...S.sm,width:"100%",marginBottom:8,fontSize:12}}>
             <Ico n="busca"/> Versão interna (com conferência de divergências)</button></>}
           {sel.length===0&&hist.length>0&&<div style={{background:"#0f172a",borderRadius:8,padding:"8px",textAlign:"center",fontSize:12,color:"#94a3b8",marginBottom:8}}><Ico n="quadradoCheck"/> Selecione 2 a 6 relatorios para consolidado</div>}
@@ -4343,7 +4354,7 @@ export default function App(){
         <div style={{fontSize:15,fontWeight:700,color:"#f1f5f9",marginBottom:6}}>Último teste do mês!</div>
         <div style={{fontSize:12,color:"#94a3b8",marginBottom:20}}>Este é o último domingo do mês.<br/>Deseja gerar o consolidado mensal após finalizar?</div>
         <div style={{display:"flex",gap:8,flexDirection:"column"}}>
-          <button onClick={()=>{setShowMonthlyPrompt(false);if(!meta.signature||meta.signature.trim()===""){setSigError(true);return;}saveReport(state,meta);setScreen("report");setTimeout(()=>{const hist=stored[project.id]?.history??[];const now=new Date();const monthReports=hist.map((r,i)=>({r,i})).filter(({r})=>{if(!r.meta?.date)return false;const d=new Date(r.meta.date+"T12:00:00");return d.getMonth()===now.getMonth()&&d.getFullYear()===now.getFullYear();});if(monthReports.length>=2){generateConsolidatedPDF(project,monthReports.map(({r})=>r));}},1500);}} style={{...S.primaryBtn,width:"100%",background:"linear-gradient(135deg,#7c3aed,#6d28d9)",fontSize:14}}>
+          <button onClick={()=>{setShowMonthlyPrompt(false);if(!meta.signature||meta.signature.trim()===""){setSigError(true);return;}saveReport(state,meta);setScreen("report");setTimeout(()=>{const hist=stored[project.id]?.history??[];const now=new Date();const monthReports=hist.map((r,i)=>({r,i})).filter(({r})=>{if(!r.meta?.date)return false;const d=new Date(r.meta.date+"T12:00:00");return d.getMonth()===now.getMonth()&&d.getFullYear()===now.getFullYear();});if(monthReports.length>=2){generateConsolidatedPDF(project,monthReports.map(({r})=>r),{historico:hist});}},1500);}} style={{...S.primaryBtn,width:"100%",background:"linear-gradient(135deg,#7c3aed,#6d28d9)",fontSize:14}}>
             <Ico n="check"/> Finalizar + Gerar Consolidado
           </button>
           <button onClick={()=>{setShowMonthlyPrompt(false);if(!meta.signature||meta.signature.trim()===""){setSigError(true);return;}saveReport(state,meta);setScreen("report");}} style={{...S.secBtn,width:"100%",fontSize:14}}>Só finalizar</button>

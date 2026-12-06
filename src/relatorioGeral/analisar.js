@@ -3,6 +3,7 @@
 // Regra das frases: só afirma o que os dados mostram (regra fixa, conferível); onde não há registro, diz "sem registro".
 import { categoriasDoTeste, baseSIS, calcularSIS } from "../cliente/sis";
 import { indiceReincidencia } from "../relatorios/reincidencia";
+import { movimentoSemanal, itensPorSistema } from "../relatorios/movimento";
 import { testeSemanal, equipeResumo, mapaResumo, sistemasResumo } from "../cliente/metricas";
 import { consolidar, rankingDoConsolidado } from "../mapaDiario/consolidado";
 import { postosDoProjeto } from "../mapaDiario/postos";
@@ -109,7 +110,10 @@ export function analisarEquipamentos({ project, history, computeHealth, hojeISO 
     grupos: Object.entries(ultCats).map(([k, g]) => ({ nome: NOME_GRUPO[k] || k, total: g.total })).filter((g) => g.total > 0).sort((a, b) => b.total - a.total) };
   // Reincidência (06/12/2026): o que sai, volta e sai de novo nos últimos testes — mesmo cálculo do laudo semanal.
   const reincidencia = tentar(() => indiceReincidencia(project, h.map((r) => ({ state: r.state, meta: { date: dia(r.meta?.date || r.meta?.data) } })), { max: 5 }), null);
-  return { temDado: true, reincidencia, testes: semanas.length, serie, inicio: prim || null, hoje: ult || null, melhor, pior, queda, alta, piores, cronicos, intermitentes, categorias, abertos, frases, inventario, cadencia,
+  // Movimento semana a semana (06/12/2026): o que entrou em falha e o que voltou em cada teste, com o salto brusco destacado.
+  const movimento = tentar(() => movimentoSemanal(project, h.map((r) => ({ state: r.state, meta: { date: dia(r.meta?.date || r.meta?.data) } }))), null);
+  if (movimento && movimento.salto) frases.splice(Math.min(2, frases.length), 0, `O maior salto de falhas foi entre ${br(movimento.salto.anterior)} e ${br(movimento.salto.data)}: ${movimento.salto.entraram.length} itens entraram em falha de uma vez (${itensPorSistema(movimento.salto.entraram, { negrito: false, max: 6 })}).`);
+  return { temDado: true, reincidencia, movimento, testes: semanas.length, serie, inicio: prim || null, hoje: ult || null, melhor, pior, queda, alta, piores, cronicos, intermitentes, categorias, abertos, frases, inventario, cadencia,
     totalItens: ult?.total ?? null, delta: prim && ult ? ult.pct - prim.pct : null };
 }
 
