@@ -69,7 +69,7 @@ export function fotoDaPessoa(fotos, pessoaId, nome) {
 }
 
 const cache = new Map();
-const VALIDADE_MS = 10 * 60 * 1000;
+const VALIDADE_MS = 2 * 60 * 1000; // curto: a contagem de faltas/FT acompanha os mapas que vão sendo concluídos ao longo do dia
 export function limparCacheFotosMapa() { cache.clear(); }
 
 export async function loadFotosProjeto(pid) {
