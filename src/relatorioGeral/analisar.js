@@ -2,6 +2,7 @@
 // e as FRASES DE CAUSA de cada tema. Nada aqui lê banco, relógio global ou React.
 // Regra das frases: só afirma o que os dados mostram (regra fixa, conferível); onde não há registro, diz "sem registro".
 import { categoriasDoTeste, baseSIS, calcularSIS } from "../cliente/sis";
+import { indiceReincidencia } from "../relatorios/reincidencia";
 import { testeSemanal, equipeResumo, mapaResumo, sistemasResumo } from "../cliente/metricas";
 import { consolidar, rankingDoConsolidado } from "../mapaDiario/consolidado";
 import { postosDoProjeto } from "../mapaDiario/postos";
@@ -106,7 +107,9 @@ export function analisarEquipamentos({ project, history, computeHealth, hojeISO 
   const inventario = { itens: Object.values(ultCats).reduce((t, g) => t + g.total, 0), cameras: ultCats.cftv ? ultCats.cftv.total : 0,
     sistemas: (project?.categories || []).filter((c) => ["single", "items", "count"].includes(c.type)).length,
     grupos: Object.entries(ultCats).map(([k, g]) => ({ nome: NOME_GRUPO[k] || k, total: g.total })).filter((g) => g.total > 0).sort((a, b) => b.total - a.total) };
-  return { temDado: true, testes: semanas.length, serie, inicio: prim || null, hoje: ult || null, melhor, pior, queda, alta, piores, cronicos, intermitentes, categorias, abertos, frases, inventario, cadencia,
+  // Reincidência (06/12/2026): o que sai, volta e sai de novo nos últimos testes — mesmo cálculo do laudo semanal.
+  const reincidencia = tentar(() => indiceReincidencia(project, h.map((r) => ({ state: r.state, meta: { date: dia(r.meta?.date || r.meta?.data) } })), { max: 5 }), null);
+  return { temDado: true, reincidencia, testes: semanas.length, serie, inicio: prim || null, hoje: ult || null, melhor, pior, queda, alta, piores, cronicos, intermitentes, categorias, abertos, frases, inventario, cadencia,
     totalItens: ult?.total ?? null, delta: prim && ult ? ult.pct - prim.pct : null };
 }
 

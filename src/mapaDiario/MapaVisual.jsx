@@ -2,7 +2,7 @@
 // Só mostra; não edita nem grava. Ocorrências (falta, FT, atraso…) em destaque no topo; falta de quem a FT cobriu sempre aparece.
 import { ocorrenciasDoMapa, detalheDoPosto, liderDoMapa } from "./consolidado";
 import { kmRodado, rotuloBaixa, rotuloCorrecaoKm, rotuloTrocaNoPlantao, semVeiculo } from "./modelo";
-import { fotoDaPessoa, iniciais } from "./fotos";
+import { fotoDaPessoa, iniciais, faltasFtDaPessoa, MESES_FALTAS_FT } from "./fotos";
 import { emAbertoDoMapa, linhaEmAberto } from "./emAberto";
 import { feriasDoMapa, feriasDaPessoa, seloFerias } from "./feriasProximas";
 
@@ -33,7 +33,18 @@ export function Avatar({ fotos, pessoaId, nome, tam = 36, dark, cor = "#64748b" 
     : <span aria-hidden="true" data-testid="avatar-iniciais" style={{ ...base, display: "inline-flex", alignItems: "center", justifyContent: "center", background: dark ? "#1e293b" : "#e2e8f0", color: dark ? "#cbd5e1" : "#475569", fontSize: Math.round(tam * 0.36), fontWeight: 800 }}>{iniciais(nome)}</span>;
 }
 
-export default function MapaVisual({ mapa, dark, fotos = null, onPessoa = null }) {
+// Faltas e FT da pessoa nos últimos 12 meses (só na visão da gestão): número grande para bater o olho e comparar.
+export function ContadorFaltasFt({ c, dark }) {
+  if (!c) return null;
+  const caixa = (n, rot, cor, id) => (
+    <span data-testid={id} title={`${rot} nos últimos ${MESES_FALTAS_FT} meses`} style={{ display: "inline-flex", flexDirection: "column", alignItems: "center", width: 46, boxSizing: "border-box", padding: "2px 4px", borderRadius: 8, lineHeight: 1.05,
+      border: `1px solid ${n > 0 ? cor + "66" : dark ? "#1e293b" : "#e2e8f0"}`, background: n > 0 ? cor + "18" : "transparent", color: n > 0 ? cor : dark ? "#64748b" : "#94a3b8" }}>
+      <b style={{ fontSize: 15, fontWeight: 800 }}>{n}</b><span style={{ fontSize: 8.5, fontWeight: 700, letterSpacing: ".04em", textTransform: "uppercase" }}>{rot}</span>
+    </span>);
+  return <span data-testid="faltas-ft" style={{ display: "inline-flex", gap: 4, flexShrink: 0 }}>{caixa(c.faltas, c.faltas === 1 ? "falta" : "faltas", "#dc2626", "n-faltas")}{caixa(c.ft, "FT", "#2563eb", "n-ft")}</span>;
+}
+
+export default function MapaVisual({ mapa, dark, fotos = null, onPessoa = null, mostrarFaltas = false }) {
   // onPessoa (opcional, Área do Cliente): torna foto/nome tocáveis para abrir o cartão de identidade
   const tocar = (info, filho) => (onPessoa && (info.nome || "").trim() ? <button type="button" aria-label={`Ver identificação de ${info.nome}`} onClick={() => onPessoa(info)} style={{ background: "none", border: 0, padding: 0, cursor: "pointer", display: "inline-flex", flexShrink: 0 }}>{filho}</button> : filho);
   const txt = dark ? "#f1f5f9" : "#0f172a";
@@ -86,10 +97,12 @@ export default function MapaVisual({ mapa, dark, fotos = null, onPessoa = null }
                 {detalhe && <div style={{ fontSize: 11.5, color: txt2 }}>{detalhe}</div>}
                 {feriasDaPessoa(feriasDoMapa(mapa), p.pessoaId) && <div data-testid="posto-ferias" style={{ fontSize: 11.5, fontWeight: 800, color: "#d97706" }}>🚩 {seloFerias(feriasDaPessoa(feriasDoMapa(mapa), p.pessoaId))}{feriasDaPessoa(feriasDoMapa(mapa), p.pessoaId).cobertura ? ` · cobertura: ${feriasDaPessoa(feriasDoMapa(mapa), p.pessoaId).cobertura}` : " · cobertura não definida"}</div>}
               </div>
+              {mostrarFaltas && <ContadorFaltasFt c={faltasFtDaPessoa(fotos, p.pessoaId, p.pessoaNome)} dark={dark} />}
               <Pilula tipo={p.situacao || "presente"} />
             </div>
           );
         })}
+        {mostrarFaltas && fotos && fotos.faltasFt && <div data-testid="faltas-ft-legenda" style={{ fontSize: 11, color: txt2 }}>Faltas e FT de cada colaborador nos últimos {MESES_FALTAS_FT} meses, pela ficha da Equipe.</div>}
       </div>
 
       <div style={{ display: "grid", gap: 3, fontSize: 12.5, color: txt }}>

@@ -295,3 +295,18 @@ describe("Relatório Geral — PDF irmão", () => {
     expect(pdf).toContain("Relatório Geral do Projeto");
   });
 });
+
+// 06/12/2026 (Marcio): reincidência — o que sai, volta e sai de novo — na apresentação e no PDF, com legenda.
+test("reincidência: Saída 2 caiu 2 vezes e voltou 1 nos últimos 8 testes; aparece na apresentação e no PDF sem criar tela nova", () => {
+  const r = rg.equip.reincidencia;
+  expect(r.testes).toBe(8);
+  expect(r.itens.map((x) => [x.item, x.quedas, x.voltas])).toEqual([["Saída 2", 2, 1]]);
+  const html = montar();
+  expect(html).toContain("Os que mais saem e voltam");
+  expect(html).toContain("▼ 2");
+  expect(html).toContain("vezes que caiu");
+  expect(numeroDeTelas(html)).toBeLessThanOrEqual(20);
+  if (process.env.SAIDA_RG) fs.writeFileSync(process.env.SAIDA_RG, montarApresentacao({ rg, calc, molde, fontesCss: "", logo: "data:image/png;base64,AAAA", fotos: {}, local: "Arujá/SP", emitidoEm: new Date(HOJE + "T15:00:00Z") }));
+  const pdf = montarPdfGeral({ rg, calc, hoje: new Date(HOJE + "T15:00:00Z") });
+  expect(pdf).toContain("o que mais sai e volta");
+});

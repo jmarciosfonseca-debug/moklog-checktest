@@ -6,6 +6,7 @@ import { documentoMoked, escHTML, dataBR, num1, horaBR } from "./padraoMoked";
 import { itensDoEstado, resumo, porCategoria, falhasPorSistema, diasEntre, DIAS_FOLLOWUP_VENCIDO } from "./metricas";
 import { gravacaoDoTeste, textoGravacao, MINIMO_DIAS } from "../gravacaoSemanal";
 import { canonicalFollowupKey } from "../followups";
+import { indiceReincidencia } from "./reincidencia";
 import { compararSemanas, casosDoFunil, etapaDaPendencia, ETAPAS } from "./laudoEvolucao";
 
 const COR = { ok: "#374151", wa: "#D97706", da: "#B91C1C" };
@@ -77,7 +78,7 @@ export const nomeSistema = (lbl) => String(lbl || "").replace(/^\s*\d+[A-Za-z]?\
 
 // `single` (06/11/2026): o Relatório Situacional do Modo Single usa este MESMO documento (padrão Moked), com título,
 // numeração (MK-<cód>-RS) e textos próprios da vistoria, mais um bloco extra (falhas por criticidade) antes das pendências.
-export function montarLaudoSemanal(project, state, meta, { ctmkInfo = null, energiaInfo = null, followupsInfo = null, linkFollowup = null, hoje = new Date(), single = null, anterior = null } = {}) {
+export function montarLaudoSemanal(project, state, meta, { ctmkInfo = null, energiaInfo = null, followupsInfo = null, linkFollowup = null, hoje = new Date(), single = null, anterior = null, historico = null } = {}) {
   const itens = itensDoEstado(project, state);
   const r = resumo(itens);
   const saude = Math.round(r.saude * 10) / 10;
@@ -106,7 +107,24 @@ export function montarLaudoSemanal(project, state, meta, { ctmkInfo = null, ener
     evolucao = `<section class="mk-bloco"><div class="mk-h2">Semana anterior × esta semana <span class="mk-mu">· ${escHTML(semAnt)} (${dataBR(anterior.meta?.date)}) → ${escHTML(rotuloSemana(meta?.date))} (${dataBR(meta?.date)})</span></div>
       <div class="ls-ev">${cel("Saúde geral", `${num1(a.saude)}%`, `${num1(n.saude)}%`, cmp.delta ? `${tend(cmp.delta)} ponto${Math.abs(cmp.delta) === 1 ? "" : "s"}` : tend(0))}${cel("Inoperantes", a.inop, n.inop, tendQtd(n.inop - a.inop))}${cel("Parciais", a.parcial, n.parcial, tendQtd(n.parcial - a.parcial))}</div>
       <div class="ls-mud">${mud("ls-mu-up", "▲ Voltaram a operar", cmp.voltaram, "Nenhum item voltou a operar nesta semana.")}${mud("ls-mu-dn", "▼ Novas falhas", cmp.novas, "Nenhuma falha nova nesta semana.")}</div>
-      <div class="mk-nota">${extras}. Item que volta a operar no teste sai do follow-up automaticamente.</div></section>`;
+      <div class="mk-nota"><b class="ls-up">▲</b> melhorou · <b class="ls-dn">▼</b> piorou, sempre em relação ao teste anterior. ${extras}. Item que volta a operar no teste sai do follow-up automaticamente.</div></section>`;
+  }
+  // ── Reincidência (06/12/2026): o equipamento que sai, volta e sai de novo. ▼ = vezes que caiu · ▲ = vezes que voltou.
+  let reincidencia = "";
+  const reinc = !single && historico ? indiceReincidencia(project, historico, { ateData: meta?.date }) : null;
+  if (reinc && reinc.suficiente) {
+    const dm = (d) => `${String(d).slice(8, 10)}/${String(d).slice(5, 7)}`;
+    const periodo = `últimos ${reinc.testes} testes · ${dm(reinc.datas[0])} a ${dm(reinc.datas[reinc.datas.length - 1])}`;
+    const quad = (st, d) => `<i class="ls-q ls-q-${st === "inop" ? "da" : st === "partial" ? "wa" : st === "ok" ? "ok" : "nd"}" title="${dm(d)}"></i>`;
+    reincidencia = reinc.itens.length ? `<section class="mk-bloco"><div class="mk-h2">Reincidência <span class="mk-mu">· o que mais sai e volta · ${periodo}</span></div>
+      <table class="mk-tb ls-re"><colgroup><col style="width:5%"><col style="width:37%"><col style="width:24%"><col style="width:10%"><col style="width:10%"><col style="width:14%"></colgroup>
+      <thead><tr><th>#</th><th>Equipamento</th><th>Teste a teste</th><th class="mk-num">▼ Caiu</th><th class="mk-num">▲ Voltou</th><th>Hoje</th></tr></thead><tbody>${reinc.itens.map((x, i) => `<tr><td class="mk-mu">${i + 1}º</td>
+        <td><b>${escHTML(x.unico ? nomeSistema(x.cat) : x.item)}</b>${x.unico ? "" : ` <span class="mk-mu">· ${escHTML(nomeSistema(x.cat))}</span>`}</td>
+        <td><span class="ls-qs">${x.seq.map((st, j) => quad(st, reinc.datas[j])).join("")}</span></td>
+        <td class="mk-num"><b class="ls-dn">▼ ${x.quedas}</b></td><td class="mk-num"><b class="ls-up">▲ ${x.voltas}</b></td>
+        <td>${x.hoje === "ok" ? '<span class="mk-b mk-b-ok">Operando</span>' : x.hoje === "partial" ? '<span class="mk-b mk-b-wa">Parcial</span>' : '<span class="mk-b mk-b-da">Inoperante</span>'}</td></tr>`).join("")}</tbody></table>
+      <div class="mk-nota"><b class="ls-dn">▼</b> vezes que o equipamento entrou em falha · <b class="ls-up">▲</b> vezes que voltou a operar · cada quadrado é um teste semanal, do mais antigo ao mais recente: <i class="ls-q ls-q-da"></i> inoperante <i class="ls-q ls-q-wa"></i> parcial <i class="ls-q ls-q-ok"></i> operando.${reinc.total > reinc.itens.length ? ` Mais ${reinc.total - reinc.itens.length} equipamento${reinc.total - reinc.itens.length === 1 ? "" : "s"} com duas quedas ou mais no período.` : ""} Conserto que não se mantém pede causa raiz, não um novo reparo.</div></section>`
+      : `<div class="mk-nota" style="margin-bottom:10px"><b>Reincidência:</b> nenhum equipamento saiu e voltou mais de uma vez nos ${periodo}.</div>`;
   }
 
   // Marcio, 26/10/2026: sistemas em ORDEM ALFABÉTICA pelo nome (sem o número do cadastro) e renumerados 1..N
@@ -263,12 +281,13 @@ export function montarLaudoSemanal(project, state, meta, { ctmkInfo = null, ener
 .ls-eh{margin:10px 0 3px;font-size:9.4pt;break-after:avoid}.ls-eh-at{border-left:3px solid #111827;padding-left:7px}.ls-pts{letter-spacing:1px;margin-right:6px;color:#111827}.ls-pts i{font-style:normal;color:#D1D5DB}
 .ls-cs td{vertical-align:top}.ls-cs tr{break-inside:avoid}.ls-ctx{color:#374151;margin-top:2px}.ls-st{border-left:2.5px solid #D1D5DB;padding:4px 10px;margin-bottom:4px}
 .ls-it td{padding-top:3px;padding-bottom:3px;vertical-align:top}.ls-it tr{break-inside:avoid}.ls-sh td{background:#F3F4F6;font-weight:700;font-size:8.8pt;padding:3px 6px}.ls-sh span{font-weight:400;color:#6B7280}.ls-ds{font-size:7.6pt;white-space:nowrap}
-.ls-leg i,.ls-ft span,.ls-mu,.ls-fe-at,.ls-sh td{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+.ls-qs{display:inline-flex;gap:3px;vertical-align:middle}.ls-q{display:inline-block;width:11px;height:11px;border-radius:2px;vertical-align:-1px}.ls-q-da{background:#B91C1C}.ls-q-wa{background:#D97706}.ls-q-ok{background:#D1D5DB}.ls-q-nd{border:1px dashed #D1D5DB;box-sizing:border-box}.ls-re td{padding-top:4px;padding-bottom:4px}
+.ls-q,.ls-leg i,.ls-ft span,.ls-mu,.ls-fe-at,.ls-sh td{-webkit-print-color-adjust:exact;print-color-adjust:exact}
 @media screen and (max-width:640px){.ls-ev,.ls-mud{grid-template-columns:1fr}.ls-fn{flex-wrap:wrap}.ls-fa{display:none}.ls-fe{flex:1 1 40%}}
 @media screen and (max-width:640px){.ls-info{grid-template-columns:1fr 1fr}.ls-i:nth-child(4n){border-right:1px solid #EEF0F3}.ls-i:nth-child(2n){border-right:none}}
 </style>`;
 
   const extras = single?.extrasHTML || "";
-  return documentoMoked({ project, titulo, subtitulo: sub, numero, hoje, corpo: css + hero + kpis + evolucao + disponibilidade + blocoGravacao + extras + pendencias + energia, fecho: execucao, empresaLogo: !single,
+  return documentoMoked({ project, titulo, subtitulo: sub, numero, hoje, corpo: css + hero + kpis + evolucao + reincidencia + disponibilidade + blocoGravacao + extras + pendencias + energia, fecho: execucao, empresaLogo: !single,
     rodape: `${numero} · ${single ? "Relatório Situacional" : "Laudo Técnico Semanal"} · ${project.id} ${project.name || ""} · ${semana} · Moked Consulting Security · Moked CheckTest` });
 }

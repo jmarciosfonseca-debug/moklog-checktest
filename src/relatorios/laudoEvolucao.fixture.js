@@ -90,3 +90,15 @@ export const followupsP602 = Object.fromEntries([
   ...varios("17 - TOTEM ATM", ["Entrada", "Saída"], T5, "manutencao"),
   ...varios("16 - TORNIQUETES", ["Torniquete 01", "Torniquete 02"], T5, "manutencao"),
 ]);
+
+// Histórico ilustrativo de 5 testes (01/11 a 29/11) para a reincidência: os torniquetes e a Câmera 70 saem e voltam.
+const variar = (base, mud) => ({ ...base, ...mud });
+const semTorn = [ok(), ok()], comTorn = [f("partial", "", "Trava na Catraca"), f("partial", "", "Trava na Catraca")];
+const cams = (extra) => ({ total: 49, inoperative: CAMS.filter((c) => c.since <= "2026-10-20").concat(extra) });
+export const historicoP602 = [
+  { meta: { date: "2026-11-01" }, state: variar(estadoP602Anterior, { torn: comTorn, cftv: cams([cam("Câmera 70 - Perímetro 08", "", "Zona 03")]), ar: [ok(), ok()], perimetral: [ok(), ok(), ok(), ok()] }) },
+  { meta: { date: "2026-11-08" }, state: variar(estadoP602Anterior, { torn: semTorn, cftv: cams([]), ar: [ok(), ok()] }) },
+  { meta: { date: "2026-11-15" }, state: variar(estadoP602Anterior, { torn: [comTorn[0], ok()], cftv: cams([cam("Câmera 70 - Perímetro 08", "", "Zona 03")]) }) },
+  { meta: metaP602Anterior, state: estadoP602Anterior },
+  { meta: metaP602, state: estadoP602 },
+];
