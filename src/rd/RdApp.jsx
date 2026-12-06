@@ -19,7 +19,7 @@ import { imprimirConsolidado, consolidarPeriodo } from "./rdConsolidado";
 import { ciclo, cicloDaData, ehUltimoDiaDoCiclo, mesesDoAno, nomeMes, ANOS_PASTA, csvDoCiclo, csvDetalhado, resumoCiclo } from "./rdCiclo";
 import { comprimirFoto, novoIdFoto } from "./rdFoto";
 import {
-  listarDestinos, rotuloDestino, normalizarCodigoNovo, novoIdTrecho, hojeISO, dataBR,
+  listarDestinos, atalhosDePeriodo, gruposDeDestino, grupoDoDestino, rotuloDestino, normalizarCodigoNovo, novoIdTrecho, hojeISO, dataBR,
   trechoAberto, ultimoFechado, origemAtual, herdarKmInicial, kmDoTrecho, projetarKmFinal,
   pedagiosSugeridos, memoriaAposTrecho, pendenciasDoDestino, memoriaAposVisita,
   totaisDoDia, permanencias, minutosFmt, horaDe, brl, kmFmt,
@@ -121,6 +121,9 @@ export default function RdApp({ auth, onBack, dark = true, criarMarcoFn = criarM
   const estou = origemAtual(dia);
   const fechadoAtual = ultimoFechado(dia);
   const destinos = listarDestinos(mem);
+  // Área aberta na cascata de destinos: undefined = automática (a área onde você está); null = todas fechadas.
+  const [grupoAberto, setGrupoAberto] = useState(() => { try { const v = localStorage.getItem("rd:area"); return v === null ? undefined : v || null; } catch { return undefined; } });
+  const abrirGrupo = (id) => { setGrupoAberto(id); try { localStorage.setItem("rd:area", id || ""); } catch { /* sem armazenamento: só nesta sessão */ } };
   const hoje = data === hojeISO();
   const retro = data < hojeISO();   // dia que já passou: horas digitadas, sem GPS, tudo marcado como retroativo
   const horaSaidaEfetiva = horaSaida != null ? horaSaida : (HORA_OK.test(horaDe(ultimoFechado(dia)?.chegada)) ? horaDe(ultimoFechado(dia).chegada) : "06:00");
@@ -252,11 +255,7 @@ export default function RdApp({ auth, onBack, dark = true, criarMarcoFn = criarM
     const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = nome; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000);
   };
   const baixarCsv = (nome, linhas) => baixarTexto(nome, csvDoCiclo(linhas));
-  const atalhos = () => {
-    const h = hojeISO();
-    const d7 = new Date(h + "T12:00:00Z"); d7.setUTCDate(d7.getUTCDate() - 6);
-    return [["Período atual", periodoAtual(h)], ["Últimos 7 dias", { de: d7.toISOString().slice(0, 10), ate: h }], ["Este mês", { de: h.slice(0, 8) + "01", ate: h }]];
-  };
+  const atalhos = () => atalhosDePeriodo(hojeISO(), periodoAtual(hojeISO()));
 
   // Configuração salva sozinha (1,2 s após a última tecla). Nesta fase os valores são do consultor;
   // na evolução, a edição passa a ser exclusiva da gerência Moked.
@@ -415,10 +414,22 @@ export default function RdApp({ auth, onBack, dark = true, criarMarcoFn = criarM
         {[["carro", "🚗 Carro"], ["moto", "🏍 Moto"]].map(([v, r]) => <button key={v} aria-pressed={(veiculo || ultimoFechado(dia)?.veiculo || "carro") === v} onClick={() => setVeiculo(v)}>{r}</button>)}
       </div>
     </div>
-    <div className="rd-dest">
-      {destinos.filter((d) => d.codigo !== estou || d.codigo === "MK_HOME").map((d) => <button key={d.codigo} disabled={busy} onClick={() => run(() => abrirPara(d.codigo))}><strong>{d.rotulo}</strong><span>{d.codigo === "MK_HOME" && estou === "MK_HOME" ? "Home office — trabalhar de casa" : d.sub}</span></button>)}
-      <button aria-pressed={novoCodigo != null} onClick={() => setNovoCodigo(novoCodigo == null ? "" : null)}><strong>Novo…</strong><span>Projeto fora da lista</span></button>
-    </div>
+    {(() => {
+      const { fixos, grupos } = gruposDeDestino(mem);
+      const botaoDestino = (d) => <button key={d.codigo} disabled={busy} onClick={() => run(() => abrirPara(d.codigo))}><strong>{d.rotulo}</strong><span>{d.codigo === "MK_HOME" && estou === "MK_HOME" ? "Home office — trabalhar de casa" : d.sub}</span></button>;
+      const aberto = grupoAberto === undefined ? grupoDoDestino(mem, estou) : grupoAberto;   // já vem aberta a área onde você está
+      return <>
+        <div className="rd-dest">{fixos.filter((d) => d.codigo !== estou || d.codigo === "MK_HOME").map(botaoDestino)}</div>
+        <div className="rd-areas">
+          {grupos.map((g) => { const itens = g.itens.filter((d) => d.codigo !== estou); const ab = aberto === g.id;
+            return <div key={g.id} className={"rd-area" + (ab ? " rd-area-aberta" : "")}>
+              <button className="rd-area-cab" aria-expanded={ab} onClick={() => abrirGrupo(ab ? null : g.id)}><strong>{g.rotulo}</strong><span>{itens.length} projeto{itens.length === 1 ? "" : "s"}</span><i aria-hidden="true">{ab ? "▾" : "▸"}</i></button>
+              {ab && <div className="rd-dest">{itens.map(botaoDestino)}</div>}
+            </div>; })}
+          <div className="rd-area"><button className="rd-area-cab" aria-pressed={novoCodigo != null} onClick={() => setNovoCodigo(novoCodigo == null ? "" : null)}><strong>Novo…</strong><span>Projeto fora da lista</span><i aria-hidden="true">＋</i></button></div>
+        </div>
+      </>;
+    })()}
     {novoCodigo != null && <div className="rd-linha"><span className="rd-prefixo">MK</span>
       <input aria-label="Número do projeto novo" autoFocus value={novoCodigo} onChange={(e) => setNovoCodigo(e.target.value)} placeholder="077" />
       <button disabled={busy || !normalizarCodigoNovo(novoCodigo)} onClick={() => run(() => abrirPara(normalizarCodigoNovo(novoCodigo)))}>Abrir →</button>

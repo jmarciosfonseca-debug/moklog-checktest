@@ -26,6 +26,19 @@ export function listarDestinos(memoria) {
   return [...DESTINOS_FIXOS, ...DESTINOS_PROJETOS, ...extras];
 }
 
+// Destinos em cascata (Marcio, 06/12/2026): casa e escritório sempre à vista; os projetos ficam dentro da sua área
+// (Jatinox, Mega, Klog, Golgi) e abrem com um toque. Projeto fora da lista vai para "Outros".
+const AREAS = [["jatinox", "Jatinox"], ["mega", "Mega"], ["klog", "Klog"], ["golgi", "Golgi"]];
+export function gruposDeDestino(memoria) {
+  const todos = listarDestinos(memoria);
+  const fixos = todos.filter((d) => DESTINOS_FIXOS.some((f) => f.codigo === d.codigo));
+  const resto = todos.filter((d) => !fixos.includes(d));
+  const areaDe = (d) => (AREAS.find(([, nome]) => String(d.sub || "").toLowerCase().startsWith(nome.toLowerCase())) || ["outros"])[0];
+  const grupos = [...AREAS, ["outros", "Outros"]].map(([id, rotulo]) => ({ id, rotulo, itens: resto.filter((d) => areaDe(d) === id) })).filter((g) => g.itens.length);
+  return { fixos, grupos };
+}
+export const grupoDoDestino = (memoria, codigo) => (gruposDeDestino(memoria).grupos.find((g) => g.itens.some((d) => d.codigo === codigo)) || {}).id || null;
+
 export const rotuloDestino = (memoria, codigo) =>
   listarDestinos(memoria).find((d) => d.codigo === codigo)?.rotulo || codigo;
 
@@ -174,4 +187,20 @@ export function ultimoKmAntes(dias, dataISO) {
   const antes = (dias || []).filter((d) => d?.data && d.data < dataISO).sort((a, b) => String(b.data).localeCompare(String(a.data)));
   for (const d of antes) for (const t of [...(d.trechos || [])].reverse()) { const k = t.kmFinal == null || t.kmFinal === "" ? null : num(t.kmFinal); if (k != null && k > 0) return { km: k, data: d.data }; }
   return null;
+}
+
+// Atalhos de período da pasta de arquivados (06/12/2026): semana e mês fechados, além do período de fechamento.
+// Semana = segunda a domingo. Tudo em data local AAAA-MM-DD, sem depender de fuso.
+export function atalhosDePeriodo(hoje, periodoDeFechamento = null) {
+  const d = (iso, q) => { const x = new Date(iso + "T12:00:00Z"); x.setUTCDate(x.getUTCDate() + q); return x.toISOString().slice(0, 10); };
+  const dow = (new Date(hoje + "T12:00:00Z").getUTCDay() + 6) % 7; // 0 = segunda
+  const seg = d(hoje, -dow);
+  const iniMes = hoje.slice(0, 8) + "01", fimMesAnt = d(iniMes, -1);
+  return [
+    ...(periodoDeFechamento ? [["Período atual", periodoDeFechamento]] : []),
+    ["Esta semana", { de: seg, ate: hoje }],
+    ["Semana passada", { de: d(seg, -7), ate: d(seg, -1) }],
+    ["Este mês", { de: iniMes, ate: hoje }],
+    ["Mês passado", { de: fimMesAnt.slice(0, 8) + "01", ate: fimMesAnt }],
+  ];
 }

@@ -32,7 +32,11 @@ beforeEach(() => {
 
 const montar = async (host, root) => act(async () => root.render(<RdApp auth={{ currentUser: { uid: "u", email: "m@moked" } }} onBack={() => {}} criarMarcoFn={criarMarcoFn} comprimirFotoFn={comprimirFotoFn} />));
 const botao = (host, t) => [...host.querySelectorAll("button")].find((b) => b.textContent.includes(t));
-const clicar = (host, t) => { const b = botao(host, t); expect(b).toBeDefined(); return act(async () => b.dispatchEvent(new MouseEvent("click", { bubbles: true }))); };
+// Destinos em cascata (06/12/2026): projeto fica dentro da área; se a área está fechada, o teste abre antes (como o usuário faria).
+const AREA_DO_CODIGO = (t) => (/^MK6\d\d$/.test(t) ? "Golgi" : /^MK311/.test(t) ? "Mega" : /^MK505$/.test(t) ? "Klog" : /^MK260/.test(t) ? "Jatinox" : null);
+const clicar = async (host, t) => {
+  if (!botao(host, t) && AREA_DO_CODIGO(t)) { const cab = [...host.querySelectorAll("button.rd-area-cab")].find((x) => x.textContent.startsWith(AREA_DO_CODIGO(t))); if (cab) await act(async () => cab.dispatchEvent(new MouseEvent("click", { bubbles: true }))); }
+  const b = botao(host, t); expect(b).toBeDefined(); return act(async () => b.dispatchEvent(new MouseEvent("click", { bubbles: true }))); };
 const digitar = (el, v) => act(async () => {
   const proto = el.tagName === "TEXTAREA" ? window.HTMLTextAreaElement.prototype : window.HTMLInputElement.prototype;
   const d = Object.getOwnPropertyDescriptor(proto, "value"); d.set.call(el, v); el.dispatchEvent(new Event("input", { bubbles: true }));
