@@ -1,5 +1,6 @@
 // Relatório Geral — PDF irmão da apresentação (padrão Moked de relatório). Mesmos números, mesma ordem de temas,
 // com as tabelas que não cabem na tela. O índice do topo leva a cada seção.
+import { linhasMovimentoHTML, fraseDoSalto, LEGENDA_MOVIMENTO } from "../relatorios/movimento";
 import { documentoMoked, escHTML as e, barrasMoked } from "../relatorios/padraoMoked";
 import { br } from "./analisar";
 import { nomeFaixa, ROTULOS_PLANO } from "./sisMais";
@@ -27,6 +28,11 @@ ${frases([equip.frases[0], equipe.frases[0], presenca.frases[0], cco.frases[0], 
   S.push(["equip", "Equipamentos — evolução do teste semanal", `${frases(equip.frases)}
 <div class="mk-duas"><div class="mk-card"><div class="mk-lb">Últimos testes</div>${tabela(["Data", "Operantes", "Inop.", "Parciais"], equip.serie.slice(-12).reverse().map((s) => [br(s.data), `<b class="${cls(s.pct, 90, 70)}">${s.pct}%</b>`, s.inop, s.parcial]), "Sem teste registrado.")}</div>
 <div class="mk-card"><div class="mk-lb">Sistemas que mais concentram falhas</div>${equip.categorias?.length ? barrasMoked(equip.categorias.map((c) => [c.cat.slice(0, 18), c.falhas])) : '<p class="mk-nota">Nenhuma falha no período.</p>'}</div></div>
+${equip.movimento?.suficiente ? `<h2 class="mk-h2">Movimento semana a semana <span class="mk-mu">· o que entrou em falha e o que voltou a operar · ${equip.movimento.testes} testes, de ${br(equip.movimento.de)} a ${br(equip.movimento.ate)}</span></h2>
+<p class="mk-nota" style="margin:0 0 6px">No período todo, <b style="color:#B91C1C">▼ ${equip.movimento.totalEntradas}</b> ${equip.movimento.totalEntradas === 1 ? "item entrou" : "itens entraram"} em falha e <b style="color:#15803D">▲ ${equip.movimento.totalSaidas}</b> ${equip.movimento.totalSaidas === 1 ? "voltou" : "voltaram"} a operar.${equip.movimento.salto ? ` ${fraseDoSalto(equip.movimento, { esc: e })}` : ""}</p>
+<table class="mk-tb rg-mv"><colgroup><col style="width:13%"><col style="width:11%"><col style="width:35%"><col style="width:31%"><col style="width:10%"></colgroup><thead><tr><th>Teste</th><th>Saúde</th><th>▼ Entrou em falha</th><th>▲ Voltou a operar</th><th>Em falha no teste</th></tr></thead><tbody>${linhasMovimentoHTML(equip.movimento, { esc: e, cls: { num: "mk-num", mu: "mk-mu" } })}</tbody></table>
+<p class="mk-nota">Como ler: ${LEGENDA_MOVIMENTO} A linha em destaque é o salto de falhas do período.</p>
+<style>.mv-up{color:#15803D;font-weight:700;white-space:nowrap}.mv-dn{color:#B91C1C;font-weight:700;white-space:nowrap}.mv-it{font-size:8.2pt;color:#374151}.rg-mv td{vertical-align:top;padding-top:4px;padding-bottom:4px}.rg-mv tr{break-inside:avoid}.rg-mv .mk-num div{font-size:8.2pt}.mv-salto td{background:#FEF2F2;-webkit-print-color-adjust:exact;print-color-adjust:exact}</style>` : ""}
 <h2 class="mk-h2">Itens que mais apresentaram defeito <span class="mk-mu">· em ${equip.testes || 0} testes</span></h2>
 ${tabela(["Item", "Testes com falha", "Episódios", "Primeira falha", "Situação hoje"], (equip.piores || []).map((r) => [e(r.nome), `<b>${r.vezes}</b>`, r.episodios, br(r.primeira), r.aberto ? `<span class="mk-b mk-b-da">${r.status === "partial" ? "Parcial" : "Inoperante"}</span> desde ${br(r.desde)}` : '<span class="mk-b mk-b-ok">Recuperado</span>']), "Nenhum item inoperante ou parcial nos testes guardados.")}
 ${equip.reincidencia?.suficiente && equip.reincidencia.itens.length ? `<h2 class="mk-h2">Reincidência <span class="mk-mu">· o que mais sai e volta · últimos ${equip.reincidencia.testes} testes</span></h2>
