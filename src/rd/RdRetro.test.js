@@ -31,7 +31,11 @@ beforeEach(() => {
 
 const montar = async (root) => act(async () => root.render(<RdApp auth={{ currentUser: { uid: "u", email: "m@moked" } }} onBack={() => {}} criarMarcoFn={criarMarcoFn} comprimirFotoFn={async () => "x"} />));
 const botao = (host, t) => [...host.querySelectorAll("button")].find((b) => b.textContent.includes(t));
-const clicar = (host, t) => { const b = botao(host, t); expect(b).toBeDefined(); return act(async () => b.dispatchEvent(new MouseEvent("click", { bubbles: true }))); };
+// Destinos em cascata (06/12/2026): projeto fica dentro da área; se a área está fechada, o teste abre antes (como o usuário faria).
+const AREA_DO_CODIGO = (t) => (/^MK6\d\d$/.test(t) ? "Golgi" : /^MK311/.test(t) ? "Mega" : /^MK505$/.test(t) ? "Klog" : /^MK260/.test(t) ? "Jatinox" : null);
+const clicar = async (host, t) => {
+  if (!botao(host, t) && AREA_DO_CODIGO(t)) { const cab = [...host.querySelectorAll("button.rd-area-cab")].find((x) => x.textContent.startsWith(AREA_DO_CODIGO(t))); if (cab) await act(async () => cab.dispatchEvent(new MouseEvent("click", { bubbles: true }))); }
+  const b = botao(host, t); expect(b).toBeDefined(); return act(async () => b.dispatchEvent(new MouseEvent("click", { bubbles: true }))); };
 const clicarEl = (el) => act(async () => el.dispatchEvent(new MouseEvent("click", { bubbles: true })));
 const digitar = (el, v) => act(async () => {
   const proto = el.tagName === "TEXTAREA" ? window.HTMLTextAreaElement.prototype : el.tagName === "SELECT" ? window.HTMLSelectElement.prototype : window.HTMLInputElement.prototype;
@@ -277,5 +281,25 @@ describe("endereço do cadastro no RD", () => {
     expect(cab).toContain("Endereço de saída;Endereço de chegada;Mapa da chegada");
     expect(linha).toContain("Arujá/SP, 07413-000 (endereço do cadastro)");
     expect(linha).toContain("https://www.google.com/maps?q=-23.41005,-46.3634438");
+  });
+});
+
+// 06/12/2026 (Marcio): destinos em cascata por área e atalhos de semana/mês na pasta de arquivados.
+describe("cascata de destinos e atalhos de período", () => {
+  const { gruposDeDestino, grupoDoDestino, atalhosDePeriodo } = require("./rdCalc");
+  test("casa e escritório à vista; projetos dentro da área; projeto avulso em Outros", () => {
+    const g = gruposDeDestino({ destinosExtras: [{ codigo: "MK077" }] });
+    expect(g.fixos.map((d) => d.codigo)).toEqual(["MK_HOME", "MK_OFFICE"]);
+    expect(g.grupos.map((x) => [x.rotulo, x.itens.length])).toEqual([["Jatinox", 3], ["Mega", 2], ["Klog", 1], ["Golgi", 6], ["Outros", 1]]);
+    expect([grupoDoDestino(null, "MK605"), grupoDoDestino(null, "MK311B"), grupoDoDestino(null, "MK_HOME")]).toEqual(["golgi", "mega", null]);
+    expect(gruposDeDestino(null).grupos.some((x) => x.id === "outros")).toBe(false);
+  });
+  test("semana de segunda a domingo; mês passado vira o ano", () => {
+    const a = Object.fromEntries(atalhosDePeriodo("2026-12-06")); // domingo
+    expect(a["Esta semana"]).toEqual({ de: "2026-11-30", ate: "2026-12-06" });
+    expect(a["Semana passada"]).toEqual({ de: "2026-11-23", ate: "2026-11-29" });
+    expect(a["Mês passado"]).toEqual({ de: "2026-11-01", ate: "2026-11-30" });
+    expect(Object.fromEntries(atalhosDePeriodo("2027-01-04"))["Mês passado"]).toEqual({ de: "2026-12-01", ate: "2026-12-31" });
+    expect(atalhosDePeriodo("2026-12-06", { de: "x", ate: "y" })[0][0]).toBe("Período atual");
   });
 });
