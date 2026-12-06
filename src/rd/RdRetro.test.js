@@ -229,9 +229,9 @@ test("CSV completo por trecho, com reembolso e a marca de retroativo", () => {
   ] }];
   const csv = csvDetalhado(dias, { config: { valorKm: "1,10", valorKmMoto: 0.5 } });
   const [cab, l1, l2] = csv.replace("﻿", "").split("\r\n");
-  expect(cab).toBe("Data;Trecho;Origem;Destino;Saída;Chegada;Km inicial;Km final;Km rodado;Veículo;Pedágios (R$);Outros gastos (R$);Reembolso km (R$);Contatos e atividades;Observações;Retroativo;Lançado em");
-  expect(l1).toBe('25/11/2026;1;"MK Home";"MK260A";06:00;12:00;244831;244866;35,0;Carro;5,70;32,50;38,50;"Contato com a administração — Reunião; pauta ""portão"" | Lembrete: Cobrar orçamento";"Linha 1 Linha 2";sim;"05/12/2026 12:07"');
-  expect(l2).toBe('25/11/2026;2;"MK260A";"MK Home";12:00;18:00;244866;244917;51,0;Moto;0,00;0,00;25,50;"";"";não;');
+  expect(cab).toBe("Data;Trecho;Origem;Destino;Saída;Chegada;Km inicial;Km final;Km rodado;Veículo;Pedágios (R$);Outros gastos (R$);Reembolso km (R$);Contatos e atividades;Observações;Retroativo;Lançado em;Endereço de saída;Endereço de chegada;Mapa da chegada");
+  expect(l1).toBe('25/11/2026;1;"MK Home";"MK260A";06:00;12:00;244831;244866;35,0;Carro;5,70;32,50;38,50;"Contato com a administração — Reunião; pauta ""portão"" | Lembrete: Cobrar orçamento";"Linha 1 Linha 2";sim;"05/12/2026 12:07";"";"Rua Roberto Koch, 363 — Vila Independência, São Paulo/SP, 04221-060 (matriz) (endereço do cadastro)";"https://www.google.com/maps?q=-23.5927658,-46.5915028"');
+  expect(l2).toBe('25/11/2026;2;"MK260A";"MK Home";12:00;18:00;244866;244917;51,0;Moto;0,00;0,00;25,50;"";"";não;;"Rua Roberto Koch, 363 — Vila Independência, São Paulo/SP, 04221-060 (matriz) (endereço do cadastro)";"";""');
 });
 
 test("PDF do dia e consolidado trazem a marca de retroativo", () => {
@@ -248,4 +248,34 @@ test("PDF do dia e consolidado trazem a marca de retroativo", () => {
   expect(c.retroativos).toBe(1); expect(c.agenda[0].retro).toBe(true);
   expect(htmlConsolidado(c, {}, "m")).toContain('<span class="rt">retroativo</span>');
   expect(htmlConsolidado(consolidarPeriodo([{ ...dia, trechos: [{ ...dia.trechos[0], lancadoEm: undefined, abertura: { em: dia.trechos[0].abertura.em } }] }], {}), {}, "m")).not.toContain('class="rt">retroativo');
+});
+
+// 06/12/2026 (Marcio): marcação sem localização (retroativa ou sem GPS) mostra o endereço do cadastro do projeto.
+describe("endereço do cadastro no RD", () => {
+  const { localDoCadastro, marcoComLocal, marcoManual } = require("./rdGeo");
+  const { csvDetalhado } = require("./rdCiclo");
+  test("projeto com endereço cadastrado; casa, escritório e destino avulso não têm", () => {
+    expect(localDoCadastro("MK605").endereco).toContain("Arujá/SP");
+    expect(localDoCadastro("MK605").gps).toMatchObject({ lat: -23.41005 });
+    expect(localDoCadastro("MK311A").endereco).toContain("BR-116");
+    expect([localDoCadastro("MK_HOME"), localDoCadastro("MK_OFFICE"), localDoCadastro("MKCLIENTEX"), localDoCadastro(null)]).toEqual([null, null, null, null]);
+  });
+  test("só completa quando o aparelho não registrou; nunca troca o GPS real", () => {
+    const retro = marcoManual("2026-11-25", "09:10");
+    const m = marcoComLocal(retro, "MK602");
+    expect(m).toMatchObject({ retro: true, cadastro: true });
+    expect(m.endereco).toContain("Mauá/SP");
+    expect(retro.endereco).toBeUndefined(); // não altera o registro gravado
+    const real = { em: "2026-12-01T09:00:00.000-03:00", gps: { lat: -23.5, lng: -46.6, acc: 8 }, endereco: "Rua X, São Paulo - SP" };
+    expect(marcoComLocal(real, "MK602")).toBe(real);
+    expect(marcoComLocal(retro, "MK_HOME")).toBe(retro);
+    expect(marcoComLocal(null, "MK602")).toBeNull();
+  });
+  test("CSV do ciclo leva os endereços de saída e chegada", () => {
+    const dias = [{ data: "2026-11-25", trechos: [{ id: "t1", origem: "MK_HOME", destino: "MK605", veiculo: "carro", kmInicial: 100, kmFinal: 140, abertura: marcoManual("2026-11-25", "08:00"), chegada: marcoManual("2026-11-25", "09:10"), pedagios: [], gastos: [], atividades: [] }] }];
+    const [cab, linha] = csvDetalhado(dias, {}).replace("\uFEFF", "").split("\r\n");
+    expect(cab).toContain("Endereço de saída;Endereço de chegada;Mapa da chegada");
+    expect(linha).toContain("Arujá/SP, 07413-000 (endereço do cadastro)");
+    expect(linha).toContain("https://www.google.com/maps?q=-23.41005,-46.3634438");
+  });
 });

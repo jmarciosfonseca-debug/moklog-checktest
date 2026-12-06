@@ -13,7 +13,7 @@
 // • o período (abre dia 20, fecha dia 19) fica sempre à vista.
 import { useEffect, useMemo, useRef, useState } from "react";
 import { criarRdStore } from "./rdStore";
-import { criarMarco, linkMapa, marcoManual, agoraLocalISO } from "./rdGeo";
+import { criarMarco, linkMapa, marcoComLocal, marcoManual, agoraLocalISO } from "./rdGeo";
 import { imprimirRd } from "./rdPdf";
 import { imprimirConsolidado, consolidarPeriodo } from "./rdConsolidado";
 import { ciclo, cicloDaData, ehUltimoDiaDoCiclo, mesesDoAno, nomeMes, ANOS_PASTA, csvDoCiclo, csvDetalhado, resumoCiclo } from "./rdCiclo";
@@ -29,11 +29,12 @@ import "./rd.css";
 
 const chaveDraft = (uid, data) => `rd:v1:${uid}:${data}`;
 const comHora = (marco, hhmm) => (!marco || !/^\d{2}:\d{2}$/.test(hhmm) ? marco : { ...marco, em: marco.em.slice(0, 11) + hhmm + marco.em.slice(16), editado: true });
-const Marco = ({ rotulo, marco, onHora }) => !marco ? null : (
+// `lugar` = código do local da marcação (origem na saída, destino na chegada): sem localização do aparelho, entra o endereço do cadastro.
+const Marco = ({ rotulo, marco: bruto, onHora, lugar }) => { const marco = marcoComLocal(bruto, lugar); return !marco ? null : (
   <p className="rd-marco">{rotulo} {onHora
-    ? <input className="rd-hora" type="time" aria-label={"Horário " + rotulo.toLowerCase()} value={horaDe(marco)} onChange={(e) => onHora(comHora(marco, e.target.value))} />
-    : <strong>{horaDe(marco)}</strong>}{marco.editado ? " (editado)" : ""}{marco.endereco ? ` · ${marco.endereco}` : ""}{marco.gps ? <> · <a href={linkMapa(marco.gps)} target="_blank" rel="noopener noreferrer">mapa</a></> : marco.retro ? " · sem localização (retroativo)" : " · sem localização"}</p>
-);
+    ? <input className="rd-hora" type="time" aria-label={"Horário " + rotulo.toLowerCase()} value={horaDe(marco)} onChange={(e) => onHora(comHora(bruto, e.target.value))} />
+    : <strong>{horaDe(marco)}</strong>}{marco.editado ? " (editado)" : ""}{marco.endereco ? ` · ${marco.endereco}` : ""}{marco.cadastro ? <em className="rd-cad"> (endereço do cadastro)</em> : null}{marco.gps ? <> · <a href={linkMapa(marco.gps)} target="_blank" rel="noopener noreferrer">mapa</a></> : marco.retro ? " · sem localização (retroativo)" : " · sem localização"}</p>
+); };
 
 // Chavinhas da visita (modelo 2C). Guardadas como atividades com tag: "Rótulo — texto".
 const TRATATIVAS_PADRAO = [
@@ -363,8 +364,8 @@ export default function RdApp({ auth, onBack, dark = true, criarMarcoFn = criarM
 
   // Card de trecho em LEITURA: cabeçalho + chips + visita em texto; "Editar" abre o formulário.
   const renderCorpoLeitura = (t, podeEditar) => <>
-    <Marco rotulo="Saída" marco={t.abertura} />
-    <Marco rotulo="Chegada" marco={t.chegada} />
+    <Marco rotulo="Saída" marco={t.abertura} lugar={t.origem} />
+    <Marco rotulo="Chegada" marco={t.chegada} lugar={t.destino} />
     <div className="rd-chips">
       {t.kmInicial != null && <span>Km <b>{t.kmInicial}{t.kmFinal != null ? ` → ${t.kmFinal}` : ""}</b></span>}
       {kmDoTrecho(t) != null && <span>Rodou <b>{kmFmt(kmDoTrecho(t))}</b></span>}
@@ -383,8 +384,8 @@ export default function RdApp({ auth, onBack, dark = true, criarMarcoFn = criarM
       <label>Origem<select aria-label="Origem do trecho" value={t.origem} onChange={(e) => mudarTrecho(t.id, { origem: e.target.value })}>{destinos.map((d) => <option key={d.codigo} value={d.codigo}>{d.rotulo}{d.sub ? ` · ${d.sub}` : ""}</option>)}</select></label>
       <label>Destino<select aria-label="Destino do trecho" value={t.destino} onChange={(e) => mudarTrecho(t.id, { destino: e.target.value })}>{destinos.map((d) => <option key={d.codigo} value={d.codigo}>{d.rotulo}{d.sub ? ` · ${d.sub}` : ""}</option>)}</select></label>
     </div>
-    <Marco rotulo="Saída" marco={t.abertura} onHora={(m) => mudarTrecho(t.id, { abertura: m })} />
-    <Marco rotulo="Chegada" marco={t.chegada} onHora={(m) => mudarTrecho(t.id, { chegada: m })} />
+    <Marco rotulo="Saída" marco={t.abertura} lugar={t.origem} onHora={(m) => mudarTrecho(t.id, { abertura: m })} />
+    <Marco rotulo="Chegada" marco={t.chegada} lugar={t.destino} onHora={(m) => mudarTrecho(t.id, { chegada: m })} />
     <div className="rd-kmpar">
       <label>Km inicial (painel)<input inputMode="decimal" value={t.kmInicial ?? ""} onChange={(e) => mudarTrecho(t.id, { kmInicial: e.target.value })} /></label>
       <label>Km final (painel)<input inputMode="decimal" value={t.kmFinal ?? ""} onChange={(e) => mudarTrecho(t.id, { kmFinal: e.target.value })} /></label>
@@ -598,7 +599,7 @@ export default function RdApp({ auth, onBack, dark = true, criarMarcoFn = criarM
         <div className="rd-atual-topo"><h2>{t.origem === "MK_HOME" && t.destino === "MK_HOME" ? "Home office · trabalhando de casa" : `Em deslocamento · ${rotuloDestino(mem, t.origem)} → ${rotuloDestino(mem, t.destino)}${t.veiculo === "moto" ? " · Moto" : ""}`}</h2>
           <button className="rd-minimizar" aria-expanded={!recolhido} aria-label={recolhido ? "Abrir a cascata do trecho" : "Minimizar a cascata do trecho"} onClick={() => setRecolhido(!recolhido)}>{recolhido ? "⌄" : "⌃"}</button></div>
         {recolhido ? <p className="rd-micro">Saída {horaDe(t.abertura)} · km inicial {t.kmInicial ?? "—"} · falta lançar a chegada. Toque em ⌄ para abrir.</p> : <>
-        <Marco rotulo="Saída" marco={t.abertura} onHora={(m) => mudarTrecho(t.id, { abertura: m })} />
+        <Marco rotulo="Saída" marco={t.abertura} lugar={t.origem} onHora={(m) => mudarTrecho(t.id, { abertura: m })} />
         <div className="rd-kmpar">
           <label>Km inicial (painel)<input inputMode="decimal" value={t.kmInicial ?? ""} onChange={(e) => mudarTrecho(t.id, { kmInicial: e.target.value })} /></label>
           <label>Km final (painel)<input inputMode="decimal" className={kmChegada == null && projecaoAberto != null ? "rd-cravado" : ""} value={kmFinalEfetivo} onChange={(e) => setKmChegada(e.target.value)} /></label>
@@ -619,7 +620,7 @@ export default function RdApp({ auth, onBack, dark = true, criarMarcoFn = criarM
           <button className="rd-minimizar" aria-expanded={!recolhido} aria-label={recolhido ? "Abrir a cascata do trecho" : "Minimizar a cascata do trecho"} onClick={() => { setRecolhido(!recolhido); setEditTrecho(null); }}>{recolhido ? "⌄" : "⌃"}</button>
           <button className="rd-trecho-apagar" aria-label={"Apagar o trecho " + (i + 1)} disabled={busy} onClick={() => run(() => apagarTrecho(t, i))}>🗑</button></div>
         {recolhido ? <p className="rd-micro">{horaDe(t.abertura)} – {horaDe(t.chegada)} · {kmFmt(kmDoTrecho(t))}. Toque em ⌄ para abrir.</p> : editTrecho === t.id ? renderFormTrecho(t) : <>
-        <Marco rotulo="Chegada" marco={t.chegada} onHora={(m) => mudarTrecho(t.id, { chegada: m })} />
+        <Marco rotulo="Chegada" marco={t.chegada} lugar={t.destino} onHora={(m) => mudarTrecho(t.id, { chegada: m })} />
         {(() => { const r = rodadoEntre(t.kmInicial, t.kmFinal); return r != null ? <p className="rd-rodado">Trecho: saiu com {t.kmInicial} · chegou com {t.kmFinal} → rodou {kmFmt(r)}</p> : null; })()}
         {t.destino !== "MK_HOME" ? renderVisita(t) : renderAtividadesCasa(t)}
         <button className="rd-link" disabled={busy} onClick={() => run(async () => { await salvar(dia); setNotice(t.destino === "MK_HOME" ? "Atividades salvas." : "Visita salva."); })}>{t.destino === "MK_HOME" ? "Salvar atividades" : "Salvar visita"}</button>
