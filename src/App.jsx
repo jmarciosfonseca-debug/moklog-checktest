@@ -2042,7 +2042,15 @@ function Dashboard({stored, ctmkData={}, onToggleCtmk, onBack, onDeleteReport, o
             <button onClick={async()=>{const fu=await loadFollowups(db,p.id).catch(()=>({}));generateConsolidatedPDF(p,sel.map(i=>hist[i]).sort((a,b)=>(a.meta?.date||"").localeCompare(b.meta?.date||"")),{followups:fu,historico:hist,interno:true});}}
             style={{...S.sm,width:"100%",marginBottom:8,fontSize:12}}>
             <Ico n="busca"/> Versão interna (com conferência de divergências)</button></>}
-          {sel.length===0&&hist.length>0&&<div style={{background:"#0f172a",borderRadius:8,padding:"8px",textAlign:"center",fontSize:12,color:"#94a3b8",marginBottom:8}}><Ico n="quadradoCheck"/> Selecione 2 a 6 relatorios para consolidado</div>}
+          {/* Atalhos do consolidado (06/12/2026): escolhe os últimos testes de uma vez, mesmo de meses diferentes (a lista abaixo mostra um mês por vez). */}
+          {hist.length>=2&&<div data-testid="consolidado-atalhos" style={{display:"flex",alignItems:"center",gap:6,flexWrap:"wrap",marginBottom:8}}>
+            <span style={{fontSize:11,color:"#94a3b8"}}>Consolidado dos últimos:</span>
+            {[2,3,4,6].filter(q=>q<=hist.length).map(q=>{const alvo=hist.map((_,i)=>i).slice(-q);const ativo=sel.length===q&&alvo.every(i=>sel.includes(i));
+              return <button key={q} aria-pressed={ativo} onClick={()=>setSelReports(prev=>({...prev,[p.id]:ativo?[]:alvo}))} style={{background:ativo?"#6d28d9":"#060c18",border:`1px solid ${ativo?"#6d28d9":"#1e293b"}`,color:ativo?"#fff":"#cbd5e1",borderRadius:8,padding:"5px 12px",fontSize:12,fontWeight:700,cursor:"pointer"}}>{q} testes</button>;})}
+            {sel.length>0&&<button onClick={()=>setSelReports(prev=>({...prev,[p.id]:[]}))} style={{background:"none",border:"none",color:"#94a3b8",fontSize:11,textDecoration:"underline",cursor:"pointer"}}>limpar</button>}
+          </div>}
+          {sel.length===0&&hist.length>0&&<div style={{background:"#0f172a",borderRadius:8,padding:"8px",textAlign:"center",fontSize:12,color:"#94a3b8",marginBottom:8}}><Ico n="quadradoCheck"/> Toque num atalho acima ou selecione de 2 a 6 relatórios (pode misturar meses)</div>}
+          {sel.length===1&&<div style={{fontSize:11,color:"#94a3b8",textAlign:"center",marginBottom:8}}>1 relatório selecionado — escolha mais um para gerar o consolidado.</div>}
           {mesesDisp.length>0&&<div style={{display:"flex",gap:6,flexWrap:"wrap",marginBottom:10}}>
             {mesesDisp.map(m=>{const n=hist.filter(r=>mesDe(r)===m).length;return <button key={m} aria-pressed={m===mesAtivo} onClick={()=>{setMesRel(m);setVerMaisRel(false);}} style={{background:m===mesAtivo?"#1d4ed8":"#060c18",border:`1px solid ${m===mesAtivo?"#1d4ed8":"#0f172a"}`,color:m===mesAtivo?"#fff":"#94a3b8",borderRadius:9,padding:"6px 10px",fontSize:11.5,fontWeight:700,cursor:"pointer"}}>{rotuloMes(m)} <span style={{opacity:.7,fontWeight:500}}>({n})</span></button>;})}
           </div>}
