@@ -1,4 +1,5 @@
 import PainelProjeto from "./painelProjeto/PainelProjeto";
+import { MAX_HISTORY, limitarHistorico } from "./historicoLimite";
 import ResumoMes from "./resumoMes/ResumoMes";
 import { movimentoSemanal, itensPorSistema } from "./relatorios/movimento";
 import CartaoPainel from "./painelProjeto/CartaoPainel";
@@ -376,7 +377,7 @@ const JATINOX_SUBS = {
 };
 
 
-const MAX_HISTORY = 26;
+// MAX_HISTORY e a trava de tamanho ficam em historicoLimite.js (52 testes = um ano; antes 26).
 // Sessão de PIN centralizada em src/session.js (expiração por inatividade: gerencial 30min, equipe 5min)
 const INOP_ALERT_WEEKS = 2;
 const RECURRENCE_WARN = 2;
@@ -4074,7 +4075,7 @@ export default function App(){
       deletedTombstoneRef.current[project.id].delete(mt.date); // novo registro intencional na mesma data — remove o "veto"
     }
     const novoRelatorio={state:st,meta:mt,savedAt:new Date().toISOString()};
-    const next=[...prev,novoRelatorio].slice(-MAX_HISTORY);
+    const next=limitarHistorico([...prev,novoRelatorio]);
     const up={...stored,[project.id]:{...stored[project.id],history:next,updatedAt:new Date().toISOString()}};
     try {
       setStored(up);
