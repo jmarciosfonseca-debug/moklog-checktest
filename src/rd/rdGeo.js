@@ -1,3 +1,4 @@
+import { coordsDe } from "../entorno/locais";
 // GPS do aparelho em cada marcação. Nunca trava o fluxo: sem permissão ou sem sinal, a marcação sai sem localização.
 export function capturarPosicao(nav = typeof navigator !== "undefined" ? navigator : null, timeoutMs = 12000) {
   return new Promise((resolve) => {
@@ -54,4 +55,21 @@ export function marcoManual(dataISO, hhmm) {
   if (h > 23 || mi > 59) return null;
   const off = -new Date(a, m - 1, d, h, mi).getTimezoneOffset(), s2 = Math.abs(off);
   return { em: `${dataISO}T${hhmm}:00.000${off >= 0 ? "+" : "-"}${String(Math.floor(s2 / 60)).padStart(2, "0")}:${String(s2 % 60).padStart(2, "0")}`, retro: true };
+}
+
+// ── Endereço do cadastro (Marcio, 06/12/2026) ───────────────────────────────────────────────────────────────
+// O app já tem o endereço e a coordenada de cada projeto (o mesmo cartão "Localização"). Quando a marcação do RD ficou
+// SEM localização — lançamento retroativo, GPS negado ou sem sinal — o RD mostra o endereço do cadastro do lugar
+// (origem na saída, destino na chegada), sempre identificado como "endereço do cadastro": não é GPS do aparelho.
+// Vale para tudo que já foi lançado, sem regravar nada: é resolvido na hora de mostrar (tela, PDF e CSV).
+export function localDoCadastro(codigo) {
+  const m = /^MK([0-9]{3}[A-Z]?)$/.exec(String(codigo || "").toUpperCase());
+  const c = m ? coordsDe("P" + m[1]) : null;
+  return c && c.endereco ? { endereco: c.endereco, gps: Number.isFinite(c.lat) && Number.isFinite(c.lng) ? { lat: c.lat, lng: c.lng, acc: null } : null } : null;
+}
+// Marcação pronta para exibir: a do aparelho quando existe; senão, a do cadastro do lugar (marcada com `cadastro`).
+export function marcoComLocal(marco, codigo) {
+  if (!marco || marco.gps || marco.endereco) return marco || null;
+  const l = localDoCadastro(codigo);
+  return l ? { ...marco, endereco: l.endereco, ...(l.gps ? { gps: l.gps } : {}), cadastro: true } : marco;
 }

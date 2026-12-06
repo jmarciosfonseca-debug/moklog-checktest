@@ -1,3 +1,4 @@
+import { marcoComLocal, linkMapa } from "./rdGeo";
 // MK RD — pastas mensais do arquivo. O "mês" do relatório é um CICLO: abre no dia seguinte ao
 // fechamento (dia 20) e fecha no dia de fechamento do mês seguinte (dia 19). O ciclo leva o nome do
 // mês em que FECHA: outubro/26 = 20/09 a 19/10. Se o dia de abrir cair em sábado/domingo, o ciclo
@@ -77,16 +78,17 @@ export function csvDetalhado(dias, memoria) {
   const n = (v) => { const x = Number(String(v ?? "").replace(",", ".")); return Number.isFinite(x) ? x : 0; };
   const dec = (v, casas = 2) => (v == null || v === "" ? "" : Number(v).toLocaleString("pt-BR", { minimumFractionDigits: casas, maximumFractionDigits: casas, useGrouping: false }));
   const hh = (m) => (m?.em ? String(m.em).slice(11, 16) : "");
+  const ender = (m, lugar) => { const x = marcoComLocal(m, lugar); return q(x && x.endereco ? x.endereco + (x.cadastro ? " (endereço do cadastro)" : "") : ""); };
   const vKm = memoria?.config?.valorKm != null && memoria.config.valorKm !== "" ? n(memoria.config.valorKm) : null;
   const vMoto = memoria?.config?.valorKmMoto != null && memoria.config.valorKmMoto !== "" ? n(memoria.config.valorKmMoto) : vKm;
-  const cab = ["Data", "Trecho", "Origem", "Destino", "Saída", "Chegada", "Km inicial", "Km final", "Km rodado", "Veículo", "Pedágios (R$)", "Outros gastos (R$)", "Reembolso km (R$)", "Contatos e atividades", "Observações", "Retroativo", "Lançado em"];
+  const cab = ["Data", "Trecho", "Origem", "Destino", "Saída", "Chegada", "Km inicial", "Km final", "Km rodado", "Veículo", "Pedágios (R$)", "Outros gastos (R$)", "Reembolso km (R$)", "Contatos e atividades", "Observações", "Retroativo", "Lançado em", "Endereço de saída", "Endereço de chegada", "Mapa da chegada"];
   const linhas = [...(dias || [])].filter((d) => d?.data).sort((a, b) => String(a.data).localeCompare(String(b.data))).flatMap((d) => (d.trechos || []).map((t, i) => {
     const km = kmDoTrecho(t), ped = (t.pedagios || []).reduce((a, p) => a + n(p.valor), 0), gas = (t.gastos || []).reduce((a, g) => a + n(g.valor), 0);
     const valor = t.veiculo === "moto" ? vMoto : vKm;
     return [d.data.slice(8, 10) + "/" + d.data.slice(5, 7) + "/" + d.data.slice(0, 4), i + 1, q(rotuloDestino(memoria, t.origem)), q(rotuloDestino(memoria, t.destino)), hh(t.abertura), hh(t.chegada),
       t.kmInicial ?? "", t.kmFinal ?? "", km == null ? "" : dec(km, 1), t.veiculo === "moto" ? "Moto" : "Carro", dec(ped), dec(gas), km != null && valor != null ? dec(km * valor) : "",
       q((t.atividades || []).map((a) => (a.status === "aberto" ? "Lembrete: " : a.status === "finalizado" ? "Concluído: " : "") + a.texto).join(" | ")), q(t.obs || ""),
-      ehRetroativo(t) ? "sim" : "não", t.lancadoEm ? q(t.lancadoEm.slice(8, 10) + "/" + t.lancadoEm.slice(5, 7) + "/" + t.lancadoEm.slice(0, 4) + " " + t.lancadoEm.slice(11, 16)) : ""].join(";");
+      ehRetroativo(t) ? "sim" : "não", t.lancadoEm ? q(t.lancadoEm.slice(8, 10) + "/" + t.lancadoEm.slice(5, 7) + "/" + t.lancadoEm.slice(0, 4) + " " + t.lancadoEm.slice(11, 16)) : "", ender(t.abertura, t.origem), ender(t.chegada, t.destino), q(linkMapa((marcoComLocal(t.chegada, t.destino) || {}).gps) || "")].join(";");
   }));
   return "\uFEFF" + [cab.join(";"), ...linhas].join("\r\n");
 }

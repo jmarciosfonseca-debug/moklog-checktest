@@ -1,6 +1,6 @@
 import { LOGO_MOKED_30 } from "../fvLogo";
 import { kmDoTrecho, permanencias, minutosFmt, totaisDoDia, horaDe, brl, kmFmt, dataBR, rotuloDestino, ehRetroativo, seloRetro } from "./rdCalc";
-import { linkMapa } from "./rdGeo";
+import { linkMapa, marcoComLocal } from "./rdGeo";
 
 const esc = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const hhmm = (m) => esc(horaDe(m));
@@ -17,16 +17,18 @@ export function htmlRd(dia, memoria, consultor, fotos = {}) {
   const perm = permanencias(dia);
   const tot = totaisDoDia(dia);
   // Marco em duas linhas: hora grande, lugar embaixo — alinhado e legível.
-  const marco2 = (m) => {
+  // Sem localização do aparelho (retroativo, GPS negado): endereço do cadastro do lugar, identificado como tal.
+  const marco2 = (bruto, lugar) => {
+    const m = marcoComLocal(bruto, lugar);
     if (!m) return "<b>—</b>";
     const mapa = linkMapa(m.gps);
-    return `<b>${hhmm(m)}</b>${m.endereco ? `<small>${esc(m.endereco)}${mapa ? ` · <a href="${mapa}">mapa</a>` : ""}</small>` : m.retro ? "<small>hora informada · sem localização</small>" : ""}`;
+    return `<b>${hhmm(m)}</b>${m.endereco ? `<small>${m.retro ? "hora informada · " : ""}${esc(m.endereco)}${m.cadastro ? " <i>(endereço do cadastro)</i>" : ""}${mapa ? ` · <a href="${mapa}">mapa</a>` : ""}</small>` : m.retro ? "<small>hora informada · sem localização</small>" : ""}`;
   };
   const linhas = ts.map((t, i) => {
     const pedagios = (t.pedagios || []).reduce((a, p) => a + (Number(String(p.valor).replace(",", ".")) || 0), 0);
     return `<tr>
      <td class="rota"><b>${i + 1}</b><div>${esc(rotuloDestino(memoria, t.origem))} → ${esc(rotuloDestino(memoria, t.destino))}<small>${t.veiculo === "moto" ? "Moto" : "Carro"}${ehRetroativo(t) ? ` · <span class="rt">${esc(seloRetro(t))}</span>` : ""}</small></div></td>
-     <td class="mrc">${marco2(t.abertura)}</td><td class="mrc">${marco2(t.chegada)}</td>
+     <td class="mrc">${marco2(t.abertura, t.origem)}</td><td class="mrc">${marco2(t.chegada, t.destino)}</td>
      <td class="num">${esc(kmFmt(kmDoTrecho(t)))}</td><td class="num">${pedagios ? esc(brl(pedagios)) : "—"}</td><td class="num">${perm[i] == null ? "—" : esc(minutosFmt(perm[i]))}</td></tr>`;
   }).join("");
   const lembretes = ts.flatMap((t) => (t.atividades || []).filter((a) => a.status === "aberto").map((a) => ({ destino: rotuloDestino(memoria, t.destino), texto: a.texto })));
