@@ -1,4 +1,5 @@
 import PainelProjeto from "./painelProjeto/PainelProjeto";
+import ResumoMes from "./resumoMes/ResumoMes";
 import CartaoPainel from "./painelProjeto/CartaoPainel";
 import { Ico, EMOJI_PARA_ICONE } from "./Icones";
 import MokedSelo from "./MokedSimbolo";
@@ -1657,6 +1658,7 @@ function Dashboard({stored, ctmkData={}, onToggleCtmk, onBack, onDeleteReport, o
   const fecharFuPainel=()=>{setFuPainelPid(null);recarregarFuResumo();};
   const modalFu=fuPainelPid&&linkLiberado(fuPainelPid)?<GestaoLinks db={db} project={PROJECTS[fuPainelPid]||{id:fuPainelPid}} pendencias={getAllPendencies(stored).filter(x=>x.project.id===fuPainelPid)} onFechar={fecharFuPainel}/>:null;
   const [viewLinks,setViewLinks]=useState(()=>{try{return JSON.parse(localStorage.getItem("moklog_viewlinks")||"{}");}catch{return{};}});
+  const [v360Mes,setV360Mes]=useState(null); // Visão 360: projeto com o "Resumo do mês" aberto (informativo, não altera a nota)
   useEffect(()=>{
     const loadVL = async () => {
       try {
@@ -1841,6 +1843,10 @@ function Dashboard({stored, ctmkData={}, onToggleCtmk, onBack, onDeleteReport, o
                   ))}
                 </div>}
                 {r.penalidades.length===0&&!r.semChecklist&&<div style={{fontSize:11,color:"#22c55e",marginTop:2}}><Ico n="check"/> Sem pendências ativas em nenhum módulo</div>}
+                <button type="button" data-testid={`v360-mes-${r.id}`} aria-expanded={v360Mes===r.id} onClick={()=>setV360Mes(v360Mes===r.id?null:r.id)} style={{marginTop:8,width:"100%",textAlign:"left",background:"none",border:"1px solid #1e293b",borderRadius:8,padding:"7px 10px",fontSize:12,fontWeight:700,color:"#cbd5e1",cursor:"pointer",display:"flex",justifyContent:"space-between",alignItems:"center"}}>
+                  <span>Resumo do mês <span style={{fontWeight:400,color:"#94a3b8"}}>· faltas, FT, equipamentos e visitas</span></span><span aria-hidden="true" style={{color:"#64748b"}}>{v360Mes===r.id?"▾":"▸"}</span>
+                </button>
+                {v360Mes===r.id&&<div style={{marginTop:8}}><ResumoMes pid={r.id} dark/></div>}
               </div>
             ))}
 

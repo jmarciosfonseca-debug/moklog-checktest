@@ -7,6 +7,8 @@ import "../tema/tokensOlam.css";
 import { Ico } from "../Icones";
 import { LOGO_MOKED_OFICIAL, LOGO_MOKED_OFICIAL_ESCURO } from "../logoOficial";
 import { carregarPainel } from "./carregar";
+import ResumoMes from "../resumoMes/ResumoMes";
+import { carregarDocsResumoMes } from "../resumoMes/carregar";
 
 export const classeFaixa = (f) => (f === "Bom" ? "ol-bom" : f === "Alerta" ? "ol-alerta" : f === "Crítico" ? "ol-critico" : "ol-semdado");
 const num = (v) => String(Math.round(v * 10) / 10).replace(".", ",");
@@ -38,7 +40,7 @@ function Item({ i }) {
   );
 }
 
-export default function PainelProjeto({ project, history, ctmk, dark = true, onBack, resultadoInicial = null, carregar = carregarPainel }) {
+export default function PainelProjeto({ project, history, ctmk, dark = true, onBack, resultadoInicial = null, carregar = carregarPainel, lerResumo = carregarDocsResumoMes }) {
   const [est, setEst] = useState(resultadoInicial ? { fase: "pronto", r: resultadoInicial } : { fase: "carregando" });
   const buscar = (forcar) => { setEst((s) => ({ ...s, fase: s.r ? "atualizando" : "carregando" }));
     carregar({ pid: project.id, project, history, ctmk, forcar }).then((r) => setEst({ fase: "pronto", r })).catch(() => setEst((s) => ({ fase: s.r ? "pronto" : "erro", r: s.r, falhou: true }))); };
@@ -109,6 +111,8 @@ export default function PainelProjeto({ project, history, ctmk, dark = true, onB
             </section>
           </div>
         )}
+        {/* Resumo do mês (06/12/2026): contagens do que foi apontado; aqui sem nome de pessoa, como o resto do painel. Não entra na nota. */}
+        {r && !r.demo && lerResumo && <section className="ol-card" style={{ marginTop: 20 }} aria-label="Resumo do mês"><ResumoMes pid={project.id} dark={dark} comNomes={false} ler={lerResumo} /></section>}
       </div>
     </div>
   );
