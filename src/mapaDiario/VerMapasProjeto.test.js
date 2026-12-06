@@ -117,28 +117,39 @@ test("gerencial: se a ficha não puder ser lida, o cartão abre com o que o mapa
   expect(document.querySelector('[data-testid="cartao-identidade"]')).toBeNull();
 });
 
-// 06/12/2026 (Marcio): no mapa visual da gestão, faltas e FT de cada colaborador ao lado do nome.
-test("mapa visual da gestão mostra faltas e FT de cada colaborador; na Área do Cliente não mostra", async () => {
-  const { contarFaltasFt } = require("./fotos");
+// 06/12/2026 (Marcio): no mapa visual da gestão, faltas e FT de cada colaborador: no mês do mapa e em 12 meses.
+// Faltas no mês: 3 = amarelo · 5 = vermelho · acima de 5 = alerta.
+test("mapa visual da gestão: faltas e FT no mês do mapa e em 12 meses, com amarelo/vermelho/alerta; na Área do Cliente não mostra", async () => {
+  const { contarFaltasFt, nivelFaltasMes, noMes } = require("./fotos");
+  expect([0, 2, 3, 4, 5, 6].map(nivelFaltasMes)).toEqual(["normal", "normal", "amarelo", "amarelo", "vermelho", "alerta"]);
   const agora = new Date("2026-12-06T12:00:00Z");
   const h = (tipo, data) => ({ tipo, data });
   const colabs = [
-    { id: "r", nome: "Roger", historico: [h("Falta", "2026-11-02"), h("Falta", "2026-10-20"), h("FT", "2026-11-10"), h("Falta", "2025-01-10"), h("Treinamento", "2026-11-01")] },
-    { id: "a", nome: "Alessandra", historico: [h("FT", "2026-12-01"), h("FT", "2026-09-01"), h("FT", "2026-08-01")] },
+    { id: "r", nome: "Roger", historico: [h("Falta", "2026-10-02"), h("Falta", "2026-10-05"), h("Falta", "2026-10-09"), h("Falta", "2026-11-20"), h("FT", "2026-10-10"), h("Falta", "2025-01-10"), h("Treinamento", "2026-10-01")] },
+    { id: "a", nome: "Alessandra", historico: [h("FT", "2026-12-01"), h("FT", "2026-10-01"), h("FT", "2026-08-01"), ...[1, 2, 3, 4, 5, 6].map((d) => h("Falta", `2026-10-0${d}`))] },
   ];
   const faltasFt = contarFaltasFt(colabs, agora);
-  expect(faltasFt.porId.r).toEqual({ faltas: 2, ft: 1 }); // a falta de jan/2025 está fora dos 12 meses
-  expect(faltasFt.porNome.alessandra).toEqual({ faltas: 0, ft: 3 });
+  expect([faltasFt.porId.r.faltas, faltasFt.porId.r.ft]).toEqual([4, 1]); // a falta de jan/2025 está fora dos 12 meses
+  expect(noMes(faltasFt.porId.r, "2026-10")).toEqual({ faltas: 3, ft: 1 });
+  expect(noMes(faltasFt.porId.r, "2026-12")).toEqual({ faltas: 0, ft: 0 });
   const lerFotos = async () => ({ porId: {}, porNome: {}, faltasFt });
-  await montar(async (pid, chave) => MAPAS[chave] || null, lerFotos);
+  await montar(async (pid, chave) => MAPAS[chave] || null, lerFotos); // mapa de 12/10/2026 → mês de outubro
   const linhas = [...host.querySelectorAll('[data-testid="posto-linha"]')];
-  expect(linhas[0].querySelector('[data-testid="n-faltas"]').textContent).toBe("2faltas");
-  expect(linhas[0].querySelector('[data-testid="n-ft"]').textContent).toBe("1FT");
-  expect(linhas[1].querySelector('[data-testid="n-faltas"]').textContent).toBe("0faltas");
-  expect(linhas[1].querySelector('[data-testid="n-ft"]').textContent).toBe("3FT");
-  expect(host.querySelector('[data-testid="faltas-ft-legenda"]').textContent).toContain("últimos 12 meses");
-  // Área do Cliente (onPessoa vindo de fora): sem contagem
+  const faltas = (l) => l.querySelector('[data-testid="n-faltas"]');
+  expect(faltas(linhas[0]).textContent).toBe("3faltas out12m: 4");
+  expect(faltas(linhas[0]).getAttribute("data-nivel")).toBe("amarelo");
+  expect(linhas[0].querySelector('[data-testid="n-ft"]').textContent).toBe("1FT out12m: 1");
+  expect(faltas(linhas[1]).textContent).toBe("6faltas out12m: 6");
+  expect(faltas(linhas[1]).getAttribute("data-nivel")).toBe("alerta");
+  expect(linhas[1].querySelector('[data-testid="posto-faltas-mes"]').textContent).toBe("⚠ Alerta: 6 faltas em outubro");
+  expect(linhas[0].querySelector('[data-testid="posto-faltas-mes"]').textContent).toBe("3 faltas em outubro");
+  const topo = host.querySelector('[data-testid="faltas-mes-alerta"]').textContent;
+  expect(topo).toContain("Faltas em outubro:");
+  expect(topo.indexOf("Alessandra")).toBeLessThan(topo.indexOf("Roger")); // quem mais falta primeiro
+  expect(host.querySelector('[data-testid="faltas-ft-legenda"]').textContent).toContain("3 = amarelo · 5 = vermelho · acima de 5 = alerta");
+  // Área do Cliente (onPessoa vindo de fora): sem contagem nem alerta
   await act(async () => root.render(<VerMapasProjeto projetoId="P606" data="2026-10-12" turno="D" dark={false} ler={async (pid, chave) => MAPAS[chave] || null} lerFotos={lerFotos} onPessoa={() => {}} />));
   expect(host.querySelector('[data-testid="faltas-ft"]')).toBeNull();
-  expect(host.querySelector('[data-testid="faltas-ft-legenda"]')).toBeNull();
+  expect(host.querySelector('[data-testid="faltas-mes-alerta"]')).toBeNull();
+  expect(host.querySelector('[data-testid="posto-faltas-mes"]')).toBeNull();
 });

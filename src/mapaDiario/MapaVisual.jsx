@@ -2,7 +2,7 @@
 // Só mostra; não edita nem grava. Ocorrências (falta, FT, atraso…) em destaque no topo; falta de quem a FT cobriu sempre aparece.
 import { ocorrenciasDoMapa, detalheDoPosto, liderDoMapa } from "./consolidado";
 import { kmRodado, rotuloBaixa, rotuloCorrecaoKm, rotuloTrocaNoPlantao, semVeiculo } from "./modelo";
-import { fotoDaPessoa, iniciais, faltasFtDaPessoa, MESES_FALTAS_FT } from "./fotos";
+import { fotoDaPessoa, iniciais, faltasFtDaPessoa, MESES_FALTAS_FT, noMes, nivelFaltasMes, FALTAS_MES_AMARELO, FALTAS_MES_VERMELHO } from "./fotos";
 import { emAbertoDoMapa, linhaEmAberto } from "./emAberto";
 import { feriasDoMapa, feriasDaPessoa, seloFerias } from "./feriasProximas";
 
@@ -33,15 +33,24 @@ export function Avatar({ fotos, pessoaId, nome, tam = 36, dark, cor = "#64748b" 
     : <span aria-hidden="true" data-testid="avatar-iniciais" style={{ ...base, display: "inline-flex", alignItems: "center", justifyContent: "center", background: dark ? "#1e293b" : "#e2e8f0", color: dark ? "#cbd5e1" : "#475569", fontSize: Math.round(tam * 0.36), fontWeight: 800 }}>{iniciais(nome)}</span>;
 }
 
-// Faltas e FT da pessoa nos últimos 12 meses (só na visão da gestão): número grande para bater o olho e comparar.
-export function ContadorFaltasFt({ c, dark }) {
+// Faltas e FT da pessoa (só na visão da gestão): número grande = no MÊS do mapa; embaixo, o acumulado de 12 meses.
+// Faltas no mês: 3 = amarelo · 5 = vermelho · acima de 5 = alerta (Marcio, 06/12/2026).
+const MES_CURTO = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez"];
+const COR_NIVEL = { normal: "#64748b", amarelo: "#d97706", vermelho: "#dc2626", alerta: "#dc2626" };
+export function ContadorFaltasFt({ c, mes, dark }) {
   if (!c) return null;
-  const caixa = (n, rot, cor, id) => (
-    <span data-testid={id} title={`${rot} nos últimos ${MESES_FALTAS_FT} meses`} style={{ display: "inline-flex", flexDirection: "column", alignItems: "center", width: 46, boxSizing: "border-box", padding: "2px 4px", borderRadius: 8, lineHeight: 1.05,
-      border: `1px solid ${n > 0 ? cor + "66" : dark ? "#1e293b" : "#e2e8f0"}`, background: n > 0 ? cor + "18" : "transparent", color: n > 0 ? cor : dark ? "#64748b" : "#94a3b8" }}>
-      <b style={{ fontSize: 15, fontWeight: 800 }}>{n}</b><span style={{ fontSize: 8.5, fontWeight: 700, letterSpacing: ".04em", textTransform: "uppercase" }}>{rot}</span>
+  const m = noMes(c, mes), nivel = nivelFaltasMes(m.faltas), rotMes = MES_CURTO[Number(String(mes).slice(5, 7)) - 1] || "mês";
+  const apagado = dark ? "#64748b" : "#94a3b8", bordaApagada = dark ? "#1e293b" : "#e2e8f0";
+  const caixa = (n, rot, cor, forte, total, id) => (
+    <span data-testid={id} data-nivel={id === "n-faltas" ? nivel : undefined} title={`${rot} · ${total} nos últimos ${MESES_FALTAS_FT} meses`} style={{ display: "inline-flex", flexDirection: "column", alignItems: "center", width: 58, boxSizing: "border-box", padding: "2px 4px", borderRadius: 8, lineHeight: 1.08,
+      border: `${forte ? 2 : 1}px solid ${n > 0 ? cor + (forte ? "" : "66") : bordaApagada}`, background: n > 0 ? cor + (forte ? "2b" : "14") : "transparent", color: n > 0 ? cor : apagado }}>
+      <b style={{ fontSize: 15, fontWeight: 800 }}>{n}</b><span style={{ fontSize: 8.5, fontWeight: 700, letterSpacing: ".03em", textTransform: "uppercase", whiteSpace: "nowrap" }}>{rot}</span>
+      <span style={{ fontSize: 8.5, fontWeight: 600, color: apagado, whiteSpace: "nowrap" }}>12m: {total}</span>
     </span>);
-  return <span data-testid="faltas-ft" style={{ display: "inline-flex", gap: 4, flexShrink: 0 }}>{caixa(c.faltas, c.faltas === 1 ? "falta" : "faltas", "#dc2626", "n-faltas")}{caixa(c.ft, "FT", "#2563eb", "n-ft")}</span>;
+  return <span data-testid="faltas-ft" style={{ display: "inline-flex", gap: 4, flexShrink: 0 }}>
+    {caixa(m.faltas, `${m.faltas === 1 ? "falta" : "faltas"} ${rotMes}`, m.faltas > 0 && nivel === "normal" ? (dark ? "#cbd5e1" : "#334155") : COR_NIVEL[nivel], nivel !== "normal", c.faltas, "n-faltas")}
+    {caixa(m.ft, `FT ${rotMes}`, "#2563eb", false, c.ft, "n-ft")}
+  </span>;
 }
 
 export default function MapaVisual({ mapa, dark, fotos = null, onPessoa = null, mostrarFaltas = false }) {
@@ -61,6 +70,10 @@ export default function MapaVisual({ mapa, dark, fotos = null, onPessoa = null, 
   const vis = mapa.visita && typeof mapa.visita.houve === "boolean" ? (mapa.visita.houve ? `Visita de ${mapa.visita.supervisor || "supervisão"} neste plantão` : "Sem visita neste plantão") : "";
   const ult = mapa.supervisao && mapa.supervisao.ultimaData ? `Última visita: ${dataBR(mapa.supervisao.ultimaData)}${mapa.supervisao.supervisor ? ` (${mapa.supervisao.supervisor.trim()})` : ""}` : "";
   const rascunho = mapa.status !== "enviado";
+  // Faltas no mês do mapa: quem já chegou a 3 (amarelo), 5 (vermelho) ou passou de 5 (alerta) aparece no topo.
+  const mesMapa = String(mapa.data || "").slice(0, 7), nomeMes = ["janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho", "agosto", "setembro", "outubro", "novembro", "dezembro"][Number(mesMapa.slice(5, 7)) - 1] || "mês";
+  const vistos = new Set();
+  const emAtencao = !mostrarFaltas ? [] : postos.map((p) => { const c = faltasFtDaPessoa(fotos, p.pessoaId, p.pessoaNome); const k = p.pessoaId || (p.pessoaNome || "").trim().toLowerCase(); if (!c || !k || vistos.has(k)) return null; vistos.add(k); const n = noMes(c, mesMapa).faltas; return nivelFaltasMes(n) === "normal" ? null : { nome: p.pessoaNome, n, nivel: nivelFaltasMes(n) }; }).filter(Boolean).sort((a, b) => b.n - a.n);
 
   return (
     <div data-testid="mapa-visual" style={{ background: fundo, border: `1px solid ${borda}`, borderRadius: 12, padding: 10, display: "grid", gap: 8 }}>
@@ -83,10 +96,19 @@ export default function MapaVisual({ mapa, dark, fotos = null, onPessoa = null, 
         </div>
       )}
 
+      {emAtencao.length > 0 && (
+        <div data-testid="faltas-mes-alerta" style={{ border: `1px solid ${emAtencao[0].nivel === "amarelo" ? "#d9770666" : "#dc262666"}`, background: emAtencao[0].nivel === "amarelo" ? "#d9770614" : "#dc262614", borderRadius: 10, padding: "6px 10px", fontSize: 12.5, color: txt, display: "flex", gap: 6, flexWrap: "wrap", alignItems: "baseline" }}>
+          <b>Faltas em {nomeMes}:</b>
+          {emAtencao.map((x, i) => <span key={i} style={{ fontWeight: 700, color: x.nivel === "amarelo" ? "#d97706" : "#dc2626", whiteSpace: "nowrap" }}>{x.nivel === "alerta" ? "⚠ " : ""}{x.nome} · {x.n}{i < emAtencao.length - 1 ? <span style={{ color: txt2, fontWeight: 400 }}> ·</span> : ""}</span>)}
+        </div>
+      )}
+
       <div style={{ display: "grid", gap: 4 }}>
         {postos.map((p, i) => {
           const e = est(p.situacao || "presente");
           const { detalhe } = p.situacao && p.situacao !== "presente" ? detalheDoPosto(p, postos) : { detalhe: "" };
+          const cont = mostrarFaltas ? faltasFtDaPessoa(fotos, p.pessoaId, p.pessoaNome) : null;
+          const faltasMes = cont ? noMes(cont, mesMapa).faltas : 0, nivelMes = nivelFaltasMes(faltasMes);
           return (
             <div key={p.id || i} data-testid="posto-linha" onClick={onPessoa && (p.pessoaNome || "").trim() ? (ev) => { if (ev.target.closest("button")) return; onPessoa({ pessoaId: p.pessoaId, nome: p.pessoaNome, posto: p.rotulo, situacao: p.situacao || "presente", foto: fotoDaPessoa(fotos, p.pessoaId, p.pessoaNome), lider: !!p.lider }); } : undefined}
               style={{ display: "flex", alignItems: "center", gap: 10, borderLeft: `4px solid ${e.cor}`, background: dark ? "#0f172a" : "#fff", borderRadius: 8, padding: "6px 10px", cursor: onPessoa && (p.pessoaNome || "").trim() ? "pointer" : "default" }}>
@@ -95,14 +117,15 @@ export default function MapaVisual({ mapa, dark, fotos = null, onPessoa = null, 
                 <div style={{ fontSize: 10.5, fontWeight: 700, color: txt2, textTransform: "uppercase", letterSpacing: ".05em" }}>{p.rotulo || "Posto"}{p.horario ? ` · ${String(p.horario.inicio || "").replace(":", "h")}–${String(p.horario.fim || "").replace(":", "h")}` : ""}</div>
                 <div style={{ fontSize: 14, fontWeight: 800, color: txt, overflowWrap: "anywhere" }}>{(p.pessoaNome || "").trim() || "—"}</div>
                 {detalhe && <div style={{ fontSize: 11.5, color: txt2 }}>{detalhe}</div>}
+                {nivelMes !== "normal" && <div data-testid="posto-faltas-mes" style={{ fontSize: 11.5, fontWeight: 800, color: nivelMes === "amarelo" ? "#d97706" : "#dc2626" }}>{nivelMes === "alerta" ? `⚠ Alerta: ${faltasMes} faltas em ${nomeMes}` : `${faltasMes} faltas em ${nomeMes}`}</div>}
                 {feriasDaPessoa(feriasDoMapa(mapa), p.pessoaId) && <div data-testid="posto-ferias" style={{ fontSize: 11.5, fontWeight: 800, color: "#d97706" }}>🚩 {seloFerias(feriasDaPessoa(feriasDoMapa(mapa), p.pessoaId))}{feriasDaPessoa(feriasDoMapa(mapa), p.pessoaId).cobertura ? ` · cobertura: ${feriasDaPessoa(feriasDoMapa(mapa), p.pessoaId).cobertura}` : " · cobertura não definida"}</div>}
               </div>
-              {mostrarFaltas && <ContadorFaltasFt c={faltasFtDaPessoa(fotos, p.pessoaId, p.pessoaNome)} dark={dark} />}
+              {mostrarFaltas && <ContadorFaltasFt c={cont} mes={mesMapa} dark={dark} />}
               <Pilula tipo={p.situacao || "presente"} />
             </div>
           );
         })}
-        {mostrarFaltas && fotos && fotos.faltasFt && <div data-testid="faltas-ft-legenda" style={{ fontSize: 11, color: txt2 }}>Faltas e FT de cada colaborador nos últimos {MESES_FALTAS_FT} meses, pela ficha da Equipe.</div>}
+        {mostrarFaltas && fotos && fotos.faltasFt && <div data-testid="faltas-ft-legenda" style={{ fontSize: 11, color: txt2 }}>Faltas e FT de cada colaborador em {nomeMes} (número grande) e nos últimos {MESES_FALTAS_FT} meses (12m), pela ficha da Equipe. Faltas no mês: {FALTAS_MES_AMARELO} = amarelo · {FALTAS_MES_VERMELHO} = vermelho · acima de {FALTAS_MES_VERMELHO} = alerta.</div>}
       </div>
 
       <div style={{ display: "grid", gap: 3, fontSize: 12.5, color: txt }}>
