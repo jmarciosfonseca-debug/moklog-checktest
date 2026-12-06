@@ -14,10 +14,12 @@ export function afastamentoVigente(historico, hojeISO) {
     .filter(h => h && h.tipo === 'Falta' && plantoesAfastamento(h.afastamentoPlantoes) && h.data)
     .sort((a, b) => String(b.data).localeCompare(String(a.data)))[0];
   if (!cand) return null;
+  // Retorno registrado (líder ou gerencial deu baixa): deixa de estar afastado a partir da data do retorno.
+  if (/^\d{4}-\d{2}-\d{2}/.test(String(cand.retornoEm || '')) && String(cand.retornoEm).slice(0, 10) <= hojeISO) return null;
   const n = plantoesAfastamento(cand.afastamentoPlantoes);
   const d = dias(cand.data, hojeISO);
   if (d < 0 || d >= n * 2) return null;
-  return { plantoes: n, desde: cand.data, rotulo: `Afastado — ${n} plantões desde ${dataBR(cand.data)}` };
+  return { id: cand.id, plantoes: n, desde: cand.data, rotulo: `Afastado — ${n} plantões desde ${dataBR(cand.data)}` };
 }
 // Promoção mais recente dentro da janela (padrão 90 dias).
 export function promocaoRecente(historico, hojeISO, janela = 90) {

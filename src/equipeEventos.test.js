@@ -84,3 +84,15 @@ test('agruparHistorico: por categoria, último primeiro dentro do grupo, ordem f
   expect(g[2].itens.map(x => x.id)).toEqual([4, 1]);
   expect(agruparHistorico(null)).toEqual([]);
 });
+
+test('retorno registrado dá baixa no afastamento por plantões a partir da data do retorno', () => {
+  const inss = { id: 'f1', tipo: 'Falta', data: '2026-10-01', afastamentoPlantoes: 45 };
+  expect(afastamentoVigente([inss], '2026-12-05')).toMatchObject({ id: 'f1', plantoes: 45, desde: '2026-10-01' });   // 45 plantões = janela de 90 dias
+  const voltou = { ...inss, retornoEm: '2026-12-04' };
+  expect(afastamentoVigente([voltou], '2026-12-05')).toBeNull();
+  expect(afastamentoVigente([voltou], '2026-12-04')).toBeNull();          // no dia do retorno já conta como ativo
+  expect(afastamentoVigente([voltou], '2026-12-03')).not.toBeNull();      // antes do retorno ainda estava afastado
+  expect(afastamentoVigente([{ ...inss, retornoEm: 'ontem' }], '2026-12-05')).not.toBeNull();   // data inválida não dá baixa
+  // um afastamento novo, depois do retorno, volta a valer
+  expect(afastamentoVigente([voltou, { id: 'f2', tipo: 'Falta', data: '2026-12-05', afastamentoPlantoes: 3 }], '2026-12-06')).toMatchObject({ id: 'f2', plantoes: 3 });
+});
