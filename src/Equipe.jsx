@@ -962,6 +962,24 @@ function FichaScreen({ colab, adminAuth, liderAuth, trancada, onVerCpf, projectN
             </div>
           )}
 
+          {/* Afastamento por plantões (ex.: INSS): líder ou gerencial registra o retorno e a pessoa volta a contar como ativa */}
+          {(()=>{ const av=afastamentoVigente(colab.historico,todayStr()); if(!av) return null;
+            const entry=(colab.historico||[]).find(h=>h.id===av.id) || (colab.historico||[]).find(h=>h.tipo==="Falta"&&h.data===av.desde&&h.afastamentoPlantoes);
+            return(
+              <div data-testid="afastado-plantoes" style={{background:"#1a0202",border:"2px solid #ef4444",borderRadius:10,padding:"10px 14px",display:"flex",alignItems:"center",justifyContent:"space-between",gap:10,marginBottom:4}}>
+                <div>
+                  <div style={{fontSize:12,color:"#ef4444",fontWeight:700}}><Ico n="sirene"/> Afastado</div>
+                  <div style={{fontSize:11,color:"#94a3b8"}}>{av.plantoes} plantões desde {fmtDate(av.desde)}</div>
+                </div>
+                {(adminAuth||liderAuth)&&entry&&(
+                  <button onClick={()=>onEncerrarAfast&&onEncerrarAfast(entry)} style={{background:"#22c55e22",border:"1px solid #22c55e44",color:"#22c55e",borderRadius:7,padding:"6px 12px",fontSize:11,cursor:"pointer",fontWeight:700,flexShrink:0}}>
+                    <Ico n="check"/> Registrar retorno
+                  </button>
+                )}
+              </div>
+            );
+          })()}
+
           {/* Banner afastamento indeterminado */}
           {(colab.afastamentoAberto || (colab.historico||[]).some(h=>h.emAberto)) && (()=>{
             // Busca robusta: aceita o registro pelo id do afastamentoAberto mesmo
@@ -990,9 +1008,9 @@ function FichaScreen({ colab, adminAuth, liderAuth, trancada, onVerCpf, projectN
                   <div style={{fontSize:12,color:"#ef4444",fontWeight:700}}><Ico n="sirene"/> Afastamento Indeterminado</div>
                   <div style={{fontSize:11,color:"#94a3b8"}}>Desde {fmtDate(entry.data)} · {dias} dia(s) em aberto</div>
                 </div>
-                {adminAuth&&(
+                {(adminAuth||liderAuth)&&(
                   <button onClick={()=>onEncerrarAfast&&onEncerrarAfast(entry)} style={{background:"#22c55e22",border:"1px solid #22c55e44",color:"#22c55e",borderRadius:7,padding:"6px 12px",fontSize:11,cursor:"pointer",fontWeight:700,flexShrink:0}}>
-                    <Ico n="check"/> Encerrar
+                    <Ico n="check"/> Registrar retorno
                   </button>
                 )}
               </div>
@@ -1494,26 +1512,31 @@ function EncerrarAfastModal({ colab, entry, dark, onConfirm, onCancel }) {
     const i=p(inicio), f=p(dataRetorno);
     if(i&&f) previa = Math.max(1, Math.floor((f.getTime()-i.getTime())/86400000)+1);
   }
-  const valido = !!dataRetorno;
+  const porPlantoes = !!(entry && entry.afastamentoPlantoes && !entry.emAberto);
+  const antesDoInicio = !!(inicio && dataRetorno && /^\d{4}-\d{2}-\d{2}/.test(String(inicio)) && dataRetorno < String(inicio).slice(0,10));
+  const futuro = !!dataRetorno && dataRetorno > todayStr();
+  const valido = !!dataRetorno && !antesDoInicio && !futuro;
   return (
     <div style={{position:"fixed",inset:0,background:"rgba(0,0,0,.6)",display:"flex",alignItems:"center",justifyContent:"center",zIndex:200,padding:16}}>
       <div style={{background:dark?"#0b1220":"#fff",borderRadius:14,padding:"20px 18px",width:"100%",maxWidth:400,border:`1px solid ${dark?"#1e293b":"#e2e8f0"}`}}>
-        <div style={{fontSize:16,fontWeight:800,...S.txtPrimary,marginBottom:4}}><Ico n="check"/> Encerrar afastamento</div>
+        <div style={{fontSize:16,fontWeight:800,...S.txtPrimary,marginBottom:4}}><Ico n="check"/> Registrar retorno</div>
         <div style={{fontSize:12,...S.txtSecondary,marginBottom:14}}>
           {colab?.nome}{inicio?` · afastado desde ${fmtDate(inicio)}`:""}
         </div>
         <label style={S.lbl}>Data real de retorno</label>
         <input type="date" value={dataRetorno} onChange={e=>setDataRetorno(e.target.value)}
           style={{width:"100%",background:dark?"#0f172a":"#f8fafc",border:`1px solid ${dark?"#1e293b":"#cbd5e1"}`,borderRadius:8,padding:"9px 11px",fontSize:14,...S.txtPrimary,marginBottom:12,boxSizing:"border-box"}}/>
-        {previa!=null && (
+        {antesDoInicio && <div role="alert" style={{fontSize:12,color:"#ef4444",fontWeight:700,marginBottom:14}}>O retorno não pode ser antes do início do afastamento.</div>}
+        {futuro && <div role="alert" style={{fontSize:12,color:"#ef4444",fontWeight:700,marginBottom:14}}>Registre o retorno no dia em que a pessoa voltar (data futura não entra).</div>}
+        {valido && previa!=null && (
           <div style={{fontSize:12,color:"#f59e0b",fontWeight:700,marginBottom:14}}>
-            Será contabilizado como {previa} dia(s) de falta no histórico.
+            {porPlantoes ? `Afastamento de ${previa-1} dia(s). A partir do retorno a pessoa deixa de aparecer como afastada e volta a contar como ativa.` : `Será contabilizado como ${previa} dia(s) de falta no histórico.`}
           </div>
         )}
         <div style={{display:"flex",gap:8}}>
           <button onClick={onCancel} style={{flex:1,background:"transparent",border:`1px solid ${dark?"#1e293b":"#cbd5e1"}`,...S.txtSecondary,borderRadius:8,padding:"11px",fontSize:13,fontWeight:700,cursor:"pointer"}}>Cancelar</button>
           <button disabled={!valido} onClick={()=>valido&&onConfirm(dataRetorno)}
-            style={{flex:1,background:valido?"linear-gradient(135deg,#16a34a,#15803d)":"#1e293b",border:"none",color:valido?"#fff":"#475569",borderRadius:8,padding:"11px",fontSize:13,fontWeight:700,cursor:valido?"pointer":"not-allowed"}}>Encerrar</button>
+            style={{flex:1,background:valido?"linear-gradient(135deg,#16a34a,#15803d)":"#1e293b",border:"none",color:valido?"#fff":"#475569",borderRadius:8,padding:"11px",fontSize:13,fontWeight:700,cursor:valido?"pointer":"not-allowed"}}>Registrar retorno</button>
         </div>
       </div>
     </div>
@@ -2645,8 +2668,13 @@ function EquipeAppInner({ project, onBack, dark: darkProp, onToggleTheme, shared
     const newColabs = equipeData.colaboradores.map(c=>{
       if(c.id!==colabId) return c;
       const newHist = (c.historico||[]).map(h=>{
+        // Afastamento por plantões (ex.: INSS): só registra o retorno; as faltas já lançadas não mudam.
+        if(entry && h.id===entry.id && h.afastamentoPlantoes && !h.emAberto) return {
+          ...h, retornoEm:retornoISO, dataRetorno:retornoISO, retornoRegistradoEm:new Date().toISOString(), retornoPor:adminAuth?"Gerencial":"Líder (PIN do projeto)",
+          diasAfastado: totalDias!=null ? Math.max(0,totalDias-1) : h.diasAfastado,
+        };
         if(entry && h.id===entry.id) return {
-          ...h, emAberto:false, dataRetorno:retornoISO, diasAfastado:totalDias,
+          ...h, emAberto:false, dataRetorno:retornoISO, retornoEm:retornoISO, retornoRegistradoEm:new Date().toISOString(), retornoPor:adminAuth?"Gerencial":"Líder (PIN do projeto)", diasAfastado:totalDias,
           diasFalta: totalDias!=null ? totalDias : h.diasFalta,
           label:`Afastamento — ${totalDias!=null?totalDias+" dia(s) · ":""}${fmtDate(h.data)} a ${fmtDate(retornoISO)}`
         };
