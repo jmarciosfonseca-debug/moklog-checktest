@@ -10,6 +10,7 @@ import { garantirLinkManutencao } from "./followupLink/garantirLink";
 import { canonicalFollowupKey } from "./followups";
 import { itensDoEstado, resumo, classificar, diasEntre, estadoTratativa, DIAS_FOLLOWUP_VENCIDO } from "./relatorios/metricas";
 import { montarLaudoSemanal } from "./relatorios/laudoSemanal";
+import { relatorioAnterior } from "./relatorios/laudoEvolucao";
 import { montarComparativoGrupo } from "./relatorios/comparativoGrupo";
 import { abrirParaImpressao } from "./relatorios/padraoMoked";
 
@@ -191,10 +192,11 @@ async function qrDoFollowup(project, state, meta) {
   }
 }
 
-export async function generatePDF(project, state, meta, photos, ctmkInfo, inquilinosInfo, energiaInfo, followupsInfo) {
+// `historico` (06/12/2026): histórico de testes do projeto; dele sai o teste anterior para o bloco "Semana anterior × esta semana".
+export async function generatePDF(project, state, meta, photos, ctmkInfo, inquilinosInfo, energiaInfo, followupsInfo, historico) {
   if(!project||!state||!meta) return;
   const fu = await qrDoFollowup(project, state, meta);
-  const html = montarLaudoSemanal(project, state, meta, { ctmkInfo, energiaInfo, followupsInfo, linkFollowup: fu.url ? fu : null, hoje: new Date() });
+  const html = montarLaudoSemanal(project, state, meta, { ctmkInfo, energiaInfo, followupsInfo, linkFollowup: fu.url ? fu : null, hoje: new Date(), anterior: relatorioAnterior(historico, meta) });
   abrirParaImpressao(html, `laudo_${project.id}_${meta.date||"relatorio"}.html`);
   if (fu.aviso) setTimeout(() => { try { window.alert(fu.aviso); } catch { /* sem alerta */ } }, 400);
 }

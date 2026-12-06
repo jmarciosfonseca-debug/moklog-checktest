@@ -6,11 +6,11 @@ import { documentoMoked, escHTML, dataBR, num1, horaBR } from "./padraoMoked";
 import { itensDoEstado, resumo, porCategoria, falhasPorSistema, diasEntre, DIAS_FOLLOWUP_VENCIDO } from "./metricas";
 import { gravacaoDoTeste, textoGravacao, MINIMO_DIAS } from "../gravacaoSemanal";
 import { canonicalFollowupKey } from "../followups";
+import { compararSemanas, casosDoFunil, etapaDaPendencia, ETAPAS } from "./laudoEvolucao";
 
 const COR = { ok: "#374151", wa: "#D97706", da: "#B91C1C" };
 const faixa = (pct) => (pct >= 95 ? "ok" : pct >= 85 ? "wa" : "da");
-const COM_QUEM_ROTULO = { manutencao: "Com a manutenção", moked: "Com a Moked", administracao: "Aguardando aprovação da administração" };
-const FU_ROTULO = { aguardando: "Aguardando retorno", proposta: "Proposta enviada", aprovado: "Aprovado", execucao: "Em execução", executado: "Serviço executado", reprovado: "Reprovado", resolvido: "Resolvido" };
+const FU_ROTULO = { aguardando: "Aguardando retorno", proposta: "Proposta enviada", aprovado: "Aprovado pela administração", execucao: "Em execução", executado: "Serviço executado", reprovado: "Proposta reprovada", resolvido: "Resolvido" };
 const FU_CLASSE = { aguardando: "wa", proposta: "in", aprovado: "in", execucao: "wa", executado: "in", reprovado: "da", resolvido: "ok" };
 const MESES = ["Janeiro", "Fevereiro", "Março", "Abril", "Maio", "Junho", "Julho", "Agosto", "Setembro", "Outubro", "Novembro", "Dezembro"];
 
@@ -47,8 +47,6 @@ export function pendenciasDoLaudo(project, itens, followupsInfo, hoje = new Date
   }).sort((a, b) => (b.dias ?? -1) - (a.dias ?? -1));
 }
 
-// Follow-ups no laudo (22/11/2026): máximo de registros impressos por tratativa (os mais recentes); o resto fica no app.
-export const MAX_TRAT_ENTRADAS = 3;
 const tempoEntrada = (e) => { const t = new Date(e?.em || e?.data || "").getTime(); return Number.isNaN(t) ? 0 : t; };
 // Mais recentes primeiro (ordem estável quando não há data).
 export const entradasRecentes = (entries) => (entries || []).map((e, i) => [e, i]).sort((a, b) => tempoEntrada(b[0]) - tempoEntrada(a[0]) || a[1] - b[1]).map((x) => x[0]);
@@ -79,11 +77,38 @@ export const nomeSistema = (lbl) => String(lbl || "").replace(/^\s*\d+[A-Za-z]?\
 
 // `single` (06/11/2026): o Relatório Situacional do Modo Single usa este MESMO documento (padrão Moked), com título,
 // numeração (MK-<cód>-RS) e textos próprios da vistoria, mais um bloco extra (falhas por criticidade) antes das pendências.
-export function montarLaudoSemanal(project, state, meta, { ctmkInfo = null, energiaInfo = null, followupsInfo = null, linkFollowup = null, hoje = new Date(), single = null } = {}) {
+export function montarLaudoSemanal(project, state, meta, { ctmkInfo = null, energiaInfo = null, followupsInfo = null, linkFollowup = null, hoje = new Date(), single = null, anterior = null } = {}) {
   const itens = itensDoEstado(project, state);
   const r = resumo(itens);
   const saude = Math.round(r.saude * 10) / 10;
   const fx = faixa(saude);
+  // ── Semana anterior × esta semana (06/12/2026): ▲ verde = melhorou · ▼ vermelho = piorou.
+  const cmp = !single && anterior && anterior.state ? compararSemanas(project, state, anterior.state) : null;
+  const pp = (x) => num1(Math.abs(x));
+  const tend = (d) => (d == null ? '<span class="mk-nao">—</span>' : d > 0 ? `<span class="ls-up">▲ +${pp(d)}</span>` : d < 0 ? `<span class="ls-dn">▼ −${pp(d)}</span>` : '<span class="mk-mu">= igual</span>');
+  const tendQtd = (d) => (d < 0 ? `<span class="ls-up">▲ ${-d} a menos</span>` : d > 0 ? `<span class="ls-dn">▼ ${d} a mais</span>` : '<span class="mk-mu">= igual</span>');
+  // "CFTV: CF-41, CF-43 · CANCELAS: Acesso 03" — itens agrupados pelo sistema, sem repetir o nome do sistema.
+  const porSistema = (lista) => {
+    const m = new Map();
+    lista.forEach((x) => { const s = nomeSistema(x.cat); if (!m.has(s)) m.set(s, []); if (!x.unico) m.get(s).push(x.item); });
+    return [...m.entries()].sort((a, b) => a[0].localeCompare(b[0], "pt-BR")).map(([s, its]) => `<b>${escHTML(s)}</b>${its.length ? `: ${its.map(escHTML).join(", ")}` : ""}`).join(" · ");
+  };
+  let evolucao = "";
+  if (cmp) {
+    const semAnt = rotuloSemana(anterior.meta?.date), a = cmp.antes, n = cmp.atual;
+    const cel = (rot, de, para, t) => `<div class="ls-evc"><div class="mk-lb">${rot}</div><div class="ls-evv"><span>${de}</span><i>→</i><b>${para}</b></div><div class="mk-sm">${t}</div></div>`;
+    const mud = (cls, titulo, lista, vazio) => `<div class="ls-mu ${cls}"><div class="ls-muh">${titulo} · ${lista.length}</div><div class="mk-sm">${lista.length ? porSistema(lista) : `<span class="mk-mu">${vazio}</span>`}</div></div>`;
+    const extras = [
+      cmp.agravaram.length ? `<span class="ls-dn">▼ ${cmp.agravaram.length} de parcial para inoperante</span> (${porSistema(cmp.agravaram)})` : "",
+      cmp.atenuaram.length ? `<span class="ls-up">▲ ${cmp.atenuaram.length} de inoperante para parcial</span> (${porSistema(cmp.atenuaram)})` : "",
+      `${cmp.iguais} ${cmp.iguais === 1 ? "falha segue" : "falhas seguem"} como na semana anterior`,
+    ].filter(Boolean).join(" · ");
+    evolucao = `<section class="mk-bloco"><div class="mk-h2">Semana anterior × esta semana <span class="mk-mu">· ${escHTML(semAnt)} (${dataBR(anterior.meta?.date)}) → ${escHTML(rotuloSemana(meta?.date))} (${dataBR(meta?.date)})</span></div>
+      <div class="ls-ev">${cel("Saúde geral", `${num1(a.saude)}%`, `${num1(n.saude)}%`, cmp.delta ? `${tend(cmp.delta)} ponto${Math.abs(cmp.delta) === 1 ? "" : "s"}` : tend(0))}${cel("Inoperantes", a.inop, n.inop, tendQtd(n.inop - a.inop))}${cel("Parciais", a.parcial, n.parcial, tendQtd(n.parcial - a.parcial))}</div>
+      <div class="ls-mud">${mud("ls-mu-up", "▲ Voltaram a operar", cmp.voltaram, "Nenhum item voltou a operar nesta semana.")}${mud("ls-mu-dn", "▼ Novas falhas", cmp.novas, "Nenhuma falha nova nesta semana.")}</div>
+      <div class="mk-nota">${extras}. Item que volta a operar no teste sai do follow-up automaticamente.</div></section>`;
+  }
+
   // Marcio, 26/10/2026: sistemas em ORDEM ALFABÉTICA pelo nome (sem o número do cadastro) e renumerados 1..N
   // no documento, para a numeração sempre começar em 1 e acompanhar a lista. As falhas continuam destacadas na linha.
   const cats = porCategoria(itens).map((c) => ({ ...c, _f: c.inop + c.parcial, nome: nomeSistema(c.cat) }))
@@ -130,79 +155,83 @@ export function montarLaudoSemanal(project, state, meta, { ctmkInfo = null, ener
     const falhas = fs.find((x) => x.cat === c.cat);
     return `<tr><td><b>${escHTML(c.rotulo)}</b></td><td class="mk-num">${c.ok}/${c.total}</td>
       <td>${falhas ? `<div class="ls-fb"><span class="ls-ft">${falhas.inop ? `<span style="background:#B91C1C;width:${((falhas.inop / mx) * 100).toFixed(1)}%"></span>` : ""}${falhas.parcial ? `<span style="background:#D97706;width:${((falhas.parcial / mx) * 100).toFixed(1)}%"></span>` : ""}</span><span class="mk-sm">${falhas.inop ? `<b class="mk-da">${falhas.inop}</b> inop.` : ""}${falhas.inop && falhas.parcial ? " · " : ""}${falhas.parcial ? `<b class="mk-wa">${falhas.parcial}</b> parc.` : ""}</span></div>` : '<span class="mk-nao">—</span>'}</td>
-      <td><div style="display:flex;align-items:center;gap:6px"><span style="flex:1;height:7px;background:#EEF0F3;border-radius:4px;overflow:hidden"><span style="display:block;height:100%;width:${s}%;background:${COR[f]}"></span></span><span class="mk-b mk-b-${f}">${num1(s)}%</span></div></td></tr>`;
+      <td><div style="display:flex;align-items:center;gap:6px"><span style="flex:1;height:7px;background:#EEF0F3;border-radius:4px;overflow:hidden"><span style="display:block;height:100%;width:${s}%;background:${COR[f]}"></span></span><span class="mk-b mk-b-${f}">${num1(s)}%</span></div></td>${cmp ? `<td class="mk-num">${tend(cmp.porCat.get(c.catId))}</td>` : ""}</tr>`;
   }).join("");
   const disponibilidade = cats.length
     ? `<section><div class="mk-h2">Disponibilidade por sistema <span class="mk-mu">· ${cats.length} sistemas · ${fs.length ? `falhas em ${fs.length}` : "nenhuma falha"}</span></div>
-      <table class="mk-tb"><colgroup><col style="width:34%"><col style="width:12%"><col style="width:26%"><col style="width:28%"></colgroup>
-      <thead><tr><th>Sistema</th><th class="mk-num">Operac./total</th><th>Onde estão as falhas</th><th>Saúde</th></tr></thead><tbody>${linhasCat}</tbody></table></section>`
+      <table class="mk-tb">${cmp ? '<colgroup><col style="width:31%"><col style="width:11%"><col style="width:23%"><col style="width:23%"><col style="width:12%"></colgroup>' : '<colgroup><col style="width:34%"><col style="width:12%"><col style="width:26%"><col style="width:28%"></colgroup>'}
+      <thead><tr><th>Sistema</th><th class="mk-num">Operac./total</th><th>Onde estão as falhas</th><th>Saúde</th>${cmp ? '<th class="mk-num">vs. sem. anterior</th>' : ""}</tr></thead><tbody>${linhasCat}</tbody></table></section>`
     : `<div class="mk-vazio"><div class="mk-big">0</div><div class="mk-kl">sistemas cadastrados</div></div>`;
   // Tempo de gravação (06/11/2026): faixa informada pela equipe no teste semanal, em quantidade do projeto.
   const grav = gravacaoDoTeste(project, state);
   const blocoGravacao = grav ? `<section><div class="mk-h2">Tempo de gravação CFTV <span class="mk-mu">· mínimo ${MINIMO_DIAS} dias · ${grav.total} câmeras</span></div>
       <div class="mk-nota" style="border-left:4px solid ${grav.cor};padding-left:10px">${grav.pct === null ? "Não informado neste teste." : grav.pct === 0 ? `<b>Todas as câmeras</b> com ${MINIMO_DIAS} dias ou mais de gravação.` : `<b>Até ${grav.pct}% das câmeras (até ≈ ${grav.cameras} de ${grav.total})</b> com menos de ${MINIMO_DIAS} dias de gravação.`}${grav.obs ? ` Observação da equipe: ${escHTML(grav.obs)}` : ""}</div></section>` : "";
 
-  // ── Pendências e tratativas
-  // 22/11/2026 (Marcio): o laudo crescia com o nº de follow-ups (a mesma OS/orçamento impressa uma vez por item).
-  // Agora: (1) itens iguais (mesmo sistema, diagnóstico, início, status e tratativa) viram UMA linha; (2) tratativa que vale
-  // para 2+ linhas é impressa UMA vez (T1, T2…) com a lista dos itens que ela cobre; (3) no máximo MAX_TRAT_ENTRADAS
-  // registros por tratativa (os mais recentes); o resto fica no histórico do app. Tratativa de uma linha só segue inline.
+  // ── Follow-up das pendências (06/12/2026, Marcio): em vez da tabela de tratativas repetidas, um FUNIL.
+  // Cada caso (a mesma OS / proposta) aparece UMA vez, na etapa em que está; quem aprova proposta é a administração.
+  // A relação item a item continua no documento, mais abaixo, organizada por sistema e em linhas curtas.
   const pill = (st) => (st === "partial" ? '<span class="mk-b mk-b-wa">Parcial</span>' : '<span class="mk-b mk-b-da">Inoperante</span>');
-  const sistemaDe = (p) => nomeSistema(rotuloCat.get(p.cat) || p.cat);
-  const grupos = agruparPendencias(pend);
-  // A unidade que se repete é o REGISTRO de follow-up (uma OS, um orçamento), não a cadeia inteira: cada registro usado por
-  // 2+ linhas é impresso uma vez (T1, T2…) e nas linhas aparece só a remissão (→ T1) na coluna Tratativa.
-  const registrosDe = (g) => (g.itens[0].trat ? entradasRecentes(g.itens[0].trat.entries).slice(0, MAX_TRAT_ENTRADAS) : []);
-  const usoRegistro = new Map(); // chave do registro → { e, trat, grupos }
-  grupos.forEach((g) => registrosDe(g).forEach((e) => { const k = chaveEntrada(e); const u = usoRegistro.get(k) || { e, trat: g.itens[0].trat, grupos: [] }; u.grupos.push(g); usoRegistro.set(k, u); }));
-  const refs = new Map(); // chave do registro compartilhado → "T1"
-  grupos.forEach((g) => registrosDe(g).forEach((e) => { const k = chaveEntrada(e); if (usoRegistro.get(k).grupos.length > 1 && !refs.has(k)) refs.set(k, `T${refs.size + 1}`); }));
-  const entradaHTML = (e, trat) => {
-    const st = e.status || trat.statusAtual;
-    const quando = e.em || e.data || "";
-    const d = quando ? new Date(quando) : null;
-    const quandoFmt = d && !Number.isNaN(d.getTime()) ? d.toLocaleDateString("pt-BR") : "";
-    const dias = diasEntre(quando, hoje);
-    const cab = `<span class="mk-b mk-b-${FU_CLASSE[st] || "wa"}">${escHTML(FU_ROTULO[st] || "Aguardando retorno")}</span><span class="mk-mu mk-sm">${quandoFmt}${e.responsavel ? ` · ${escHTML(e.responsavel)}` : ""}${dias != null && dias > DIAS_FOLLOWUP_VENCIDO ? ` · <span class="mk-inv">há ${dias} dias</span>` : ""}</span>`;
-    const prop = e.proposta && e.proposta.numero ? `<div class="mk-sm"><b>Proposta nº ${escHTML(e.proposta.numero)}</b>${e.proposta.valor ? ` · ${escHTML(e.proposta.valor)}` : ""}${e.previsao ? ` · previsão ${escHTML(e.previsao)}` : ""}</div>` : "";
-    return `<div class="ls-tr">${cab}${prop}${e.texto ? `<div>${escHTML(e.texto)}</div>` : ""}${e.link ? `<div class="mk-sm" style="word-break:break-all">↳ <a href="${escHTML(e.link)}" style="color:#1D4ED8">${escHTML(e.link)}</a></div>` : ""}</div>`;
+  const funil = casosDoFunil(pend, hoje, cmp ? anterior.meta?.date : null);
+  const refDoItem = new Map();
+  funil.casos.forEach((c) => c.itens.forEach((p) => refDoItem.set(p.key, c)));
+  const brl = (v) => v.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
+  const pontos = (n) => `<span class="ls-pts">${"●".repeat(n)}<i>${"●".repeat(4 - n)}</i></span>`;
+  const dataCurta = (q) => { const d = q ? new Date(q) : null; return d && !Number.isNaN(d.getTime()) ? d.toLocaleDateString("pt-BR") : ""; };
+  const faixaFunil = ETAPAS.map((e, i) => {
+    const q = funil.contagem[e.id];
+    const extra = e.id === "aprovacao" && q ? `<div class="ls-fev">${funil.totalAprovacao ? brl(funil.totalAprovacao) : ""}${funil.totalAprovacao && funil.propostasSemValor ? " + " : ""}${funil.propostasSemValor ? `${funil.propostasSemValor} sem valor informado` : ""}</div>` : "";
+    return `${i ? '<div class="ls-fa">➜</div>' : ""}<div class="ls-fe${e.id === "aprovacao" && q ? " ls-fe-at" : ""}${q ? "" : " ls-fe-0"}"><div class="ls-feq">${q}</div><div class="ls-fer">${e.rotulo}</div><div class="ls-fes">${e.sub}</div>${extra}</div>`;
+  }).join("");
+  const casoHTML = (c) => {
+    const e = c.registro, prop = e.proposta && e.proposta.numero;
+    const titulo = prop ? `Proposta nº ${escHTML(e.proposta.numero)}` : escHTML(FU_ROTULO[c.status] || "Aguardando retorno");
+    const marca = c.status === "reprovado" ? ' <span class="mk-b mk-b-da">Proposta reprovada</span>' : c.status === "executado" ? ' <span class="mk-b mk-b-wa">Serviço executado · falha persiste no teste</span>' : "";
+    const novidade = c.novidade ? '<span class="mk-b mk-b-in">Novidade desta semana</span>' : c.diasRegistro != null ? `<span class="${c.diasRegistro > DIAS_FOLLOWUP_VENCIDO ? "mk-inv" : "mk-mu"}">sem novidade há ${c.diasRegistro} d</span>` : "";
+    return `<tr><td><b>${c.ref} · ${titulo}</b>${prop && e.proposta.valor ? ` · <b>${escHTML(e.proposta.valor)}</b>` : ""}${marca}<div class="mk-mu mk-sm">${[e.responsavel, e.previsao ? `previsão ${e.previsao}` : ""].filter(Boolean).map(escHTML).join(" · ")}</div>${e.texto ? `<div class="mk-sm ls-ctx">${escHTML(e.texto)}</div>` : ""}${e.link ? `<div class="mk-sm" style="word-break:break-all">↳ <a href="${escHTML(e.link)}" style="color:#1D4ED8">${escHTML(e.link)}</a></div>` : ""}${c.anteriores ? `<div class="mk-mu mk-sm">+ ${c.anteriores} registro${c.anteriores === 1 ? "" : "s"} anterior${c.anteriores === 1 ? "" : "es"} no histórico do app</div>` : ""}</td>
+      <td><b>${c.itens.length} ${c.itens.length === 1 ? "item" : "itens"}</b><div class="mk-sm">${porSistema(c.itens)}</div></td>
+      <td class="mk-num"><b class="${c.diasAberto > 180 ? "mk-da" : c.diasAberto >= 30 ? "mk-wa" : ""}">${c.itens.length > 1 ? "até " : ""}${c.diasAberto} d</b></td>
+      <td class="mk-sm">${dataCurta(e.em || e.data)}<div>${novidade}</div></td></tr>`;
   };
-  const linhasPend = grupos.map((g) => {
-    const p = g.itens[0];
-    const nome = p.unico ? p.cat : p.item;
-    const dispositivo = g.itens.length > 1
-      ? `<b>${g.itens.length} itens</b><div class="mk-mu">${escHTML(rotuloCat.get(p.cat) || p.cat)}</div><div class="mk-sm">${g.itens.map((x) => escHTML(x.item)).join(", ")}</div>`
-      : `<b>${escHTML(nome)}</b>${p.unico ? "" : `<div class="mk-mu">${escHTML(rotuloCat.get(p.cat) || p.cat)}</div>`}`;
-    const regs = registrosDe(g);
-    const remissoes = regs.map((e) => refs.get(chaveEntrada(e))).filter(Boolean).join(" · ");
-    const ultimo = p.trat ? (p.trat.entries.length ? p.trat.entries[p.trat.entries.length - 1].status || p.trat.statusAtual : p.trat.statusAtual) : null;
-    const linha = `<tr><td>${dispositivo}</td>
-      <td>${p.note && p.note !== "--" ? escHTML(p.note) : '<span class="mk-nao">Sem descrição registrada</span>'}</td>
-      <td class="mk-num">${p.dias != null ? `<b class="${p.dias > 180 ? "mk-da" : p.dias >= 30 ? "mk-wa" : ""}">${p.dias} d</b>` : '<span class="mk-nao">—</span>'}${p.since ? `<div class="mk-mu">desde ${dataBR(p.since)}</div>` : ""}</td>
-      <td>${pill(p.status)}</td>
-      <td>${p.trat ? `<span class="mk-b mk-b-${FU_CLASSE[ultimo] || "wa"}">${escHTML(FU_ROTULO[ultimo] || "Aguardando retorno")}</span>${COM_QUEM_ROTULO[p.trat.comQuem] ? `<div class="mk-mu mk-sm">${COM_QUEM_ROTULO[p.trat.comQuem]}${p.trat.comQuem === "manutencao" && (p.trat.entries[0] || {}).status === "aguardando" ? " — análise do técnico, sem proposta" : ""}</div>` : ""}${remissoes ? `<div class="mk-sm"><b>→ ${remissoes}</b></div>` : ""}` : '<span class="mk-nao">Sem tratativa</span>'}</td></tr>`;
-    // Registros só desta linha ficam abaixo dela; os compartilhados aparecem só como remissão (T1, T2…) na coluna Tratativa.
-    const proprios = regs.filter((e) => !refs.has(chaveEntrada(e)));
-    const resto = p.trat ? p.trat.entries.length - regs.length : 0;
-    if (!proprios.length && !(resto > 0)) return linha;
-    const itensTrat = proprios.map((e) => entradaHTML(e, p.trat)).join("")
-      + (resto > 0 ? `<div class="mk-mu mk-sm">+ ${resto} registro${resto === 1 ? "" : "s"} anterior${resto === 1 ? "" : "es"} no histórico do app</div>` : "");
-    return linha + `<tr class="ls-trl"><td colspan="5"><div class="ls-trw"><div class="mk-lb" style="margin-bottom:4px">Tratativas registradas (${proprios.length})</div>${itensTrat}</div></td></tr>`;
+  const blocoEtapa = (id) => {
+    const et = ETAPAS.find((x) => x.id === id), cs = funil.casos.filter((c) => c.etapa === id);
+    if (!cs.length) return "";
+    return `<div class="ls-eh${id === "aprovacao" ? " ls-eh-at" : ""}">${pontos(et.n)}<b>${et.rotulo}</b> — ${et.sub} <span class="mk-mu">· ${funil.contagem[id]} ${funil.contagem[id] === 1 ? "item" : "itens"} em ${cs.length} ${cs.length === 1 ? "caso" : "casos"}</span></div>
+      <table class="mk-tb ls-cs"><colgroup><col style="width:46%"><col style="width:28%"><col style="width:10%"><col style="width:16%"></colgroup>
+      <thead><tr><th>Caso</th><th>Itens cobertos</th><th class="mk-num">Em aberto</th><th>Última atualização</th></tr></thead><tbody>${cs.map(casoHTML).join("")}</tbody></table>`;
+  };
+  const semTratativa = pend.filter((p) => !p.trat);
+  const blocoSem = semTratativa.length ? `<div class="ls-eh">${pontos(1)}<b>Falha apontada</b> — sem tratativa registrada <span class="mk-mu">· ${semTratativa.length} ${semTratativa.length === 1 ? "item" : "itens"}</span></div><div class="ls-st mk-sm">${porSistema(semTratativa)}</div>` : "";
+  // Relação item a item, por sistema (linhas curtas; itens iguais numa linha só).
+  const etapaCurta = { manutencao: "com a manutenção", aprovacao: "aguarda aprovação · administração", execucao: "aprovado · em execução" };
+  const linhasItens = cats.filter((c) => c._f).map((c) => {
+    const doSistema = pend.filter((p) => p.cat === c.cat);
+    const linhas = agruparPendencias(doSistema).map((g) => {
+      const p = g.itens[0], caso = refDoItem.get(p.key);
+      const nome = p.unico ? "Sistema" : g.itens.map((x) => escHTML(x.item)).join(", ");
+      const nova = cmp && g.itens.some((x) => cmp.chavesNovas.has(x.key)) ? ' <span class="ls-dn">▼ nova</span>' : "";
+      return `<tr><td>${g.itens.length > 1 ? `<b>${g.itens.length} itens</b> · ` : ""}<b>${nome}</b>${nova}</td>
+        <td class="mk-sm">${p.note && p.note !== "--" ? escHTML(p.note) : '<span class="mk-nao">Sem descrição registrada</span>'}</td>
+        <td class="mk-num">${p.dias != null ? `<b class="${p.dias > 180 ? "mk-da" : p.dias >= 30 ? "mk-wa" : ""}">${p.dias} d</b>` : '<span class="mk-nao">—</span>'}${p.since ? `<div class="mk-mu ls-ds">desde ${dataBR(p.since)}</div>` : ""}</td>
+        <td>${pill(p.status)}</td>
+        <td class="mk-sm">${caso ? `<b>${caso.ref}</b> · ${etapaCurta[etapaDaPendencia(p)]}` : '<span class="mk-nao">Sem tratativa</span>'}</td></tr>`;
+    }).join("");
+    return `<tr class="ls-sh"><td colspan="5">${escHTML(c.nome)} <span>· ${doSistema.length} ${doSistema.length === 1 ? "item" : "itens"}${c.inop ? ` · ${c.inop} inop.` : ""}${c.parcial ? ` · ${c.parcial} parc.` : ""}</span></td></tr>${linhas}`;
   }).join("");
-  const blocosCompartilhados = [...refs.entries()].map(([k, ref]) => {
-    const u = usoRegistro.get(k);
-    const cobertos = u.grupos.flatMap((g) => g.itens);
-    const cobre = cobertos.map((x) => `${escHTML(x.unico ? x.cat : x.item)} <span class="mk-mu">(${escHTML(sistemaDe(x))})</span>`).join(" · ");
-    return `<div class="ls-tc"><div class="mk-lb">${ref} · vale para ${cobertos.length} ${cobertos.length === 1 ? "item" : "itens"}</div><div class="mk-sm ls-cob">${cobre}</div><div class="ls-trw">${entradaHTML(u.e, u.trat)}</div></div>`;
-  }).join("");
-  const compartilhadas = blocosCompartilhados ? `<div class="mk-h2" style="margin-top:12px">Registros que valem para vários itens <span class="mk-mu">· ${refs.size} ${refs.size === 1 ? "registro" : "registros"}, impressos uma só vez</span></div>${blocosCompartilhados}` : "";
+
   // QR do link de follow-up da empresa de manutenção (só quando a gestão gera o PDF e há link ativo).
   const blocoLink = linkFollowup && linkFollowup.url ? `<div class="ls-qr">${linkFollowup.qr ? `<img src="${escHTML(linkFollowup.qr)}" alt="QR Code do follow-up" width="86" height="86">` : ""}<div><div class="mk-lb">Atualização de follow-up pela empresa de manutenção</div><div class="mk-sm">Escaneie o QR Code ou acesse o link, informe a situação de cada item (diagnóstico, proposta nº e valor, execução) e toque em <b>Concluir e enviar</b>.</div><div class="mk-sm" style="word-break:break-all"><a href="${escHTML(linkFollowup.url)}" style="color:#1D4ED8">${escHTML(linkFollowup.url)}</a></div></div></div>` : "";
-  const pendencias = `<section><div class="mk-h2">Pendências e tratativas <span class="mk-mu">· ${pend.length} ${pend.length === 1 ? "item" : "itens"}, por tempo em aberto</span></div>
-    ${pend.length ? `<table class="mk-tb"><colgroup><col style="width:24%"><col style="width:30%"><col style="width:12%"><col style="width:13%"><col style="width:21%"></colgroup>
-      <thead><tr><th>Dispositivo</th><th>Diagnóstico</th><th class="mk-num">Em aberto</th><th>Status</th><th>Tratativa</th></tr></thead><tbody>${linhasPend}</tbody></table>
-      <div class="mk-nota">Itens inoperantes e parciais em ordem decrescente de tempo em aberto. As tratativas vêm do registro de follow-up da gestão Moked; itens resolvidos deixam de ser exibidos. Follow-up há mais de ${DIAS_FOLLOWUP_VENCIDO} dias sem atualização é marcado como vencido. Itens com o mesmo diagnóstico e a mesma tratativa aparecem numa só linha; o registro de follow-up (OS, orçamento) que vale para vários itens é impresso uma única vez (T1, T2…).</div>${compartilhadas}${blocoLink}`
+  const temFollowup = funil.casos.length > 0;
+  // Sem nenhum follow-up registrado (ex.: vistoria Single) não há funil: fica só a relação de pendências por sistema.
+  const qtdItens = `${pend.length} ${pend.length === 1 ? "item" : "itens"}`;
+  const tabelaItens = `<table class="mk-tb ls-it"><colgroup><col style="width:26%"><col style="width:30%"><col style="width:12%"><col style="width:11%"><col style="width:21%"></colgroup>
+      <thead><tr><th>Item</th><th>Diagnóstico</th><th class="mk-num">Em aberto</th><th>Status</th><th>Follow-up</th></tr></thead><tbody>${linhasItens}</tbody></table>`;
+  const pendencias = `<section><div class="mk-h2">${temFollowup ? "Follow-up das pendências" : "Pendências"} <span class="mk-mu">· ${qtdItens} em aberto${temFollowup ? ` · ${funil.casos.length} ${funil.casos.length === 1 ? "caso" : "casos"}` : ", por sistema"}</span></div>
+    ${pend.length ? (temFollowup ? `<div class="ls-fn">${faixaFunil}</div>${blocoEtapa("aprovacao")}${blocoEtapa("execucao")}${blocoEtapa("manutencao")}${blocoSem}
+      <div class="mk-nota">Cada caso (a mesma OS ou proposta) aparece uma única vez, na etapa em que está, com o registro mais recente. A aprovação de proposta é da administração do condomínio. Item que aparece operacional no teste sai do follow-up automaticamente. Caso há mais de ${DIAS_FOLLOWUP_VENCIDO} dias sem atualização fica marcado.</div>${blocoLink}
+      <div class="mk-h2" style="margin-top:14px">Itens em aberto, por sistema <span class="mk-mu">· ${qtdItens} · a coluna Follow-up aponta o caso (C1, C2…)</span></div>${tabelaItens}`
+      : `${tabelaItens}${blocoLink}`)
     : `<div class="mk-vazio"><div class="mk-big">0</div><div class="mk-kl">pendências</div><div class="mk-mu mk-sm">Todos os dispositivos operacionais nesta verificação.</div></div>`}</section>`;
+
 
   // ── Energia (últimos 7 dias)
   let energia = "";
@@ -226,13 +255,20 @@ export function montarLaudoSemanal(project, state, meta, { ctmkInfo = null, ener
 .ls-vg{display:flex;gap:14px;align-items:center}.ls-leg{font-size:8.8pt;color:#374151;display:grid;gap:4px}.ls-leg i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:6px;vertical-align:-1px}.ls-leg span{color:#6B7280}
 .ls-fb{display:flex;align-items:center;gap:6px}.ls-ft{display:flex;gap:2px;flex:1;height:8px}.ls-ft span{display:block;height:8px;border-radius:2px}
 .ls-qr{display:flex;gap:12px;align-items:center;border:1px solid #E5E7EB;border-radius:8px;padding:8px 10px;margin-top:8px;break-inside:avoid}.ls-qr img{flex:none}
-.ls-tc{margin:6px 0 8px;break-inside:avoid}.ls-cob{margin:2px 0 4px}.ls-trl td{padding:0 6px 6px;border-bottom:1px solid #EEF0F3}.ls-trw{border-left:2.5px solid #111827;background:#F9FAFB;padding:6px 10px;border-radius:0 6px 6px 0}.ls-tr{margin:3px 0 5px;font-size:8.8pt}.ls-tr .mk-b{margin-right:6px}
 .ls-info{display:grid;grid-template-columns:repeat(4,1fr);border:1px solid #E5E7EB;border-radius:8px;overflow:hidden}.ls-i{padding:7px 10px;border-right:1px solid #EEF0F3;border-bottom:1px solid #EEF0F3;font-size:9.4pt;font-weight:600}.ls-i:nth-child(4n){border-right:none}.ls-i:nth-last-child(-n+4){border-bottom:none}
-.ls-leg i,.ls-ft span,.ls-trw{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+.ls-up{color:#15803D;font-weight:700;white-space:nowrap}.ls-dn{color:#B91C1C;font-weight:700;white-space:nowrap}
+.ls-ev{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:8px}.ls-evc{border:1px solid #E5E7EB;border-radius:8px;padding:7px 10px}.ls-evv{font-size:13pt;display:flex;align-items:baseline;gap:6px;margin:1px 0}.ls-evv span{color:#6B7280}.ls-evv i{font-style:normal;color:#9CA3AF}.ls-evv b{font-size:15pt}
+.ls-mud{display:grid;grid-template-columns:1fr 1fr;gap:8px}.ls-mu{border-radius:0 6px 6px 0;padding:6px 10px;break-inside:avoid}.ls-mu-up{border-left:3px solid #15803D;background:#F0FDF4}.ls-mu-dn{border-left:3px solid #B91C1C;background:#FEF2F2}.ls-muh{font-weight:700;font-size:9.4pt;margin-bottom:2px}.ls-mu-up .ls-muh{color:#15803D}.ls-mu-dn .ls-muh{color:#B91C1C}
+.ls-fn{display:flex;align-items:stretch;gap:4px;margin:4px 0 10px;break-inside:avoid}.ls-fe{flex:1;border:1px solid #E5E7EB;border-radius:8px;padding:7px 8px;text-align:center}.ls-fe-at{border:2px solid #111827;background:#F9FAFB}.ls-fe-0{opacity:.55}.ls-feq{font-size:17pt;font-weight:700;line-height:1.1}.ls-fer{font-size:9pt;font-weight:700}.ls-fes{font-size:7.8pt;color:#6B7280}.ls-fev{font-size:8.6pt;font-weight:700;margin-top:2px}.ls-fa{align-self:center;color:#9CA3AF;font-size:12pt}
+.ls-eh{margin:10px 0 3px;font-size:9.4pt;break-after:avoid}.ls-eh-at{border-left:3px solid #111827;padding-left:7px}.ls-pts{letter-spacing:1px;margin-right:6px;color:#111827}.ls-pts i{font-style:normal;color:#D1D5DB}
+.ls-cs td{vertical-align:top}.ls-cs tr{break-inside:avoid}.ls-ctx{color:#374151;margin-top:2px}.ls-st{border-left:2.5px solid #D1D5DB;padding:4px 10px;margin-bottom:4px}
+.ls-it td{padding-top:3px;padding-bottom:3px;vertical-align:top}.ls-it tr{break-inside:avoid}.ls-sh td{background:#F3F4F6;font-weight:700;font-size:8.8pt;padding:3px 6px}.ls-sh span{font-weight:400;color:#6B7280}.ls-ds{font-size:7.6pt;white-space:nowrap}
+.ls-leg i,.ls-ft span,.ls-mu,.ls-fe-at,.ls-sh td{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+@media screen and (max-width:640px){.ls-ev,.ls-mud{grid-template-columns:1fr}.ls-fn{flex-wrap:wrap}.ls-fa{display:none}.ls-fe{flex:1 1 40%}}
 @media screen and (max-width:640px){.ls-info{grid-template-columns:1fr 1fr}.ls-i:nth-child(4n){border-right:1px solid #EEF0F3}.ls-i:nth-child(2n){border-right:none}}
 </style>`;
 
   const extras = single?.extrasHTML || "";
-  return documentoMoked({ project, titulo, subtitulo: sub, numero, hoje, corpo: css + hero + kpis + disponibilidade + blocoGravacao + extras + pendencias + energia, fecho: execucao, empresaLogo: !single,
+  return documentoMoked({ project, titulo, subtitulo: sub, numero, hoje, corpo: css + hero + kpis + evolucao + disponibilidade + blocoGravacao + extras + pendencias + energia, fecho: execucao, empresaLogo: !single,
     rodape: `${numero} · ${single ? "Relatório Situacional" : "Laudo Técnico Semanal"} · ${project.id} ${project.name || ""} · ${semana} · Moked Consulting Security · Moked CheckTest` });
 }
