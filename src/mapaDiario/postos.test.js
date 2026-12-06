@@ -108,3 +108,28 @@ describe("postos × dimensionamento", () => {
     expect(totaisDoProjeto("P260A")).toEqual({ postos: 4, diurnos: 4, noturnos: 2, folguistas: 2 });
   });
 });
+
+// 06/12/2026 (Marcio): "Posto extra" sem ninguém não é posto vago nem ocorrência — some da leitura do mapa.
+describe("posto extra sem ninguém", () => {
+  const { semPostosEncerrados, extraSemNinguem } = require("./postos");
+  const { ocorrenciasDoMapa } = require("./consolidado");
+  const { validarParaConcluir } = require("./modelo");
+  const p = (rotulo, pessoaNome, situacao = "presente") => ({ id: rotulo + pessoaNome, rotulo, pessoaNome, pessoaId: "", situacao, detalhe: {} });
+  const mapa = (status, extras) => ({ projetoId: "P311A", data: "2026-12-06", turno: "D", status, postos: [p("Vigilante Líder", "Tatiana"), ...extras] });
+  test("marcado 'Sem ninguém' sai sempre; em branco sai no mapa concluído e fica no rascunho", () => {
+    expect(semPostosEncerrados(mapa("enviado", [p("Posto extra", "", "vago")])).postos.map((x) => x.rotulo)).toEqual(["Vigilante Líder"]);
+    expect(semPostosEncerrados(mapa("rascunho", [p("Posto extra", "", "vago")])).postos).toHaveLength(1);
+    expect(semPostosEncerrados(mapa("enviado", [p("Posto extra", "")])).postos).toHaveLength(1);
+    expect(semPostosEncerrados(mapa("rascunho", [p("Posto extra", "")])).postos).toHaveLength(2); // líder ainda vai escolher a pessoa
+  });
+  test("posto extra COM pessoa (FT, cobertura) continua; posto fixo vago continua sendo posto vago", () => {
+    expect(semPostosEncerrados(mapa("enviado", [p("Posto extra", "Carla", "ft")])).postos).toHaveLength(2);
+    expect(extraSemNinguem(p("Vigilante Apoio", "", "vago"), { status: "enviado" })).toBe(false);
+    const m = semPostosEncerrados(mapa("enviado", [p("Posto extra", "", "vago"), p("Vigilante Apoio", "", "vago")]));
+    expect(ocorrenciasDoMapa(m).map((o) => o.posto)).toEqual(["Vigilante Apoio"]);
+  });
+  test("extra em branco não trava o Concluir", () => {
+    const erros = validarParaConcluir({ ...mapa("rascunho", [p("Posto extra", "")]), material: { semAlteracao: true } });
+    expect(erros.some((e) => /Posto extra/.test(e))).toBe(false);
+  });
+});
