@@ -38,6 +38,8 @@ import GestaoFV from "./GestaoFV";
 import { generatePDF, generateConsolidatedPDF, generateGroupComparativePDF, MOKED_LOGO } from "./generatePDF";
 import { montarHTMLSis } from "./relatorios/sis/htmlSis";
 import { itensDoEstado, falhasPorSistema, porCategoria } from "./relatorios/metricas";
+import { relatorioAnterior } from "./relatorios/laudoEvolucao";
+import { deltaSistema, situacaoItem, etiquetaItem, tendenciaContagem, resumoTendencia } from "./relatorios/tendenciaForm";
 import { baixarHtml, abrirParaImpressao } from "./relatorios/padraoMoked";
 import { gerarVisao360HTML } from "./relatorios/visao360Relatorio";
 import PainelCliente from "./cliente/PainelCliente";
@@ -1274,7 +1276,15 @@ function SmartPhotoUpload({catId, catLabel, itemLabel, photos, setPhotos}) {
   );
 }
 
-function SingleCat({cat, value, onChange, photos, setPhotos, recurrence}){
+// 06/12/2026 (Marcio): etiqueta ▲/▼ do item contra o teste anterior, na tela do líder.
+function TagTendencia({atual, anterior, temAnterior, since, hoje, situacao}){
+  const sit = situacao!==undefined ? situacao : situacaoItem(atual, anterior, temAnterior);
+  const e = etiquetaItem(sit, since, hoje);
+  if(!e) return null;
+  return <span data-testid="tag-tendencia" style={{fontSize:10,fontWeight:700,color:e.cor,border:`1px solid ${e.cor}55`,background:`${e.cor}14`,padding:"1px 6px",borderRadius:8,whiteSpace:"nowrap"}}>{e.texto}</span>;
+}
+
+function SingleCat({cat, value, onChange, photos, setPhotos, recurrence, anterior, temAnterior, hoje}){
   const st = resolveStatus(value);
   const recKey = `${cat.id}_0`;
   const badge = recurrence ? getRecurrenceBadge(recurrence[recKey]||0) : null;
@@ -1284,6 +1294,7 @@ function SingleCat({cat, value, onChange, photos, setPhotos, recurrence}){
         <div style={{display:"flex",alignItems:"center",gap:6,flex:1}}>
           <span style={S.catLabel}>{cat.label}</span>
           {badge&&<span style={{fontSize:11,fontWeight:700,color:badge.color,background:badge.bg,padding:"1px 5px",borderRadius:8}}>{badge.label}</span>}
+          <TagTendencia atual={value} anterior={anterior} temAnterior={temAnterior} since={value.since} hoje={hoje}/>
         </div>
         <div style={{display:"flex",gap:4,flexShrink:0}}>
           <button onClick={()=>onChange({...value,status:"ok",note:"",since:""})} style={{...S.sm,...(st==="ok"?S.smOk:{})}}>OK</button>
@@ -1303,7 +1314,7 @@ function SingleCat({cat, value, onChange, photos, setPhotos, recurrence}){
   );
 }
 
-function ItemsCat({cat, values, onChange, photos, setPhotos, recurrence}){
+function ItemsCat({cat, values, onChange, photos, setPhotos, recurrence, anterior, temAnterior, hoje}){
   const upd=(i,patch)=>{const n=[...values];n[i]={...n[i],...patch};onChange(n);};
   const okN=values.filter(v=>(v.status??"ok")==="ok").length;
   const partN=values.filter(v=>v.status==="partial").length;
@@ -1329,6 +1340,7 @@ function ItemsCat({cat, values, onChange, photos, setPhotos, recurrence}){
                 <div style={{display:"flex",alignItems:"center",gap:4,minWidth:80,flexShrink:0}}>
                   <span style={{...S.iLabel,fontSize:12}}>{cat.itemLabels[i]}</span>
                   {badge&&<span style={{fontSize:8,fontWeight:700,color:badge.color,background:badge.bg,padding:"1px 4px",borderRadius:6,whiteSpace:"nowrap"}}>{badge.label}</span>}
+                  <TagTendencia atual={v} anterior={Array.isArray(anterior)?anterior[i]:undefined} temAnterior={!!temAnterior&&Array.isArray(anterior)&&i<anterior.length} since={v.since} hoje={hoje}/>
                 </div>
                 <div style={{display:"flex",gap:4,flexShrink:0}}>
                   <button onClick={()=>upd(i,{status:"ok",note:"",since:""})} style={{...S.sm,...(st==="ok"?S.smOk:{})}}>OK</button>
@@ -1349,7 +1361,7 @@ function ItemsCat({cat, values, onChange, photos, setPhotos, recurrence}){
   );
 }
 
-function CountCat({cat, value, onChange, photos, setPhotos, recurrence, pid}){
+function CountCat({cat, value, onChange, photos, setPhotos, recurrence, pid, anterior, temAnterior, hoje}){
   const total=value.total??cat.total;
   const inop=value.inoperative??[];
   const p=calcPct(total-inop.length,total);
@@ -1358,6 +1370,7 @@ function CountCat({cat, value, onChange, photos, setPhotos, recurrence, pid}){
   const upd=(i,patch)=>onChange({...value,inoperative:inop.map((it,idx)=>idx===i?{...it,...patch}:it)});
   const recKey=`${cat.id}_count`;
   const badge=recurrence?getRecurrenceBadge(recurrence[recKey]||0):null;
+  const tend=tendenciaContagem(value, temAnterior?(anterior||{inoperative:[]}):null);
   return(
     <div style={S.catCard}>
       <div style={S.catHeader}>
@@ -1382,6 +1395,7 @@ function CountCat({cat, value, onChange, photos, setPhotos, recurrence, pid}){
               <div style={{display:"flex",alignItems:"center",gap:4,flexShrink:0}}>
                 <input placeholder="ID (ex: CF-32)" value={it.id} onChange={e=>upd(i,{id:e.target.value})} style={{...S.inp,width:105,fontSize:12}}/>
                 {itemBadge&&<span style={{fontSize:8,fontWeight:700,color:itemBadge.color,background:itemBadge.bg,padding:"1px 4px",borderRadius:6,whiteSpace:"nowrap"}}>{itemBadge.label}</span>}
+                <TagTendencia situacao={tend.situacoes[i]} since={it.since} hoje={hoje}/>
               </div>
               <input placeholder="Problema..." value={it.note} onChange={e=>upd(i,{note:e.target.value})} style={{...S.inp,flex:1,minWidth:100,fontSize:12}}/>
               <input type="date" value={it.since} onChange={e=>upd(i,{since:e.target.value})} style={{...S.inp,maxWidth:145,fontSize:12}}/>
@@ -1391,6 +1405,7 @@ function CountCat({cat, value, onChange, photos, setPhotos, recurrence, pid}){
           </div>
           );
         })}
+        {tend.voltaram.length>0&&<div data-testid="cameras-voltaram" style={{fontSize:11,fontWeight:700,color:"#22c55e",background:"#22c55e14",border:"1px solid #22c55e55",borderRadius:8,padding:"5px 9px",marginBottom:6}}>▲ Voltaram a operar ({tend.voltaram.length}): <span style={{fontWeight:500}}>{tend.voltaram.join(", ")}</span></div>}
         <button onClick={add} style={S.addBtn}>+ Registrar inoperante</button>
       </div>
       {cat.id==="cftv"&&<GravacaoBloco S={S} pid={pid} total={total} value={value.gravacao||null} onChange={g=>onChange({...value,gravacao:g})}/>}
@@ -4007,6 +4022,9 @@ export default function App(){
   const getProjectAuthMode=(pid)=>getAccess(pid);
   const lastForProject=stored[project.id]?.history?.slice(-1)[0]??null;
   const recurrence=analyzeRecurrence(project,stored[project.id]?.history??[]);
+  // Teste anterior ao que está na tela (pela data): base das setas ▲/▼ do formulário do líder.
+  const testeAnterior=relatorioAnterior(stored[project.id]?.history, meta&&meta.date?meta:{date:todayStr()});
+  const hojeTeste=new Date(((meta&&meta.date)||todayStr())+"T12:00:00");
 
   const saveReport=async(st,mt)=>{
     setSyncing(true);setSyncStatus("");
@@ -4488,6 +4506,11 @@ export default function App(){
           <span style={{fontSize:11,color:"#22c55e",background:"#021a0d",padding:"2px 8px",borderRadius:4,fontWeight:700}}><Ico n="checkCirculo"/> {health.ok} OK</span>
           {health.partial>0&&<span style={{fontSize:11,color:"#d97706",background:"#1a1000",padding:"2px 8px",borderRadius:4,fontWeight:700}}><Ico n="alerta"/> {health.partial} Parcial</span>}
           {health.inop>0&&<span style={{fontSize:11,color:"#ef4444",background:"#1a0202",padding:"2px 8px",borderRadius:4,fontWeight:700}}><Ico n="pontoVermelho"/> {health.inop} Inop</span>}
+          {testeAnterior&&(()=>{ const antes=computeHealth(project,testeAnterior.state).pct, d=health.pct-antes, cor=d>0?"#22c55e":d<0?"#ef4444":"#94a3b8"; const r=resumoTendencia(project.categories,state,testeAnterior.state);
+            return <>
+              <span data-testid="tendencia-geral" style={{fontSize:11,color:cor,border:`1px solid ${cor}55`,padding:"2px 8px",borderRadius:4,fontWeight:700}}>{d>0?`▲ +${d}`:d<0?`▼ −${Math.abs(d)}`:"= igual"} vs. teste anterior ({antes}% em {String(testeAnterior.meta.date).slice(8,10)}/{String(testeAnterior.meta.date).slice(5,7)})</span>
+              {r&&(r.voltaram+r.novas+r.seguem)>0&&<span data-testid="tendencia-resumo" style={{fontSize:11,color:"#94a3b8",padding:"2px 0",fontWeight:600}}>{r.voltaram>0&&<span style={{color:"#22c55e"}}>▲ {r.voltaram} {r.voltaram===1?"voltou":"voltaram"} · </span>}{r.novas>0&&<span style={{color:"#ef4444"}}>▼ {r.novas} {r.novas===1?"nova":"novas"} · </span>}{r.seguem} {r.seguem===1?"segue":"seguem"}</span>}
+            </>; })()}
         </div>}
         {avisoFotosRascunho>0&&(
           <div role="alert" style={{fontSize:12,fontWeight:700,color:"#f59e0b",background:"#f59e0b18",border:"1px solid #f59e0b55",borderRadius:10,padding:"9px 12px",marginBottom:8,display:"flex",alignItems:"center",gap:8}}>
@@ -4561,14 +4584,16 @@ export default function App(){
               <button onClick={()=>setActive(isOpen?null:cat.id)} style={S.accordion}>
                 <span style={{width:8,height:8,borderRadius:"50%",flexShrink:0,background:dotColor}}/>
                 <span style={{fontSize:12,fontWeight:600,color:"#cbd5e1",textAlign:"left",flex:1,overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap"}}>{cat.label}</span>
-                {cat.type!=="maintenance"&&cat.type!=="notes"&&<span style={{fontSize:11,color:cp===100?"#22c55e":cp>=50?"#f59e0b":"#ef4444",fontWeight:800,flexShrink:0}}>{cp}%</span>}
-                <span style={{color:"#94a3b8",fontSize:11,flexShrink:0,marginLeft:4}}>{isOpen?"▲":"▼"}</span>
+                {cat.type!=="maintenance"&&cat.type!=="notes"&&<span aria-hidden="true" style={{width:44,height:6,background:"#1e293b",borderRadius:3,overflow:"hidden",flexShrink:0}}><span style={{display:"block",height:"100%",width:`${cp}%`,background:dotColor,borderRadius:3,transition:"width .35s, background .35s"}}/></span>}
+                {cat.type!=="maintenance"&&cat.type!=="notes"&&<span style={{fontSize:11,color:cp===100?"#22c55e":cp>=50?"#f59e0b":"#ef4444",fontWeight:800,flexShrink:0,minWidth:34,textAlign:"right",transition:"color .35s"}}>{cp}%</span>}
+                {(()=>{ const d=testeAnterior?deltaSistema(cat,sv,testeAnterior.state?.[cat.id]):null; if(d==null) return null; return <span data-testid={`tend-${cat.id}`} style={{fontSize:10,fontWeight:800,flexShrink:0,minWidth:38,textAlign:"right",color:d>0?"#22c55e":d<0?"#ef4444":"#64748b"}}>{d>0?`▲ +${d}`:d<0?`▼ −${Math.abs(d)}`:"="}</span>; })()}
+                <span aria-hidden="true" style={{color:"#64748b",fontSize:12,flexShrink:0,marginLeft:4,width:10,textAlign:"center"}}>{isOpen?"▾":"▸"}</span>
               </button>
               {isOpen&&sv&&(
                 <div style={{paddingBottom:8}}>
-                  {cat.type==="single"&&<SingleCat cat={cat} value={sv} onChange={v=>updateCat(cat.id,v)} photos={photos} setPhotos={setPhotos} recurrence={recurrence}/>}
-                  {cat.type==="items"&&<ItemsCat cat={cat} values={sv} onChange={v=>updateCat(cat.id,v)} photos={photos} setPhotos={setPhotos} recurrence={recurrence}/>}
-                  {cat.type==="count"&&<CountCat cat={cat} value={sv} onChange={v=>updateCat(cat.id,v)} photos={photos} setPhotos={setPhotos} recurrence={recurrence} pid={project?.id}/>}
+                  {cat.type==="single"&&<SingleCat cat={cat} value={sv} onChange={v=>updateCat(cat.id,v)} photos={photos} setPhotos={setPhotos} recurrence={recurrence} anterior={testeAnterior?.state?.[cat.id]} temAnterior={!!testeAnterior} hoje={hojeTeste}/>}
+                  {cat.type==="items"&&<ItemsCat cat={cat} values={sv} onChange={v=>updateCat(cat.id,v)} photos={photos} setPhotos={setPhotos} recurrence={recurrence} anterior={testeAnterior?.state?.[cat.id]} temAnterior={!!testeAnterior} hoje={hojeTeste}/>}
+                  {cat.type==="count"&&<CountCat cat={cat} value={sv} onChange={v=>updateCat(cat.id,v)} photos={photos} setPhotos={setPhotos} recurrence={recurrence} pid={project?.id} anterior={testeAnterior?.state?.[cat.id]} temAnterior={!!testeAnterior} hoje={hojeTeste}/>}
                   {cat.type==="notes"&&<NotesCat cat={cat} value={sv} onChange={v=>updateCat(cat.id,v)}/>}
                   {cat.type==="maintenance"&&<MaintenanceCat cat={cat} value={sv} onChange={v=>updateCat(cat.id,v)}/>}
                 </div>
