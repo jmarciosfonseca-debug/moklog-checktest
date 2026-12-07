@@ -2,7 +2,7 @@ import { agoraLocalISO } from "./rdGeo";
 import {
   listarDestinos, normalizarCodigoNovo, kmDoTrecho, herdarKmInicial, origemAtual, trechoAberto,
   projetarKmFinal, pedagiosSugeridos, memoriaAposTrecho, pendenciasDoDestino, memoriaAposVisita,
-  totaisDoDia, permanencias, minutosFmt,
+  totaisDoDia, permanencias, dedicacoes, minutosFmt,
 } from "./rdCalc";
 
 const trecho = (o, d, extra = {}) => ({ id: Math.random().toString(36).slice(2), origem: o, destino: d, kmInicial: null, kmFinal: null, abertura: { em: "2026-10-14T06:00:00.000Z" }, chegada: null, pedagios: [], gastos: [], atividades: [], obs: "", ...extra });
@@ -75,4 +75,12 @@ test("marcação grava hora LOCAL do aparelho, nunca UTC (bug das 22h06 às 19h0
   const off = -new Date().getTimezoneOffset();
   const esperada = new Date(new Date("2026-10-14T22:06:00.000Z").getTime() + off * 60000).toISOString().slice(11, 16);
   expect(em.slice(11, 16)).toBe(esperada);                                  // HH:MM exibido = hora local
+});
+
+test("tempo geral do trecho: da saída até abrir o próximo, mesmo com a chegada editada para a hora da saída", () => {
+  const m = (h) => ({ em: `2026-12-07T${h}:00-03:00` });
+  const dia = { trechos: [{ abertura: m("05:09"), chegada: m("11:46") }, { abertura: m("11:46"), chegada: m("13:33") }] };
+  expect(dedicacoes(dia)).toEqual([397, null]);
+  expect(permanencias(dia)[0]).toBe(0);
+  expect(minutosFmt(397)).toBe("6h37");
 });

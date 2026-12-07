@@ -1,5 +1,5 @@
 import { LOGO_MOKED_30 } from "../fvLogo";
-import { kmDoTrecho, permanencias, minutosFmt, totaisDoDia, horaDe, brl, kmFmt, dataBR, rotuloDestino, ehRetroativo, seloRetro } from "./rdCalc";
+import { kmDoTrecho, dedicacoes, minutosFmt, totaisDoDia, horaDe, brl, kmFmt, dataBR, rotuloDestino, ehRetroativo, seloRetro } from "./rdCalc";
 import { linkMapa, marcoComLocal } from "./rdGeo";
 
 const esc = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -14,7 +14,7 @@ export const barraPdf = (nome) => `<div class="rd-pbar"><span>${esc(nome)}</span
 
 export function htmlRd(dia, memoria, consultor, fotos = {}) {
   const ts = dia?.trechos || [];
-  const perm = permanencias(dia);
+  const perm = dedicacoes(dia);
   const tot = totaisDoDia(dia);
   // Marco em duas linhas: hora grande, lugar embaixo — alinhado e legível.
   // Sem localização do aparelho (retroativo, GPS negado): endereço do cadastro do lugar, identificado como tal.
@@ -66,7 +66,7 @@ export function htmlRd(dia, memoria, consultor, fotos = {}) {
   ${barraPdf(`MK RD · ${dataBR(dia?.data)} — toque no botão para salvar em PDF`)}
   <header><div><h1>MK RD · Relatório Diário</h1><div class="sub">${esc(dataBR(dia?.data))}${consultor ? " · " + esc(consultor) : ""}${ts.some(ehRetroativo) ? ' · <span class="rt">com lançamento retroativo</span>' : ""}</div></div><img src="${LOGO_MOKED_30}" alt="Moked Security Consulting"/></header>
   <h2>01 · Trechos do dia</h2>
-  <table><thead><tr><th>Trecho</th><th>Saída</th><th>Chegada</th><th class="num">Km</th><th class="num">Pedágios</th><th class="num">Permanência</th></tr></thead><tbody>${linhas || '<tr><td colspan="6">Sem trechos.</td></tr>'}</tbody></table>
+  <table><thead><tr><th>Trecho</th><th>Saída</th><th>Chegada</th><th class="num">Km</th><th class="num">Pedágios</th><th class="num">Dedicado</th></tr></thead><tbody>${linhas || '<tr><td colspan="6">Sem trechos.</td></tr>'}</tbody></table>
   <div class="tot">
    <div>Km total<strong>${esc(kmFmt(tot.km))}</strong></div>
    <div>Pedágios<strong>${esc(brl(tot.pedagios))}</strong></div>

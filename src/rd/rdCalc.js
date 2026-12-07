@@ -130,6 +130,18 @@ export function permanencias(dia) {
   });
 }
 
+// Tempo GERAL do trecho (Marcio, 07/12/2026): da saída até a abertura do próximo trecho — viagem + tempo no local.
+// Abriu em casa 05:09 e abriu a volta 11:46 → 6h37 dedicadas, não importa a hora digitada na chegada.
+export function dedicacoes(dia) {
+  const ts = dia?.trechos || [];
+  return ts.map((t, i) => {
+    const prox = ts[i + 1];
+    if (!t.abertura || !prox?.abertura) return null;
+    const ms = new Date(prox.abertura.em) - new Date(t.abertura.em);
+    return ms >= 0 ? Math.round(ms / 60000) : null;
+  });
+}
+
 export const minutosFmt = (min) => (min == null ? "—" : Math.floor(min / 60) + "h" + String(min % 60).padStart(2, "0"));
 
 export function totaisDoDia(dia) {

@@ -137,9 +137,9 @@ test("lançar dia anterior: escolhe a data, digita as horas, nada usa o relógio
     expect(salvo.dia.trechos[1]).toMatchObject({ origem: "MK602", destino: "MK_HOME", kmFinal: null });
     // arquivar: vai para a pasta do mês da DATA do RD
     const abrirJanela = jest.spyOn(window, "open").mockReturnValue({ document: { open: () => {}, write: () => {}, close: () => {} } });
-    await clicar(host, "Salvar e arquivar o dia — gerar o RD");
+    await clicar(host, "Concluir e enviar");
     expect(mockStore.salvar.mock.calls.at(-1)[0].dia).toMatchObject({ estado: "fechado", retroativo: true });
-    expect(host.textContent).toContain("RD de 13/10/2026 salvo e arquivado na pasta outubro de 26 (lançamento retroativo)");
+    expect(host.textContent).toContain("RD de 13/10/2026 concluído e salvo na pasta outubro de 26 (lançamento retroativo)");
     confirmar.mockRestore(); abrirJanela.mockRestore();
   } finally { await act(async () => root.unmount()); host.remove(); }
 });
@@ -152,7 +152,7 @@ test("dia em aberto de outra data aparece em 'Dias em aberto' e abre para TRABAL
   const confirmar = jest.spyOn(window, "confirm").mockReturnValue(true);
   try {
     await montar(root);
-    expect(host.textContent).toContain("Dias em aberto (falta arquivar):");
+    expect(host.textContent).toContain("Dias em aberto (falta concluir e enviar):");
     expect(host.textContent).toContain("13/10/2026 · 3 trechos");
     expect(host.textContent).not.toContain("12/10/2026 · 2 trechos");     // arquivado não é pendência
     await clicar(host, "Continuar");
@@ -172,7 +172,9 @@ test("dia em aberto de outra data aparece em 'Dias em aberto' e abre para TRABAL
     await digitar(host.querySelector('[aria-label="Destino do trecho"]'), "MK601");
     await clicar(host, "Salvar alterações");
     expect(mockStore.salvar.mock.calls.at(-1)[0].dia.trechos[0]).toMatchObject({ id: "t2", origem: "MK_HOME", destino: "MK601" });
-    // mudar a ordem
+    // mudar a ordem (salvar fechou a cascata: abre de novo)
+    expect(botao(host, "✎ Editar este trecho")).toBeUndefined();
+    await clicarEl(host.querySelector(".rd-trecho-head"));
     await clicar(host, "✎ Editar este trecho");
     await clicar(host, "↓ Descer");
     expect(mockStore.salvar.mock.calls.at(-1)[0].dia.trechos.map((t) => t.id)).toEqual(["t3", "t2"]);
@@ -186,15 +188,15 @@ test("cascata: salvar e continuar depois guarda o km digitado; minimizar o trech
     await digitar(porLabel(host, "Km inicial"), "242323");
     await clicar(host, "MK602");
     await digitar(porLabel(host, "Km final"), "242400");
-    await clicar(host, "Salvar e continuar depois");
+    await clicar(host, "Salvar e arquivar");
     const salvo = mockStore.salvar.mock.calls.at(-1)[0];
     expect(salvo.dia.trechos[0]).toMatchObject({ kmFinal: "242400", chegada: null });   // continua aberto, com o km guardado
     expect(host.textContent).toContain("nada se perde");
-    expect(host.textContent).toContain("falta lançar a chegada");                        // cascata minimizada
-    expect(botao(host, "Cheguei — fechar o trecho")).toBeUndefined();
+    expect(host.textContent).toContain("em andamento. Toque");                        // cascata minimizada
+    expect(botao(host, "Cheguei — marcar a chegada (opcional)")).toBeUndefined();
     await clicarEl(host.querySelector('[aria-label="Abrir a cascata do trecho"]'));
     expect(porLabel(host, "Km final").value).toBe("242400");                             // o km digitado voltou
-    await clicar(host, "Cheguei — fechar o trecho");
+    await clicar(host, "Cheguei — marcar a chegada (opcional)");
     expect(host.textContent).toContain("Você está em MK602");
     // minimiza o 602 e parte para o próximo: o destino continua na tela
     await clicarEl(host.querySelector('[aria-label="Minimizar a cascata do trecho"]'));
@@ -218,7 +220,7 @@ test("arquivado reaberto vira dia de trabalho; em casa dá para sair de novo sem
     expect(mockStore.salvar.mock.calls.at(-1)[0].dia.estado).toBe("aberto");
     expect(host.textContent).toContain("Dia em linha · 2 trechos");                      // tela de trabalho, com edição completa
     expect(host.querySelector('[aria-label="Apagar o trecho 1"]')).not.toBeNull();
-    expect(botao(host, "Salvar e arquivar o dia — gerar o RD")).toBeDefined();
+    expect(botao(host, "Concluir e enviar")).toBeDefined();
     expect(host.textContent).not.toContain("Sair de casa de novo");
     await clicar(host, "Saiu de novo? Abrir outro trecho");
     expect(host.textContent).toContain("Sair de casa de novo — para onde?");
@@ -302,4 +304,42 @@ describe("cascata de destinos e atalhos de período", () => {
     expect(Object.fromEntries(atalhosDePeriodo("2027-01-04"))["Mês passado"]).toEqual({ de: "2026-12-01", ate: "2026-12-31" });
     expect(atalhosDePeriodo("2026-12-06", { de: "x", ate: "y" })[0][0]).toBe("Período atual");
   });
+});
+
+test("fluxo fluido: o trecho fecha ao escolher o próximo destino, com o mesmo km; tempo geral no cabeçalho; sem '(editado)'", async () => {
+  const [host, root] = novo();
+  try {
+    await montar(root);
+    await digitar(porLabel(host, "Km inicial"), "245699");
+    await clicar(host, "MK604");
+    expect(host.textContent).toContain("Saindo de MK604 — para onde?");
+    await digitar(porLabel(host, "Km final"), "245775");
+    await clicar(host, "MK Home");                                   // volta para casa: fecha o 604 e abre o retorno
+    const salvo = mockStore.salvar.mock.calls.at(-1)[0].dia;
+    expect(salvo.trechos).toHaveLength(2);
+    expect(salvo.trechos[0]).toMatchObject({ destino: "MK604", kmFinal: "245775" });
+    expect(salvo.trechos[0].chegada).toBeTruthy();
+    expect(salvo.trechos[1]).toMatchObject({ origem: "MK604", destino: "MK_HOME", kmInicial: "245775", chegada: null });
+    expect(host.textContent).toContain("Em deslocamento · MK604 → MK Home");
+    expect(host.textContent).toMatch(/dedicado \dh\d\d/);            // tempo geral do trecho 1 (saída → abertura do retorno)
+    expect(host.textContent).not.toContain("ficou");
+    // editar o horário não escreve "(editado)"
+    await clicarEl(host.querySelector(".rd-trecho-head"));
+    await clicar(host, "✎ Editar este trecho");
+    await digitar(host.querySelector('[aria-label="Horário chegada"]'), "06:30");
+    expect(host.textContent).not.toContain("(editado)");
+  } finally { await act(async () => root.unmount()); host.remove(); }
+});
+
+test("fluxo fluido: sem km do painel não troca de trecho", async () => {
+  const [host, root] = novo();
+  try {
+    await montar(root);
+    await clicar(host, "MK604");
+    await digitar(porLabel(host, "Km final"), "");
+    const antes = mockStore.salvar.mock.calls.length;
+    await clicar(host, "MK Home");
+    expect(mockStore.salvar.mock.calls.length).toBe(antes);
+    expect(host.textContent).toContain("Informe o km do painel");
+  } finally { await act(async () => root.unmount()); host.remove(); }
 });
