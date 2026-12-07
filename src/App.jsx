@@ -191,6 +191,10 @@ import Documentos from "./documentos/Documentos";
 import { temDocumentos } from "./documentos/catalogo";
 import { testesDoHistorico } from "./avisos/testeSemanal";
 import MapaDiarioTela from "./mapaDiario/MapaDiarioTela";
+import PainelConclusao from "./testeDoisPlantoes/PainelConclusao";
+import { useLiberacao } from "./testeDoisPlantoes/useLiberacao";
+import { turnoAgora, registrarPlantao, plantaoDe, faltaParaArquivar, metaParaContinuar, arquivoValido, linhaPlantoes, quandoCurto } from "./testeDoisPlantoes/regras";
+import { arquivarNoServidor, lerArquivo, apagarArquivo } from "./testeDoisPlantoes/dados";
 import { setDoc } from "./fireGuard";
 import { loadFollowups, addFollowup, canonicalFollowupKey, FOLLOWUP_STATUS, statusInfo, excluirEntrada, editarEntrada, concluirFollowup } from "./followups";
 import GestaoLinks from "./followupLink/GestaoLinks";
@@ -2587,7 +2591,7 @@ function ReportScreen({project, state, meta, photos, ctmkData={}, historico=[], 
         </div>
         <div style={{background:"#021a0d",border:"1px solid #22c55e",borderRadius:10,padding:"10px 14px",marginBottom:12,display:"flex",alignItems:"center",gap:8}}>
           <span style={{fontSize:18}}><Ico n="checkCirculo"/></span>
-          <div><div style={{fontSize:13,fontWeight:700,color:"#22c55e"}}>Relatorio finalizado!</div><div style={{fontSize:11,color:"#64748b"}}>Salvo · {fmtDate(meta.date)} · Assinado por {meta.signature||"—"}{meta.tempoPreenchimentoSeg?` · ⏱️ ${Math.floor(meta.tempoPreenchimentoSeg/60)}min${meta.tempoPreenchimentoSeg%60>0?String(meta.tempoPreenchimentoSeg%60).padStart(2,"0")+"s":""}`:""}</div></div>
+          <div><div style={{fontSize:13,fontWeight:700,color:"#22c55e"}}>Relatorio finalizado!</div><div style={{fontSize:11,color:"#64748b"}}>Salvo · {fmtDate(meta.date)} · Assinado por {meta.signature||"—"}{linhaPlantoes(meta)?` · ${linhaPlantoes(meta)}`:""}{meta.tempoPreenchimentoSeg?` · ⏱️ ${Math.floor(meta.tempoPreenchimentoSeg/60)}min${meta.tempoPreenchimentoSeg%60>0?String(meta.tempoPreenchimentoSeg%60).padStart(2,"0")+"s":""}`:""}</div></div>
         </div>
         <div style={{display:"flex",gap:8,flexWrap:"wrap",marginBottom:10}}>
           <button onClick={async ()=>{ const [inquilinosInfo, energiaInfo, followupsInfo] = await Promise.all([loadInquilinosParaPDF(project.id), loadEnergiaResumoParaPDF(project.id), loadFollowups(db,project.id).catch(()=>({}))]); await generatePDF(project,state,meta,photos,ctmkInfo,inquilinosInfo,energiaInfo,followupsInfo,historico); }} style={{...S.primaryBtn,flex:1,background:"linear-gradient(135deg,#7c3aed,#6d28d9)",fontSize:13}}><Ico n="arquivo"/> Exportar PDF</button>
@@ -3783,6 +3787,10 @@ export default function App(){
   const [draft,setDraft]=useState(null);
   const [avisoFotosRascunho,setAvisoFotosRascunho]=useState(0); // Bug 4: nº de fotos a reanexar
   const [showDraftPrompt,setShowDraftPrompt]=useState(false);
+  // Teste a 4 mãos (07/12/2026): arquivo do servidor de outro projeto aguardando, e o estado do "Salvar e arquivar".
+  const [arqPendente,setArqPendente]=useState(null);
+  const [arquivando,setArquivando]=useState(false);
+  const [arquivoInfo,setArquivoInfo]=useState({ok:null,erro:""});
   const [viewParams,setViewParams]=useState(null);
   // Link do Relatório Geral (?abrir=<destino>&p=<projeto>): lido uma vez; some da barra de endereço quando é atendido.
   const [linkApp,setLinkApp]=useState(()=>lerLinkApp(window.location.search));
@@ -4006,6 +4014,35 @@ export default function App(){
   },[screen,state,meta,photos,editingIdx]);
 
   const clearDraft=()=>{localStorage.removeItem("moklog_draft");setDraft(null);};
+  // Teste já arquivado por um plantão: líder não exclui (apagaria o trabalho do outro plantão); gerencial exclui e limpa o servidor.
+  const rascunhoArquivado=(d)=>!!(d&&Array.isArray(d.meta?.plantoes)&&d.meta.plantoes.length);
+  const podeExcluirRascunho=(d=draft)=>{
+    if(!rascunhoArquivado(d)) return true;
+    if(!hasGerencial()){ alert("Este teste já foi salvo e arquivado por um plantão. Continue a partir dele — só o gerencial pode excluir."); return false; }
+    apagarArquivo(d.projectId);
+    return true;
+  };
+  // Teste arquivado que já foi concluído (em outro aparelho): o rascunho que sobrou aqui sai sozinho.
+  useEffect(()=>{
+    if(!draft||!rascunhoArquivado(draft)||screen==="form") return;
+    const data=draft.meta?.date;
+    if(data&&(stored[draft.projectId]?.history??[]).some(r=>r?.meta?.date===data)) clearDraft();
+  },[draft,stored,screen]);
+  // Arquivo do servidor: é assim que o líder noturno recebe, em outro aparelho, o teste que o diurno começou.
+  useEffect(()=>{
+    if(!project?.id||(screen!=="home"&&screen!=="dashboard")) return;
+    let vivo=true; const pid=project.id;
+    lerArquivo(pid).then(arq=>{
+      if(!vivo) return;
+      if(!arquivoValido(arq,stored[pid]?.history)){ setArqPendente(a=>a&&a.projectId===pid?null:a); return; }
+      let local=null; try{local=JSON.parse(localStorage.getItem("moklog_draft")||"null");}catch(e){}
+      if(local&&local.state&&local.projectId!==pid){ setArqPendente(arq); return; } // rascunho de outro projeto neste aparelho: só troca com o OK de quem está usando
+      if(local&&local.state&&local.projectId===pid&&(local.savedAt||0)>=(arq.savedAt||0)) return; // o deste aparelho é o mais novo
+      try{ localStorage.setItem("moklog_draft",JSON.stringify(arq)); }catch(e){}
+      setDraft(arq); setArqPendente(null);
+    });
+    return ()=>{vivo=false;};
+  },[project?.id,screen]);
   const checkAuth=(pid)=>!!getAccess(pid);
   // Módulos que antes abriam sem PIN (Ambulância, Inquilinos, Ronda VSPP, Acesso Transportadoras):
   // agora exigem sessão do projeto (PIN de líder) ou gerencial. Sem sessão → PIN do projeto e, ao liberar, abre o módulo.
@@ -4086,6 +4123,7 @@ export default function App(){
       console.error("localStorage save failed:", localErr);
     }
     clearDraft();
+    apagarArquivo(project.id); // concluído: o arquivo em andamento sai do servidor
     if(!navigator.onLine) {
       setSyncing(false);
       setPendingSync({projectId:project.id, history:next});
@@ -4193,7 +4231,7 @@ export default function App(){
         else if(cat.type==="maintenance") migrado[cat.id]={visits:[]};
       }
     }
-    setState(semCategoriasRetiradas(project,migrado,draft.meta?.date));setMeta(draft.meta);initialFormRef.current={state:null,meta:null};setPhotos(draft.photos||[]);setShowDraftPrompt(false);setScreen("form");setActive(null);
+    setState(semCategoriasRetiradas(project,migrado,draft.meta?.date));setMeta(metaParaContinuar(draft.meta,project.id));setArquivoInfo({ok:null,erro:""});initialFormRef.current={state:null,meta:null};setPhotos(draft.photos||[]);setShowDraftPrompt(false);setScreen("form");setActive(null);
     // Bug 5 (28/08): reconstrói o cronômetro a partir do início REAL do
     // preenchimento (não reinicia). Fallback: savedAt, senão agora.
     formTimerRef.current = draft.formInicioReal || draft.savedAt || Date.now();
@@ -4204,8 +4242,8 @@ export default function App(){
       setAvisoFotosRascunho(draft.photoCount);
     }
   };
-  const discardDraft=()=>{clearDraft();setShowDraftPrompt(false);setAvisoFotosRascunho(0);const base=lastForProject?buildFromLast(project,lastForProject.state):buildBlank(project);const m={date:todayStr(),start:"",end:"",leader:"",cco:"",moked:"",mokedContact:false,mokedTime:"",obs:"",signature:""};setState(base);setMeta(m);initialFormRef.current={state:base,meta:m};setPhotos([]);formTimerRef.current=Date.now();setFormElapsed(0);setScreen("form");setActive(null);};
-  const deleteDraftOnly=()=>{clearDraft();setShowDraftPrompt(false);}; // exclui o rascunho e fica onde está
+  const discardDraft=()=>{if(!podeExcluirRascunho()) return;clearDraft();setShowDraftPrompt(false);setAvisoFotosRascunho(0);const base=lastForProject?buildFromLast(project,lastForProject.state):buildBlank(project);const m={date:todayStr(),start:"",end:"",leader:"",cco:"",moked:"",mokedContact:false,mokedTime:"",obs:"",signature:""};setState(base);setMeta(m);initialFormRef.current={state:base,meta:m};setPhotos([]);formTimerRef.current=Date.now();setFormElapsed(0);setScreen("form");setActive(null);};
+  const deleteDraftOnly=()=>{if(!podeExcluirRascunho()) return;clearDraft();setShowDraftPrompt(false);}; // exclui o rascunho e fica onde está
 
   // Required fields validation
   const missingFields = () => {
@@ -4246,10 +4284,37 @@ export default function App(){
     }
     return missing;
   };
-  const canFinalize = missingFields().length === 0;
+  // Teste a 4 mãos: situação do "Concluir e enviar" (Mapa de Equipe noturno + segunda 05:00). Edição de relatório antigo não entra.
+  const sitConclusao = useLiberacao({ pid:project?.id, data:meta?.date, meta, ativo:screen==="form"&&editingIdx===null, gerencial:hasGerencial() });
+  const canFinalize = missingFields().length === 0 && sitConclusao.pode;
+  // "Novo relatório" com teste arquivado em andamento: continua o arquivado em vez de abrir um em branco por cima.
+  const testeEmAndamento=()=>{
+    if(arqPendente&&arqPendente.projectId===project.id){
+      if(!window.confirm("Há um teste deste projeto salvo e arquivado por outro plantão. Continuar a partir dele? (o rascunho de outro projeto que está neste aparelho será substituído)")) return true;
+      try{ localStorage.setItem("moklog_draft",JSON.stringify(arqPendente)); }catch(e){}
+      setDraft(arqPendente); setArqPendente(null); setShowDraftPrompt(true); return true;
+    }
+    if(draft&&draft.projectId===project.id&&rascunhoArquivado(draft)){ setShowDraftPrompt(true); return true; }
+    return false;
+  };
+  const turnoDoTeste = meta?.date ? turnoAgora(project.id, meta.date) : "D";
+  const salvarEArquivar=async()=>{
+    if(arquivando||faltaParaArquivar(meta).length) return;
+    setArquivando(true); setArquivoInfo({ok:null,erro:""});
+    const reg={turno:turnoDoTeste,lider:meta.leader,assinatura:meta.signature,em:new Date().toISOString()};
+    const metaArq={...meta,plantoes:registrarPlantao(meta.plantoes,reg)};
+    const st=semCategoriasRetiradas(project,state,meta.date);
+    const d={projectId:project.id,state:st,meta:metaArq,photoCount:photos.length,savedAt:Date.now(),formInicioReal:formTimerRef.current||Date.now()};
+    setMeta(metaArq);
+    try{ localStorage.setItem("moklog_draft",JSON.stringify(d)); setDraft({...d,photos}); }catch(e){}
+    try{ await arquivarNoServidor(project.id,d); setArquivoInfo({ok:reg,erro:""}); }
+    catch(e){ setArquivoInfo({ok:null,erro:String(e?.message||e)}); }
+    finally{ setArquivando(false); }
+  };
 
   const finalize=()=>{
     const missing = missingFields();
+    if(!sitConclusao.pode) return;
     if(missing.length>0){
       setSigError(true);
       window.scrollTo(0,document.body.scrollHeight);
@@ -4276,6 +4341,7 @@ export default function App(){
       formAberturaAuto: formTimerRef.current ? new Date(formTimerRef.current).toISOString() : null,
       formEnvioAuto: new Date().toISOString(),
       tempoPreenchimentoSeg: tempoPreenchimento,
+      ...(sitConclusao.aplica?{doisPlantoes:true,...(sitConclusao.porGerencial?{concluidoForaDaRegra:sitConclusao.faltam}:{})}:{}),
     };
     saveReport(state, metaComTempo).finally(()=>{ savingRef.current = false; });
     setMeta(metaComTempo);
@@ -4380,7 +4446,7 @@ export default function App(){
       <div style={{background:"#060c18",border:"1px solid #f59e0b",borderRadius:16,padding:"28px 24px",maxWidth:320,width:"100%",textAlign:"center",margin:16}}>
         <div style={{fontSize:28,marginBottom:10}}><Ico n="notas"/></div>
         <div style={{fontSize:15,fontWeight:700,color:"#f1f5f9",marginBottom:6}}>Rascunho encontrado</div>
-        <div style={{fontSize:12,color:"#94a3b8",marginBottom:20}}>Relatorio em andamento de {project.id}. Continuar?</div>
+        <div style={{fontSize:12,color:"#94a3b8",marginBottom:20}}>Relatorio em andamento de {project.id}. Continuar?{rascunhoArquivado(draft)&&<span data-testid="rascunho-arquivado" style={{display:"block",marginTop:8,color:"#22c55e",fontWeight:700}}>{draft.meta.plantoes.map(p=>`Salvo e arquivado pelo ${p.turno==="N"?"noturno":"diurno"}: ${p.lider||p.assinatura} · ${quandoCurto(p.em)}`).join(" · ")}</span>}</div>
         <div style={{display:"flex",gap:8,flexDirection:"column"}}>
           <button onClick={continueDraft} style={{...S.primaryBtn,width:"100%",fontSize:14}}>↩ Continuar rascunho</button>
           <button onClick={discardDraft} style={{...S.secBtn,width:"100%",fontSize:14}}><Ico n="notas"/> Descartar e comecar novo</button>
@@ -4433,7 +4499,7 @@ export default function App(){
             )}
 
             <CartaoPainel project={project} history={stored?.[project.id]?.history} ctmk={ctmkData?.[project.id]} dark={_themeDark} onAbrir={(r)=>{setPainelInicial(r||null);setScreen("painel_projeto");}}/>
-            <button onClick={()=>{const base=lastForP260A?buildFromLast(project,lastForP260A.state):buildBlank(project);const m={date:todayStr(),start:"",end:"",leader:"",cco:"",moked:"",mokedContact:false,mokedTime:"",obs:"",signature:""};setState(base);setMeta(m);initialFormRef.current={state:base,meta:m};setPhotos([]);setEditingIdx(null);formTimerRef.current=Date.now();setFormElapsed(0);setScreen("form");setActive(null);}}
+            <button onClick={()=>{if(testeEmAndamento()) return;const base=lastForP260A?buildFromLast(project,lastForP260A.state):buildBlank(project);const m={date:todayStr(),start:"",end:"",leader:"",cco:"",moked:"",mokedContact:false,mokedTime:"",obs:"",signature:""};setState(base);setMeta(m);initialFormRef.current={state:base,meta:m};setPhotos([]);setEditingIdx(null);formTimerRef.current=Date.now();setFormElapsed(0);setScreen("form");setActive(null);}}
               style={{background:"linear-gradient(135deg,#3b82f6,#1e40af)",border:"none",borderRadius:20,padding:"16px 18px",cursor:"pointer",width:"100%",display:"flex",alignItems:"center",gap:14,textAlign:"left",boxShadow:"0 6px 22px rgba(37,99,235,.4), inset 0 1px 0 rgba(255,255,255,.15)",
                 animation:isSunday()?"mkPulse 1.4s ease-in-out infinite":"none"}}>
               <IconeModulo n="prancheta" cor="#60a5fa" arq="relatorio-semanal" bg="rgba(255,255,255,.16)" txt="#fff"/>
@@ -4644,7 +4710,7 @@ export default function App(){
         )}
         {state&&(
           <div style={{marginTop:14,display:"flex",gap:8,flexWrap:"wrap"}}>
-            {!canFinalize && (
+            {missingFields().length>0 && (
               <div role="alert" style={{width:"100%",background:"#1a0202",border:"1px solid #ef444444",borderRadius:10,padding:"10px 14px",marginBottom:4}}>
                 <div style={{fontSize:12,color:"#ef4444",fontWeight:700,marginBottom:4}}><Ico n="alerta"/> Campos obrigatórios não preenchidos:</div>
                 {missingFields().map(f=>(
@@ -4652,9 +4718,10 @@ export default function App(){
                 ))}
               </div>
             )}
-            <button onClick={finalize} disabled={!canFinalize}
+            {editingIdx===null&&sitConclusao.aplica&&<div style={{width:"100%"}}><PainelConclusao sit={sitConclusao} turno={turnoDoTeste} faltaArquivar={faltaParaArquivar(meta)} onArquivar={salvarEArquivar} arquivando={arquivando} arquivado={arquivoInfo.ok||plantaoDe(meta,turnoDoTeste)} erro={arquivoInfo.erro} dark={dark}/></div>}
+            <button onClick={finalize} disabled={!canFinalize} data-testid="btn-concluir"
               style={{...S.primaryBtn,flex:2,fontSize:14,opacity:canFinalize?1:0.45,cursor:canFinalize?"pointer":"not-allowed"}}>
-              {editingIdx!==null?<><Ico n="check"/>{" Salvar Alterações"}</>:<><Ico n="check"/>{" Finalizar e Gerar Relatório"}</>}
+              {editingIdx!==null?<><Ico n="check"/>{" Salvar Alterações"}</>:sitConclusao.aplica?<><Ico n="check"/>{sitConclusao.liberado?" Concluir e enviar":sitConclusao.porGerencial?" Concluir e enviar (gerencial)":" Concluir e enviar — aguardando liberação"}</>:<><Ico n="check"/>{" Finalizar e Gerar Relatório"}</>}
             </button>
             <button onClick={()=>{if(editingIdx!==null){setEditingIdx(null);setScreen("dashboard");}else{setScreen(project?.id==="P260A"?"p260a_home":"home");}}} style={{...S.secBtn,flex:1,fontSize:14}}>Cancelar</button>
           </div>
@@ -4792,10 +4859,10 @@ export default function App(){
               <span style={{fontSize:16}}><Ico n="notas"/></span>
               <div style={{flex:1}}>
                 <div style={{fontSize:12,fontWeight:700,color:"#f59e0b"}}>Rascunho em andamento</div>
-                <div style={{fontSize:11,color:"#94a3b8"}}>{draft.projectId} — salvo automaticamente</div>
+                <div style={{fontSize:11,color:"#94a3b8"}}>{draft.projectId} — {rascunhoArquivado(draft)?`arquivado por ${draft.meta.plantoes[draft.meta.plantoes.length-1].lider} · ${quandoCurto(draft.meta.plantoes[draft.meta.plantoes.length-1].em)} · continue a partir dele`:"salvo automaticamente"}</div>
               </div>
               <button onClick={()=>{setProject(PROJECTS[draft.projectId]);setShowDraftPrompt(true);}} style={{...S.sm,color:"#f59e0b",border:"1px solid #f59e0b44",fontSize:11}}>Continuar</button>
-              <button onClick={()=>{if(window.confirm("Excluir este rascunho? Essa ação não pode ser desfeita."))clearDraft();}} aria-label="Excluir rascunho" style={{background:"transparent",border:"1px solid #47556955",borderRadius:8,width:28,height:28,display:"flex",alignItems:"center",justifyContent:"center",color:"#94a3b8",cursor:"pointer",fontSize:14,flexShrink:0,padding:0}}>×</button>
+              <button onClick={()=>{if(window.confirm("Excluir este rascunho? Essa ação não pode ser desfeita.")&&podeExcluirRascunho())clearDraft();}} aria-label="Excluir rascunho" style={{background:"transparent",border:"1px solid #47556955",borderRadius:8,width:28,height:28,display:"flex",alignItems:"center",justifyContent:"center",color:"#94a3b8",cursor:"pointer",fontSize:14,flexShrink:0,padding:0}}>×</button>
             </div>
           )}
 
@@ -4854,7 +4921,7 @@ export default function App(){
               {checkAuth(project.id)?(
                 <>
                   <CartaoPainel project={project} history={stored?.[project.id]?.history} ctmk={ctmkData?.[project.id]} dark={_themeDark} onAbrir={(r)=>{setPainelInicial(r||null);setScreen("painel_projeto");}}/>
-                  <button onClick={()=>{const base=lastForProject?buildFromLast(project,lastForProject.state):buildBlank(project);const m={date:todayStr(),start:"",end:"",leader:"",cco:"",moked:"",mokedContact:false,mokedTime:"",obs:"",signature:""};setState(base);setMeta(m);initialFormRef.current={state:base,meta:m};setPhotos([]);formTimerRef.current=Date.now();setFormElapsed(0);setScreen("form");setActive(null);}}
+                  <button onClick={()=>{if(testeEmAndamento()) return;const base=lastForProject?buildFromLast(project,lastForProject.state):buildBlank(project);const m={date:todayStr(),start:"",end:"",leader:"",cco:"",moked:"",mokedContact:false,mokedTime:"",obs:"",signature:""};setState(base);setMeta(m);initialFormRef.current={state:base,meta:m};setPhotos([]);formTimerRef.current=Date.now();setFormElapsed(0);setScreen("form");setActive(null);}}
                     style={{background:"linear-gradient(135deg,#3b82f6,#1e40af)",border:"none",borderRadius:20,padding:"16px 18px",cursor:"pointer",width:"100%",display:"flex",alignItems:"center",gap:14,textAlign:"left",boxShadow:"0 6px 22px rgba(37,99,235,.4), inset 0 1px 0 rgba(255,255,255,.15)",
                       animation:isSunday()?"mkPulse 1.4s ease-in-out infinite":"none"}}>
                     <IconeModulo n="prancheta" cor="#60a5fa" arq="relatorio-semanal" bg="rgba(255,255,255,.16)" txt="#fff"/>
@@ -4967,10 +5034,10 @@ export default function App(){
             <span style={{fontSize:16}}><Ico n="notas"/></span>
             <div style={{flex:1}}>
               <div style={{fontSize:12,fontWeight:700,color:"#f59e0b"}}>Rascunho em andamento</div>
-              <div style={{fontSize:11,color:"#94a3b8"}}>{project.id} — salvo automaticamente</div>
+              <div style={{fontSize:11,color:"#94a3b8"}}>{project.id} — {rascunhoArquivado(draft)?`arquivado por ${draft.meta.plantoes[draft.meta.plantoes.length-1].lider} · ${quandoCurto(draft.meta.plantoes[draft.meta.plantoes.length-1].em)} · continue a partir dele`:"salvo automaticamente"}</div>
             </div>
             <button onClick={()=>setShowDraftPrompt(true)} style={{background:"linear-gradient(135deg,#f5b60b,#b45309)",border:"none",borderRadius:9,padding:"8px 16px",fontSize:12,fontWeight:800,color:"#180e00",cursor:"pointer",boxShadow:"0 2px 10px rgba(245,158,11,.35)"}}>Continuar</button>
-            <button onClick={()=>{if(window.confirm("Excluir este rascunho? Essa ação não pode ser desfeita."))clearDraft();}} aria-label="Excluir rascunho" style={{background:"transparent",border:"1px solid #47556955",borderRadius:8,width:30,height:30,display:"flex",alignItems:"center",justifyContent:"center",color:"#94a3b8",cursor:"pointer",fontSize:15,flexShrink:0,padding:0}}>×</button>
+            <button onClick={()=>{if(window.confirm("Excluir este rascunho? Essa ação não pode ser desfeita.")&&podeExcluirRascunho())clearDraft();}} aria-label="Excluir rascunho" style={{background:"transparent",border:"1px solid #47556955",borderRadius:8,width:30,height:30,display:"flex",alignItems:"center",justifyContent:"center",color:"#94a3b8",cursor:"pointer",fontSize:15,flexShrink:0,padding:0}}>×</button>
           </div>
         )}
 
