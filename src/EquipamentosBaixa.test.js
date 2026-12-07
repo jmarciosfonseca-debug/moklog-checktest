@@ -103,7 +103,7 @@ test('registrar manutenção atualiza KM Atual e Últ. manutenção sem Editar; 
  let salvo;mockGravar.mockImplementation(async(pid,sec,before,after)=>{salvo={sec,after};return {...before,[sec]:after};});
  await clicar(botao('+ Registrar'));
  await preencher(host.querySelector('input[aria-label="KM da manutenção"]'),'72.450');
- const ta=host.querySelector('textarea');await act(async()=>{Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype,'value').set.call(ta,'Revisão geral');ta.dispatchEvent(new Event('input',{bubbles:true}));});
+ const ta=[...host.querySelectorAll('textarea')].pop();await act(async()=>{Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype,'value').set.call(ta,'Revisão geral');ta.dispatchEvent(new Event('input',{bubbles:true}));});
  await clicar(botao('Registrar manutenção'));
  expect(salvo.sec).toBe('moto');
  expect(salvo.after).toMatchObject({km:72450,kmManutencao:'',historico:[expect.objectContaining({km:72450,desc:'Revisão geral'})]});

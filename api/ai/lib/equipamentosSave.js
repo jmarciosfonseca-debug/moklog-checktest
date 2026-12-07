@@ -3,7 +3,20 @@ const stable=x=>Array.isArray(x)?x.map(stable):x&&typeof x==='object'?Object.fro
 const equal=(a,b)=>JSON.stringify(stable(a??null))===JSON.stringify(stable(b??null));
 function fail(status,message){throw Object.assign(Error(message),{status});}
 function validate(section,before,after,identity){
- if(![...CATS,'moto','checagemSemanal'].includes(section))fail(400,'Seção inválida.');
+ if(![...CATS,'moto','checagemSemanal','pendenciasLivres'].includes(section))fail(400,'Seção inválida.');
+ if(section==='pendenciasLivres'){
+  // Pendências em texto livre (07/12/2026): líder e gerencial incluem e concluem; cada uma com equipamento, problema e data.
+  if(!Array.isArray(after)||after.length>400)fail(400,'Lista inválida.');
+  const ids=new Set(),dataOk=d=>/^\d{4}-\d{2}-\d{2}$/.test(d||'');
+  for(const p of after){
+   if(!p||typeof p.id!=='string'||!p.id||p.id.length>40||ids.has(p.id))fail(400,'Pendência sem identificação ou repetida.');
+   ids.add(p.id);
+   if(typeof p.equipamento!=='string'||!p.equipamento.trim()||p.equipamento.length>80)fail(400,'Diga qual é o equipamento.');
+   if(typeof p.problema!=='string'||!p.problema.trim()||p.problema.length>300)fail(400,'Diga qual é o problema.');
+   if(!dataOk(p.desde)||(p.concluidaEm!=null&&!dataOk(p.concluidaEm)))fail(400,'Data inválida.');
+  }
+  return;
+ }
  if(CATS.includes(section)){
   if(!Array.isArray(after)||after.length>2000)fail(400,'Lista inválida.');
   const ids=new Set();
@@ -51,12 +64,13 @@ async function baixa(db,pid,pedido,identity){
 }
 async function save(db,pid,section,before,after,identity){
  if(section==='baixa')return baixa(db,pid,after,identity);
- if(![...CATS,'moto','checagemSemanal'].includes(section))fail(400,'Seção inválida.');
+ if(![...CATS,'moto','checagemSemanal','pendenciasLivres'].includes(section))fail(400,'Seção inválida.');
  const ref=db.collection('equipamentos').doc(pid);
  return db.runTransaction(async tx=>{
   const snap=await tx.get(ref),current=snap.exists?snap.data():{};
   if(equal(current[section],after))return current;
-  if(!equal(current[section]??(CATS.includes(section)?[]:null),before??(CATS.includes(section)?[]:null)))fail(409,'Esta seção foi alterada em outra tela. Reconsulte os dados antes de tentar novamente.');
+  const lst=CATS.includes(section)||section==='pendenciasLivres';
+  if(!equal(current[section]??(lst?[]:null),before??(lst?[]:null)))fail(409,'Esta seção foi alterada em outra tela. Reconsulte os dados antes de tentar novamente.');
   validate(section,current[section],after,identity);
   const patch={[section]:after,updatedAt:new Date().toISOString()};
   if(snap.exists)tx.update(ref,patch);else tx.set(ref,patch);

@@ -10,6 +10,7 @@ import { useState, useEffect, useRef } from "react";
 import { initializeApp, getApps } from "firebase/app";
 import { getFirestore, doc, getDoc, getDocFromServer } from "firebase/firestore";
 import { reconciliarItem, reconciliarLista } from "./equipamentosOcorrencias";
+import PendenciasLivres from "./equipamentos/PendenciasLivres";
 import { gravarSecaoEquipamentos, darBaixaEquipamento, MOTIVOS_BAIXA } from "./equipamentosStore";
 import { validarKmMoto, kmMotoDoMapa, soDigitosKm } from "./kmMoto";
 import { registrarManutencao, ultimaManutencao } from "./motoManutencao";
@@ -874,7 +875,7 @@ export default function Equipamentos({ project, onBack, dark, onToggleTheme, sha
     try{
       // Abertura/fechamento de pendência fica registrada no item (`ocorrencias`) para o histórico do relatório.
       const opc={por:adminAuth?"Gerencial":"Líder (PIN do projeto)"};
-      const comHistorico=Array.isArray(val)?reconciliarLista(before[section],val,opc):(section==="moto"&&val&&typeof val==="object"?reconciliarItem(before[section],val,opc):val);
+      const comHistorico=section==="pendenciasLivres"?val:Array.isArray(val)?reconciliarLista(before[section],val,opc):(section==="moto"&&val&&typeof val==="object"?reconciliarItem(before[section],val,opc):val);
       const resposta=await gravarSecaoEquipamentos(project.id,section,before,comHistorico);
       // Outras seções mantêm a base que esta tela realmente mostrou ao usuário.
       // Reconsultar explicitamente fecha rascunhos e atualiza o documento completo.
@@ -1020,6 +1021,9 @@ export default function Equipamentos({ project, onBack, dark, onToggleTheme, sha
               </div>
             );
           })()}
+
+          {/* Pendências em texto livre: o que não é item do cadastro (07/12/2026) */}
+          <PendenciasLivres data={data} project={project} podeEditar={liderAuth} por={adminAuth?"Gerencial":"Líder (PIN do projeto)"} dark={dark} onSalvar={v=>saveSection("pendenciasLivres",v)}/>
 
           {/* Seções */}
           <SecaoItens titulo="Outros equipamentos" icon="+" tipo="outros"
