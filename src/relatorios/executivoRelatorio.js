@@ -120,7 +120,7 @@ function cartoesRelatorios(pid, nome, ex, agora) {
       detalhe: tabelaQ()
         + (qs.length - chec.length ? `<p>${qs.length - chec.length} quadrante(s) sem deficientes informados não entram na contagem de checados.</p>` : "") });
   }
-  // Ambulância (Mega): últimos 30 dias, sem dado de vítima
+  // Ambulância (todos os projetos MokLog desde 07/12/2026): últimos 30 dias, sem dado de vítima
   if (ex.ambulancia === null) out.push(naoAferido("Acessos de ambulância"));
   else if (Array.isArray(ex.ambulancia) && !ex.ambulancia.length) out.push({ titulo: "Acessos de ambulância", valor: "—", texto: "Sem registros de ambulância no app", nivel: "neutro", efeito: "sem registros", detalhe: "" });
   else if (Array.isArray(ex.ambulancia)) {
