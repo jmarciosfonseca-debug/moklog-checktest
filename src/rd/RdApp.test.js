@@ -68,7 +68,7 @@ test("fluxo fluido: toque no destino abre; chavinha com caixa em cascata; km fin
     const obs = host.querySelector('[aria-label="Observação contato com a administração"]');
     expect(obs.tagName).toBe("TEXTAREA");                           // caixa em cascata, não linha única
     await digitar(obs, "Alinhamento geral");
-    await clicar(host, "Cheguei — fechar o trecho");
+    await clicar(host, "Cheguei — marcar a chegada (opcional)");
     expect(host.textContent).toContain("Você está em MK602");
     const salvo = mockStore.salvar.mock.calls.at(-1)[0];
     expect(salvo.dia.trechos[0].kmFinal).toBe("242397");
@@ -110,7 +110,7 @@ test("trecho antigo expandido abre em LEITURA (estilo 2C); o formulário só no 
     await montar(host, root);
     await digitar(porLabel(host, "Km inicial"), "242323");
     await clicar(host, "MK602");
-    await clicar(host, "Cheguei — fechar o trecho");
+    await clicar(host, "Cheguei — marcar a chegada (opcional)");
     await clicar(host, "MK Home");                       // o trecho 1 vira linha recolhida
     expect(host.textContent).toContain("Dia em linha · 2 trechos");
     expect(host.textContent).toContain("1 · MK Home → MK602");
@@ -137,14 +137,14 @@ test("salvar e arquivar: confirma o km final, grava, cai na pasta com período e
   const abrirJanela = jest.spyOn(window, "open").mockReturnValue({ document: { open: () => {}, write: () => {}, close: () => {} } });
   try {
     await montar(host, root);
-    await clicar(host, "Salvar e arquivar o dia — gerar o RD");
+    await clicar(host, "Concluir e enviar");
     expect(confirmar.mock.calls[0][0]).toContain("Km final do dia: 248");
     const salvo = mockStore.salvar.mock.calls.at(-1)[0];
     expect(salvo.dia.estado).toBe("fechado");
     expect(salvo.memoria.pendencias.MK602[0].texto).toBe("Trocar a fechadura");   // lembrete vira pendência
     // caiu direto na pasta, com aviso, período e resumo do intervalo
     expect(host.textContent).toContain("MK RD · Arquivados");
-    expect(host.textContent).toContain("salvo e arquivado");
+    expect(host.textContent).toContain("concluído e salvo na pasta");
     expect(porLabel(host, "De")).toBeDefined();
     expect(host.textContent).toContain("Período atual");
     expect(host.textContent).toContain("148 km");                                  // km do período (74+74)
@@ -189,7 +189,7 @@ test("em casa com o dia rodado: Salvar e arquivar à vista; Configurar salva soz
   mockStore.ler.mockResolvedValue({ dia: { ...DIA_RODADO, trechos: DIA_RODADO.trechos.map((t) => ({ ...t, atividades: [] })) }, memoria: { revisao: 3 } });
   try {
     await montar(host, root);
-    expect(botao(host, "Salvar e arquivar o dia — gerar o RD")).toBeDefined();
+    expect(botao(host, "Concluir e enviar")).toBeDefined();
     expect(host.textContent).toContain("rodou 74 km");
     expect(host.textContent).not.toContain("Km carro (R$)");
     await clicar(host, "⚙");

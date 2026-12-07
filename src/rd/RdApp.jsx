@@ -22,7 +22,7 @@ import {
   listarDestinos, atalhosDePeriodo, gruposDeDestino, grupoDoDestino, rotuloDestino, normalizarCodigoNovo, novoIdTrecho, hojeISO, dataBR,
   trechoAberto, ultimoFechado, origemAtual, herdarKmInicial, kmDoTrecho, projetarKmFinal,
   pedagiosSugeridos, memoriaAposTrecho, pendenciasDoDestino, memoriaAposVisita,
-  totaisDoDia, permanencias, minutosFmt, horaDe, brl, kmFmt,
+  totaisDoDia, dedicacoes, minutosFmt, horaDe, brl, kmFmt,
   retroDias, avaliarRetro, ehRetroativo, seloRetro, statusTrecho, removerTrecho, moverTrecho, ultimoKmAntes, somarDiasISO,
 } from "./rdCalc";
 import "./rd.css";
@@ -33,7 +33,7 @@ const comHora = (marco, hhmm) => (!marco || !/^\d{2}:\d{2}$/.test(hhmm) ? marco 
 const Marco = ({ rotulo, marco: bruto, onHora, lugar }) => { const marco = marcoComLocal(bruto, lugar); return !marco ? null : (
   <p className="rd-marco">{rotulo} {onHora
     ? <input className="rd-hora" type="time" aria-label={"Horário " + rotulo.toLowerCase()} value={horaDe(marco)} onChange={(e) => onHora(comHora(bruto, e.target.value))} />
-    : <strong>{horaDe(marco)}</strong>}{marco.editado ? " (editado)" : ""}{marco.endereco ? ` · ${marco.endereco}` : ""}{marco.cadastro ? <em className="rd-cad"> (endereço do cadastro)</em> : null}{marco.gps ? <> · <a href={linkMapa(marco.gps)} target="_blank" rel="noopener noreferrer">mapa</a></> : marco.retro ? " · sem localização (retroativo)" : " · sem localização"}</p>
+    : <strong>{horaDe(marco)}</strong>}{marco.endereco ? ` · ${marco.endereco}` : ""}{marco.cadastro ? <em className="rd-cad"> (endereço do cadastro)</em> : null}{marco.gps ? <> · <a href={linkMapa(marco.gps)} target="_blank" rel="noopener noreferrer">mapa</a></> : marco.retro ? " · sem localização (retroativo)" : " · sem localização"}</p>
 ); };
 
 // Chavinhas da visita (modelo 2C). Guardadas como atividades com tag: "Rótulo — texto".
@@ -183,11 +183,29 @@ export default function RdApp({ auth, onBack, dark = true, criarMarcoFn = criarM
     setNotice(retro ? `Chegada em ${rotuloDestino(mem, t.destino)} lançada às ${horaDe(marco)} (retroativo).` : `Chegada em ${rotuloDestino(mem, t.destino)} cravada às ${horaDe(marco)}.`);
   }
 
+  // Fluxo fluido (Marcio, 07/12/2026): o trecho NÃO fecha na chegada — fecha quando ele escolhe o próximo destino
+  // (volta para casa ou outro projeto). Um toque: fecha este com o km do painel e abre o seguinte com o mesmo km.
+  async function fecharEAbrir(destino) {
+    if (kmFinalEfetivo === "") { setError("Informe o km do painel (km final deste trecho) antes de escolher o destino."); return; }
+    const marco = await criarMarcoFn();
+    const fechado = { ...aberto, kmFinal: kmFinalEfetivo, chegada: aberto.chegada || marco };
+    const novaMem = memoriaAposTrecho(mem, fechado);
+    const t = {
+      id: novoIdTrecho(), origem: fechado.destino, destino, veiculo: veiculo || fechado.veiculo || "carro",
+      kmInicial: kmFinalEfetivo, kmFinal: null, abertura: marco, chegada: null,
+      pedagios: pedagiosSugeridos(novaMem, fechado.destino, destino), gastos: [], atividades: [], obs: "",
+    };
+    const novoDia = { ...dia, estado: "aberto", trechos: [...dia.trechos.map((x) => (x.id === fechado.id ? fechado : x)), t] };
+    setDia(novoDia); setMem(novaMem); setKmPartida(null); setNovoCodigo(null); setKmChegada(null); setRecolhido(false); setExpandido(null); setEditTrecho(null);
+    await salvar(novoDia, novaMem);
+    setNotice(`Trecho para ${rotuloDestino(mem, fechado.destino)} fechado com ${kmFinalEfetivo} km. Aberto o trecho para ${rotuloDestino(mem, destino)} às ${horaDe(marco)}.`);
+  }
+
   // "Salvar e continuar depois": guarda o que já foi digitado (km, pedágios, contatos) e minimiza a cascata.
   async function salvarParaDepois() {
     const comKm = aberto && kmChegada != null && kmChegada !== "" ? { ...dia, trechos: dia.trechos.map((x) => (x.id === aberto.id ? { ...x, kmFinal: kmChegada } : x)) } : dia;
     await salvar(comKm); setRecolhido(true);
-    setNotice(aberto ? "Trecho salvo. Quando chegar, abra o MK RD e lance o km de chegada — nada se perde." : "Salvo. Você pode continuar depois.");
+    setNotice(aberto ? "Trecho salvo e arquivado. Fica aqui para ver e continuar — nada se perde." : "Salvo. Você pode continuar depois.");
   }
   async function apagarTrecho(t, i) {
     if (!window.confirm(`Apagar o trecho ${i + 1} (${rotuloDestino(mem, t.origem)} → ${rotuloDestino(mem, t.destino)})? O km, os pedágios e os contatos deste trecho saem do RD.`)) return;
@@ -221,7 +239,7 @@ export default function RdApp({ auth, onBack, dark = true, criarMarcoFn = criarM
     // Confirmação do km final do dia antes de arquivar: "quilometragem final está correta?"
     const ultimoT = dia.trechos[dia.trechos.length - 1];
     const perguntaKm = ultimoT?.kmFinal != null && ultimoT.kmFinal !== "" ? `Km final do dia: ${ultimoT.kmFinal} — confere com o painel?\n\n` : "";
-    if (!window.confirm(perguntaKm + "Salvar e arquivar o dia? O RD é gerado e o dia vai para a pasta de RDs arquivados." + (ultimoDoCiclo ? "\n\nHoje é o dia de fechamento do período: o consolidado do mês também será gerado." : ""))) return;
+    if (!window.confirm(perguntaKm + `Concluir e enviar o RD de ${dataBR(data)}? Ele será gerado e ficará salvo na pasta ${cicloDaData(data, diaFechamento()).nome} (RDs arquivados).` + (ultimoDoCiclo ? "\n\nHoje é o dia de fechamento do período: o consolidado do mês também será gerado." : ""))) return;
     let novaMem = mem;
     for (const t of dia.trechos) if ((t.atividades || []).length) novaMem = memoriaAposVisita(novaMem, t.destino, t.atividades, data);
     const novoDia = { ...dia, estado: "fechado" };
@@ -229,9 +247,15 @@ export default function RdApp({ auth, onBack, dark = true, criarMarcoFn = criarM
     await salvar(novoDia, novaMem);
     try { const d = await store.dias(); setDias(d.dias || []); } catch { /* lista atualiza na próxima */ }
     abrirPasta(data); // já leva para a pastinha DO DIA (pela data do RD, não a do lançamento), com o aviso
-    setNotice(`RD de ${dataBR(data)} salvo e arquivado${retro ? ` na pasta ${cicloDaData(data, diaFechamento()).nome} (lançamento retroativo)` : ""}. Lembretes em aberto reaparecem na próxima visita a cada projeto.`);
+    setNotice(`RD de ${dataBR(data)} concluído e salvo na pasta ${cicloDaData(data, diaFechamento()).nome}${retro ? " (lançamento retroativo)" : ""}. Lembretes em aberto reaparecem na próxima visita a cada projeto.`);
     await imprimirComFotos(novoDia, novaMem);
     if (ultimoDoCiclo) { try { const p = periodoAtual(data); const r = await store.periodo(p.de, p.ate); imprimirConsolidado(r.dias || [], r.memoria || mem, auth?.currentUser?.email || ""); } catch (e) { setError("RD do dia gerado; o consolidado falhou: " + e.message); } }
+  }
+
+  // "Salvar e arquivar" o dia: grava e o dia continua aqui para ver e ajustar. Não vai para a pasta — isso é o "Concluir e enviar".
+  async function salvarDia() {
+    await salvar(dia); setRecolhido(true); setExpandido(null); setEditTrecho(null);
+    setNotice(`Dia salvo e arquivado: continua aqui para ver e ajustar. Para gerar o RD e mandar para a pasta ${cicloDaData(data, diaFechamento()).nome}, toque em Concluir e enviar.`);
   }
 
   // ── Pasta: período De/Até com resumo na hora ─────────────────────────────────
@@ -391,7 +415,7 @@ export default function RdApp({ auth, onBack, dark = true, criarMarcoFn = criarM
     </div>
     {renderGastos(t)}
     {t.destino !== "MK_HOME" ? renderVisita(t) : renderAtividadesCasa(t)}
-    <button className="rd-principal" disabled={busy} onClick={() => run(async () => { await salvar(dia); setEditTrecho(null); setNotice("Trecho atualizado."); })}>Salvar alterações</button>
+    <button className="rd-principal" disabled={busy} onClick={() => run(async () => { await salvar(dia); setEditTrecho(null); setExpandido(null); setNotice("Trecho atualizado."); })}>Salvar alterações</button>
     <div className="rd-ordem">
       <button className="rd-link" disabled={busy || dia.trechos[0]?.id === t.id} onClick={() => run(() => moverTrechoDe(t, -1))}>↑ Subir</button>
       <button className="rd-link" disabled={busy || dia.trechos[dia.trechos.length - 1]?.id === t.id} onClick={() => run(() => moverTrechoDe(t, 1))}>↓ Descer</button>
@@ -405,25 +429,26 @@ export default function RdApp({ auth, onBack, dark = true, criarMarcoFn = criarM
     : (primeiro && kmAnterior ? <p className="rd-micro">Último km registrado antes deste dia: {kmAnterior.km} ({dataBR(kmAnterior.data)}).</p> : null); };
 
   // Cascata do próximo destino, inline: um toque abre o trecho.
-  const renderProximoDestino = (titulo) => <>
+  // `emenda` = dentro do trecho em andamento: o toque fecha o trecho atual (com o km final dele) e abre o próximo.
+  const renderProximoDestino = (titulo, emenda = false) => { const aqui = emenda ? aberto.destino : estou; const ir = (c) => (emenda ? fecharEAbrir(c) : abrirPara(c)); return <>
     <h3>{titulo}</h3>
     {retro && <label className="rd-hora-linha">Hora de saída<input className="rd-hora" type="time" aria-label="Hora de saída" value={horaSaidaEfetiva} onChange={(e) => setHoraSaida(e.target.value)} /></label>}
     <div className="rd-kmpar">
-      <label>Km inicial (painel)<input inputMode="decimal" value={kmPartida ?? (herdarKmInicial(dia) ?? "")} onChange={(e) => setKmPartida(e.target.value)} /></label>
+      {!emenda && <label>Km inicial (painel)<input inputMode="decimal" value={kmPartida ?? (herdarKmInicial(dia) ?? "")} onChange={(e) => setKmPartida(e.target.value)} /></label>}
       <div className="rd-veiculo" role="group" aria-label="Fator do trecho">
-        {[["carro", "🚗 Carro"], ["moto", "🏍 Moto"]].map(([v, r]) => <button key={v} aria-pressed={(veiculo || ultimoFechado(dia)?.veiculo || "carro") === v} onClick={() => setVeiculo(v)}>{r}</button>)}
+        {[["carro", "🚗 Carro"], ["moto", "🏍 Moto"]].map(([v, r]) => <button key={v} aria-pressed={(veiculo || (emenda ? aberto.veiculo : ultimoFechado(dia)?.veiculo) || "carro") === v} onClick={() => setVeiculo(v)}>{r}</button>)}
       </div>
     </div>
     {(() => {
       const { fixos, grupos } = gruposDeDestino(mem);
-      const botaoDestino = (d) => <button key={d.codigo} disabled={busy} onClick={() => run(() => abrirPara(d.codigo))}><strong>{d.rotulo}</strong><span>{d.codigo === "MK_HOME" && estou === "MK_HOME" ? "Home office — trabalhar de casa" : d.sub}</span></button>;
-      const aberto = grupoAberto === undefined ? grupoDoDestino(mem, estou) : grupoAberto;   // já vem aberta a área onde você está
+      const botaoDestino = (d) => <button key={d.codigo} disabled={busy} onClick={() => run(() => ir(d.codigo))}><strong>{d.rotulo}</strong><span>{d.codigo === "MK_HOME" && aqui === "MK_HOME" ? "Home office — trabalhar de casa" : d.sub}</span></button>;
+      const areaAberta = grupoAberto === undefined ? grupoDoDestino(mem, aqui) : grupoAberto;   // já vem aberta a área onde você está
       return <>
-        <div className="rd-dest">{fixos.filter((d) => d.codigo !== estou || d.codigo === "MK_HOME").map(botaoDestino)}</div>
+        <div className="rd-dest">{fixos.filter((d) => d.codigo !== aqui || (d.codigo === "MK_HOME" && !emenda)).map(botaoDestino)}</div>
         <div className="rd-areas">
-          {grupos.map((g) => { const itens = g.itens.filter((d) => d.codigo !== estou); const ab = aberto === g.id;
+          {grupos.map((g) => { const itens = g.itens.filter((d) => d.codigo !== aqui); const ab = areaAberta === g.id;
             return <div key={g.id} className={"rd-area" + (ab ? " rd-area-aberta" : "")}>
-              <button className="rd-area-cab" aria-expanded={ab} onClick={() => abrirGrupo(ab ? null : g.id)}><strong>{g.rotulo}</strong><span>{itens.length} projeto{itens.length === 1 ? "" : "s"}</span><i aria-hidden="true">{ab ? "▾" : "▸"}</i></button>
+              <button className="rd-area-cab" aria-expanded={ab} onClick={() => abrirGrupo(ab ? null : g.id)}><strong>{g.rotulo}</strong><span>{itens.length} projeto{itens.length === 1 ? "" : "s"}</span><i aria-hidden="true">{ab ? "▴" : "▾"}</i></button>
               {ab && <div className="rd-dest">{itens.map(botaoDestino)}</div>}
             </div>; })}
           <div className="rd-area"><button className="rd-area-cab" aria-pressed={novoCodigo != null} onClick={() => setNovoCodigo(novoCodigo == null ? "" : null)}><strong>Novo…</strong><span>Projeto fora da lista</span><i aria-hidden="true">＋</i></button></div>
@@ -432,23 +457,23 @@ export default function RdApp({ auth, onBack, dark = true, criarMarcoFn = criarM
     })()}
     {novoCodigo != null && <div className="rd-linha"><span className="rd-prefixo">MK</span>
       <input aria-label="Número do projeto novo" autoFocus value={novoCodigo} onChange={(e) => setNovoCodigo(e.target.value)} placeholder="077" />
-      <button disabled={busy || !normalizarCodigoNovo(novoCodigo)} onClick={() => run(() => abrirPara(normalizarCodigoNovo(novoCodigo)))}>Abrir →</button>
+      <button disabled={busy || !normalizarCodigoNovo(novoCodigo)} onClick={() => run(() => ir(normalizarCodigoNovo(novoCodigo)))}>Abrir →</button>
     </div>}
-    {renderAvisoKm(kmPartida ?? (herdarKmInicial(dia) ?? ""), dia.trechos.length === 0)}
-    <p className="rd-micro">{retro ? "Lançamento retroativo: tocar no destino abre o trecho com a hora que você digitou, sem localização." : "Tocar no destino já abre o trecho e crava hora e local."}</p>
-  </>;
+    {!emenda && renderAvisoKm(kmPartida ?? (herdarKmInicial(dia) ?? ""), dia.trechos.length === 0)}
+    <p className="rd-micro">{emenda ? "Tocar no destino fecha este trecho com o km final acima e já abre o próximo, com hora e local." : retro ? "Lançamento retroativo: tocar no destino abre o trecho com a hora que você digitou, sem localização." : "Tocar no destino já abre o trecho e crava hora e local."}</p>
+  </>; };
 
   const tot = totaisDoDia(dia);
-  const perm = permanencias(dia);
+  const perm = dedicacoes(dia);   // tempo geral do trecho: da saída até abrir o próximo (07/12/2026)
   const SITUACAO = { completo: ["✓", "Trecho completo"], incompleto: ["✎", "Falta o km deste trecho"], andamento: ["…", "Trecho em andamento"] };
   const cabecalhoTrecho = (t, i) => <>
     <strong><i className={"rd-st rd-st-" + statusTrecho(t)} title={SITUACAO[statusTrecho(t)][1]} aria-label={SITUACAO[statusTrecho(t)][1]}>{SITUACAO[statusTrecho(t)][0]}</i>{i + 1} · {rotuloDestino(mem, t.origem)} → {rotuloDestino(mem, t.destino)}{t.veiculo === "moto" ? " 🏍" : ""}</strong>
-    <span>{horaDe(t.abertura)}{t.chegada ? ` – ${horaDe(t.chegada)}` : ""} · {kmFmt(kmDoTrecho(t))}{perm[i] != null ? ` · ficou ${minutosFmt(perm[i])}` : ""}{ehRetroativo(t) ? " · retroativo" : ""}</span>
+    <span>{horaDe(t.abertura)}{t.chegada ? ` – ${horaDe(t.chegada)}` : ""} · {kmFmt(kmDoTrecho(t))}{perm[i] != null ? ` · dedicado ${minutosFmt(perm[i])}` : ""}{ehRetroativo(t) ? " · retroativo" : ""}</span>
   </>;
   // Período (abre dia 20, fecha dia 19), "Lançar dia anterior" e os dias que ficaram em aberto — sempre à vista.
   const incompletos = dias.filter((d) => d.estado !== "fechado" && d.data < hojeISO() && d.data !== data);
   const renderPeriodo = () => <p className={"rd-ciclo" + (resumoCiclo(hojeISO(), diaFechamento()).faltam <= 2 ? " rd-ciclo-perto" : "")}>{resumoCiclo(hojeISO(), diaFechamento()).texto}</p>;
-  const renderIncompletos = () => incompletos.length > 0 && <div className="rd-pend rd-incompletos"><strong>Dias em aberto (falta arquivar):</strong>
+  const renderIncompletos = () => incompletos.length > 0 && <div className="rd-pend rd-incompletos"><strong>Dias em aberto (falta concluir e enviar):</strong>
     {incompletos.map((d) => <p key={d.data}>{dataBR(d.data)} · {d.trechos} trecho{d.trechos === 1 ? "" : "s"} <button className="rd-link" onClick={() => irPara(d.data)}>Continuar</button></p>)}
   </div>;
   const renderLancarAnterior = (comFaixa = true) => <>
@@ -515,7 +540,7 @@ export default function RdApp({ auth, onBack, dark = true, criarMarcoFn = criarM
               if (completos.length) baixarTexto(`RD_${c.chave}.csv`, csvDetalhado(completos, mem));
               else baixarCsv(`RD_${c.chave}.csv`, lista.map((d) => ({ data: d.data, trechos: d.trechos, km: infoDia[d.data]?.km ?? "", projetos: infoDia[d.data]?.projetos || "" })));
             })}>⬇ Exportar (CSV)</button></div>; })()}
-        {dias.length === 0 && <p className="rd-micro">Nenhum RD ainda. Feche um dia com "Salvar e arquivar" e ele aparece aqui.</p>}
+        {dias.length === 0 && <p className="rd-micro">Nenhum RD ainda. Feche um dia com "Concluir e enviar" e ele aparece aqui.</p>}
         {pasta && dias.length > 0 && !dias.some((d) => cicloDaData(d.data, diaFechamento()).chave === ciclo(pasta.ano, pasta.mes, diaFechamento()).chave) && <p className="rd-micro">Nenhum RD nesta pasta.</p>}
         {dias.filter((d) => !pasta || cicloDaData(d.data, diaFechamento()).chave === ciclo(pasta.ano, pasta.mes, diaFechamento()).chave).map((d) => <div key={d.data} className="rd-arq-linha">
           <button className="rd-arq-item" onClick={() => { setData(d.data); setConsulta(true); setArquivo(false); setEditTrecho(null); }}>
@@ -608,8 +633,8 @@ export default function RdApp({ auth, onBack, dark = true, criarMarcoFn = criarM
     {dia.trechos.map((t, i) => {
       if (aberto && t.id === aberto.id) return <section className={"rd-card rd-atual" + (recolhido ? " rd-recolhido" : "")} key={t.id}>
         <div className="rd-atual-topo"><h2>{t.origem === "MK_HOME" && t.destino === "MK_HOME" ? "Home office · trabalhando de casa" : `Em deslocamento · ${rotuloDestino(mem, t.origem)} → ${rotuloDestino(mem, t.destino)}${t.veiculo === "moto" ? " · Moto" : ""}`}</h2>
-          <button className="rd-minimizar" aria-expanded={!recolhido} aria-label={recolhido ? "Abrir a cascata do trecho" : "Minimizar a cascata do trecho"} onClick={() => setRecolhido(!recolhido)}>{recolhido ? "⌄" : "⌃"}</button></div>
-        {recolhido ? <p className="rd-micro">Saída {horaDe(t.abertura)} · km inicial {t.kmInicial ?? "—"} · falta lançar a chegada. Toque em ⌄ para abrir.</p> : <>
+          <button className="rd-minimizar" aria-expanded={!recolhido} aria-label={recolhido ? "Abrir a cascata do trecho" : "Minimizar a cascata do trecho"} onClick={() => { setRecolhido(!recolhido); setExpandido(null); }}>{recolhido ? "▾" : "▴"}</button></div>
+        {recolhido ? <p className="rd-micro">Saída {horaDe(t.abertura)} · km inicial {t.kmInicial ?? "—"} · em andamento. Toque em ▾ para abrir.</p> : <>
         <Marco rotulo="Saída" marco={t.abertura} lugar={t.origem} onHora={(m) => mudarTrecho(t.id, { abertura: m })} />
         <div className="rd-kmpar">
           <label>Km inicial (painel)<input inputMode="decimal" value={t.kmInicial ?? ""} onChange={(e) => mudarTrecho(t.id, { kmInicial: e.target.value })} /></label>
@@ -620,17 +645,23 @@ export default function RdApp({ auth, onBack, dark = true, criarMarcoFn = criarM
         {renderGastos(t)}
         {t.destino !== "MK_HOME" ? renderVisita(t) : renderAtividadesCasa(t)}
         {retro && <label className="rd-hora-linha">{t.origem === "MK_HOME" && t.destino === "MK_HOME" ? "Hora de término" : "Hora de chegada"}<input className="rd-hora" type="time" aria-label="Hora de chegada" value={horaChegada} onChange={(e) => setHoraChegada(e.target.value)} /></label>}
-        <button className="rd-principal" disabled={busy} onClick={() => run(fecharTrecho)}>{t.origem === "MK_HOME" && t.destino === "MK_HOME" ? "Encerrar — fechar o período em casa" : (retro ? "Fechar o trecho com esta chegada" : "Cheguei — fechar o trecho")}</button>
-        <button className="rd-link" disabled={busy} onClick={() => run(salvarParaDepois)}>Salvar e continuar depois</button>
+        {(() => { const emenda = !retro && t.destino !== "MK_HOME"; return emenda ? <>
+          <button className="rd-principal" disabled={busy} onClick={() => run(salvarParaDepois)}>Salvar e arquivar</button>
+          <div className="rd-emenda">{renderProximoDestino(`Saindo de ${rotuloDestino(mem, t.destino)} — para onde?`, true)}</div>
+          <button className="rd-link" disabled={busy} onClick={() => run(fecharTrecho)}>Cheguei — marcar a chegada (opcional)</button>
+        </> : <>
+          <button className="rd-principal" disabled={busy} onClick={() => run(fecharTrecho)}>{t.origem === "MK_HOME" && t.destino === "MK_HOME" ? "Encerrar — fechar o período em casa" : (retro ? "Fechar o trecho com esta chegada" : "Cheguei — fechar o trecho")}</button>
+          <button className="rd-link" disabled={busy} onClick={() => run(salvarParaDepois)}>Salvar e arquivar</button>
+        </>; })()}
         <p><button className="rd-link" disabled={busy} onClick={() => { if (!window.confirm("Cancelar este trecho? Use quando abriu por engano (projeto errado). A marcação de saída é descartada.")) return; run(async () => { const novoDia = { ...dia, trechos: dia.trechos.filter((x) => x.id !== t.id) }; setDia(novoDia); setKmChegada(null); await salvar(novoDia); setNotice("Trecho cancelado. Abra de novo com o destino certo."); }); }}>Abri por engano — cancelar este trecho</button></p>
         </>}
       </section>;
 
       if (!aberto && fechadoAtual && t.id === fechadoAtual.id) return <section className={"rd-card rd-atual" + (recolhido ? " rd-recolhido" : "")} key={t.id}>
         <div className="rd-atual-topo"><h2>Você está em {rotuloDestino(mem, t.destino)}</h2>
-          <button className="rd-minimizar" aria-expanded={!recolhido} aria-label={recolhido ? "Abrir a cascata do trecho" : "Minimizar a cascata do trecho"} onClick={() => { setRecolhido(!recolhido); setEditTrecho(null); }}>{recolhido ? "⌄" : "⌃"}</button>
+          <button className="rd-minimizar" aria-expanded={!recolhido} aria-label={recolhido ? "Abrir a cascata do trecho" : "Minimizar a cascata do trecho"} onClick={() => { setRecolhido(!recolhido); setEditTrecho(null); setExpandido(null); }}>{recolhido ? "▾" : "▴"}</button>
           <button className="rd-trecho-apagar" aria-label={"Apagar o trecho " + (i + 1)} disabled={busy} onClick={() => run(() => apagarTrecho(t, i))}>🗑</button></div>
-        {recolhido ? <p className="rd-micro">{horaDe(t.abertura)} – {horaDe(t.chegada)} · {kmFmt(kmDoTrecho(t))}. Toque em ⌄ para abrir.</p> : editTrecho === t.id ? renderFormTrecho(t) : <>
+        {recolhido ? <p className="rd-micro">{horaDe(t.abertura)} – {horaDe(t.chegada)} · {kmFmt(kmDoTrecho(t))}. Toque em ▾ para abrir.</p> : editTrecho === t.id ? renderFormTrecho(t) : <>
         <Marco rotulo="Chegada" marco={t.chegada} lugar={t.destino} onHora={(m) => mudarTrecho(t.id, { chegada: m })} />
         {(() => { const r = rodadoEntre(t.kmInicial, t.kmFinal); return r != null ? <p className="rd-rodado">Trecho: saiu com {t.kmInicial} · chegou com {t.kmFinal} → rodou {kmFmt(r)}</p> : null; })()}
         {t.destino !== "MK_HOME" ? renderVisita(t) : renderAtividadesCasa(t)}
@@ -642,9 +673,9 @@ export default function RdApp({ auth, onBack, dark = true, criarMarcoFn = criarM
       const ab = expandido === t.id;
       return <section className="rd-card rd-trecho" key={t.id}>
         <div className="rd-trecho-topo">
-          <button className="rd-trecho-head" aria-expanded={ab} onClick={() => { setExpandido(ab ? null : t.id); if (ab) setEditTrecho(null); }}>
+          <button className="rd-trecho-head" aria-expanded={ab} onClick={() => { setExpandido(ab ? null : t.id); setEditTrecho(null); if (!ab) setRecolhido(true); }}>
             <div>{cabecalhoTrecho(t, i)}</div>
-            <em>{ab ? "⌄" : "›"}</em>
+            <em>{ab ? "▴" : "▾"}</em>
           </button>
           <button className="rd-trecho-apagar" aria-label={"Apagar o trecho " + (i + 1)} disabled={busy} onClick={() => run(() => apagarTrecho(t, i))}>🗑</button>
         </div>
@@ -659,7 +690,10 @@ export default function RdApp({ auth, onBack, dark = true, criarMarcoFn = criarM
     {/* O destino fica FORA das cascatas: dá para minimizar o trecho de cima e seguir para o próximo. */}
     {!aberto && dia.trechos.length > 0 && <section className="rd-card rd-atual rd-destino">
       {estou === "MK_HOME" ? <>
-        <button className="rd-fechar" disabled={busy} onClick={() => run(fecharDia)}>Salvar e arquivar o dia — gerar o RD</button>
+        <button className="rd-principal" disabled={busy} onClick={() => run(salvarDia)}>Salvar e arquivar</button>
+        <p className="rd-micro">Salva o dia e ele continua aqui para ver e ajustar.</p>
+        <button className="rd-fechar" disabled={busy} onClick={() => run(fecharDia)}>Concluir e enviar</button>
+        <p className="rd-micro">Gera o RD e guarda na pasta {cicloDaData(data, diaFechamento()).nome}.</p>
         {sairDeNovo ? renderProximoDestino("Sair de casa de novo — para onde?") : <p><button className="rd-link" onClick={() => setSairDeNovo(true)}>Saiu de novo? Abrir outro trecho</button></p>}
       </> : renderProximoDestino("Para onde agora?")}
     </section>}
