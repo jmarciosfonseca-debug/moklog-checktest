@@ -7,6 +7,7 @@ import { itensDoEstado, resumo, porCategoria, falhasPorSistema, diasEntre, DIAS_
 import { gravacaoDoTeste, textoGravacao, MINIMO_DIAS } from "../gravacaoSemanal";
 import { canonicalFollowupKey } from "../followups";
 import { indiceReincidencia } from "./reincidencia";
+import { linhaPlantoes } from "../testeDoisPlantoes/regras";
 import { compararSemanas, casosDoFunil, etapaDaPendencia, ETAPAS } from "./laudoEvolucao";
 
 const COR = { ok: "#374151", wa: "#D97706", da: "#B91C1C" };
@@ -267,7 +268,7 @@ export function montarLaudoSemanal(project, state, meta, { ctmkInfo = null, ener
   </div>${single.observacoes ? `<div class="mk-nota" style="margin-top:8px"><b>Observações do consultor:</b> ${escHTML(single.observacoes)}</div>` : ""}</section>` : `<section class="mk-bloco"><div class="mk-h2">Execução do teste</div><div class="ls-info">
     ${campo("Líder VSPP", escHTML(meta?.leader || "—"))}${campo("CCO", escHTML(meta?.cco || "—"))}${campo("Operador Moked 24h", escHTML(meta?.moked || "—"))}${campo("Horário", `${escHTML(meta?.start || "—")} – ${escHTML(meta?.end || "—")}`)}
     ${campo("Contato Moked", meta?.mokedContact ? "Realizado" : "Não realizado", meta?.mokedContact ? "mk-sim" : "mk-da")}${campo("Horário do contato", escHTML(meta?.mokedTime || "—"))}${campo("Preenchimento", preench)}${campo("Abertura do formulário", abertura)}
-  </div></section>`;
+  </div>${linhaPlantoes(meta) ? `<div class="mk-nota" style="margin-top:8px"><b>Teste em 2 plantões:</b> ${escHTML(linhaPlantoes(meta))}</div>` : ""}</section>`;
 
   const css = `<style>
 .ls-vg{display:flex;gap:14px;align-items:center}.ls-leg{font-size:8.8pt;color:#374151;display:grid;gap:4px}.ls-leg i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:6px;vertical-align:-1px}.ls-leg span{color:#6B7280}
