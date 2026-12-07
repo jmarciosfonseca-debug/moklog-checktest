@@ -63,7 +63,7 @@ Terminologia (use exatamente assim):
 Mapa do app (onde cada módulo existe):
 - Golgi: P601 Cajamar, P602 Mauá, P604 Jundiaí, P605 Dutra, P606 Duque de Caxias, P607 Brasília. Mega: P311A Curitiba, P311B Itajaí. Klog: P505 Guarulhos. Jatinox: P260A (P260B e P260C são subunidades sem checklist).
 - CCO (acesso, intervalo, supervisão, manutenção, ronda virtual, gravação): todos, exceto P260B/P260C. Bodycam: só P311A.
-- Ambulância e Fiscalização de Bolsão: só P311A e P311B. Ronda VSPP: só P601. Acesso de transportadoras: só P260A.
+- Acesso de Ambulância: todos os projetos MokLog (até 06/12/2026 só P311A e P311B tinham registros). Fiscalização de Bolsão: só P311A e P311B. Ronda VSPP: só P601. Acesso de transportadoras: só P260A.
 - Teste perimetral com zonas: P505 e P311A; nos Golgi fica embutido na Ronda Diária.
 - RS (Registro Situacional) do app: módulo trancado para não gerenciais; os dados podem ser consultados aqui.
 
