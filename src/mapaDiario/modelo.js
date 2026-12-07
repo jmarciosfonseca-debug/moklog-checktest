@@ -65,7 +65,7 @@ export function novoMapa({ projetoId, data, turno, horario, base = null, agora =
   return garantirMoto({
     id: chave, projetoId, data, turno, horario: horario || null, status: "rascunho",
     postos, material: { ...materialNovo(), ...(base && base.material && base.material.quantidades ? { quantidades: base.material.quantidades } : {}) }, veiculos,
-    preenchidoDe: usaBase ? { data: base.data || null, turno: base.turno || turno } : null,
+    preenchidoDe: usaBase ? { data: base.data || null, turno: base.turno || turno, ...(base.conferirLider ? { conferir: base.conferirLider } : {}) } : null,
     supervisao: null, visita: null, resumo: "", observacoes: "",
     criadoEm: agora.toISOString(), atualizadoEm: agora.toISOString(), enviadoEm: null, enviadoPor: "",
   });

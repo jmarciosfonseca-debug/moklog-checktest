@@ -542,7 +542,12 @@ export default function MapaDiarioTela({ project, dark, onBack, io = dados, agor
             {projetoPuxaEquipe(pid) && mapa.status !== "enviado" && (() => {
               const preench = mapa.preenchidoDe ? `Pré-preenchido com o mapa de ${mapa.preenchidoDe.data ? dataBR(mapa.preenchidoDe.data) : "dias atrás"} (${mapa.preenchidoDe.turno === "N" ? "noturno" : "diurno"}), mesma turma. Confira.` : "";
               const texto = avisoEquipe || preench;
-              return (texto || mapa.postos.some((p) => p.lider && p.pessoaId)) ? <div role="status" style={{ fontSize: 12, color: cor.txt2, marginBottom: 8 }}>{texto} <button onClick={puxarDeNovo} style={{ ...S.btn, padding: "3px 8px", fontSize: 11 }}>Puxar de novo</button></div> : null;
+              const lp = mapa.postos.find((p) => p.lider && p.pessoaId);
+              return (texto || lp) ? <>
+                {lp && <div data-testid="lider-do-plantao" style={{ fontSize: 13, color: cor.txt, fontWeight: 700, marginBottom: 6 }}>Líder deste plantão: {lp.pessoaNome}. <span style={{ fontWeight: 400, color: cor.txt2 }}>Não é você? Troque o líder abaixo: a equipe dele vem junto.</span></div>}
+                {mapa.preenchidoDe && mapa.preenchidoDe.conferir && <div role="alert" data-testid="conferir-lider" style={{ fontSize: 12, color: "#f59e0b", fontWeight: 700, marginBottom: 6 }}>{mapa.preenchidoDe.conferir}</div>}
+                <div role="status" style={{ fontSize: 12, color: cor.txt2, marginBottom: 8 }}>{texto} <button onClick={puxarDeNovo} style={{ ...S.btn, padding: "3px 8px", fontSize: 11 }}>Puxar de novo</button></div>
+              </> : null;
             })()}
             {repetidas.length > 0 && <div role="alert" style={{ fontSize: 12, color: "#f59e0b", marginBottom: 8 }}>Atenção: {repetidas.map((r) => `${r.pessoa} em ${r.postos.join(" e ")}`).join("; ")}</div>}
             {feriasTela.length > 0 && (

@@ -1,6 +1,7 @@
 // Mapa de Equipe diário — leitura e gravação no Firestore.
 // Documentos em equipes/{pid}/mapas/{projeto_AAAA-MM-DD_D|N}: subpasta da Equipe do próprio projeto,
 // que as regras atuais já cobrem (como equipes/{pid}/fv). Não depende de coleção nova.
+import { escolherBase } from "./conferencia";
 import { getApps } from "firebase/app";
 import { getFirestore, doc, getDoc, getDocFromServer, collection, getDocs, query, orderBy, limit, where } from "firebase/firestore";
 import { setDoc } from "../fireGuard";
@@ -102,9 +103,13 @@ export async function loadPlantaoDoMapa(pid, data, turno) {
 // (o de ontem é da outra turma).
 // Ordena só por data (sem índice composto) e filtra no cliente.
 export async function loadUltimoMapa(pid, turno, antesDe, { gapPar = false } = {}) {
-  const snap = await getDocs(query(collection(db(), "equipes", pid, "mapas"), orderBy("data", "desc"), limit(14)));
-  const lista = snap.docs.map((d) => d.data()).filter((m) => m.turno === turno && m.status === "enviado" && m.data < antesDe && (!gapPar || Math.abs(diasEntre(m.data, antesDe)) % 2 === 0));
-  return corrigirRondaNosRotulos(lista[0] || null);
+  const snap = await getDocs(query(collection(db(), "equipes", pid, "mapas"), orderBy("data", "desc"), limit(20)));
+  const doTurno = snap.docs.map((d) => d.data()).filter((m) => m.turno === turno && m.status === "enviado" && m.data < antesDe);
+  if (!gapPar) return corrigirRondaNosRotulos(doTurno[0] || null);
+  // 12x36: a base é a turma habitual (líder que mais aparece nos últimos plantões dela), não só o último mapa — ver conferencia.js.
+  const { base, conferir } = escolherBase(doTurno, antesDe);
+  const m = corrigirRondaNosRotulos(base);
+  return m && conferir ? { ...m, conferirLider: conferir } : m;
 }
 
 // Último plantão ENVIADO do projeto, de qualquer turno/equipe, anterior a este (data + turno; D antes de N).

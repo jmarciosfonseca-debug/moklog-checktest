@@ -8,6 +8,7 @@ import { chaveMapa } from "./regras";
 import { loadEnviosDoTurno } from "./dados";
 import { MAPA_DIARIO_ATIVO } from "./ativo";
 import ConsolidadoMapas from "./ConsolidadoMapas";
+import ConferenciaLideres from "./ConferenciaLideres";
 import VerMapasProjeto from "./VerMapasProjeto";
 import PostosDoProjeto from "./PostosDoProjeto";
 import SeloFalta from "../avisos/SeloFalta";
@@ -104,5 +105,5 @@ export default function PainelMapasEquipe({ dark, nomeProj, ativo = MAPA_DIARIO_
   }, [ativo, releitura]);
 
   const resumo = resumoDoPainel({ agora, mapas });
-  return <PainelMapasView emImplantacao={!ativo} resumo={resumo} erro={erro} carregando={carregando && ativo} dark={dark} nomeProj={nomeProj} aberto={aberto} onToggle={() => setAberto((a) => !a)} extra={<ConsolidadoMapas dark={dark} nomeProj={nomeProj} />} onPostosMudaram={() => setReleitura((n) => n + 1)} />;
+  return <PainelMapasView emImplantacao={!ativo} resumo={resumo} erro={erro} carregando={carregando && ativo} dark={dark} nomeProj={nomeProj} aberto={aberto} onToggle={() => setAberto((a) => !a)} extra={<><ConsolidadoMapas dark={dark} nomeProj={nomeProj} /><ConferenciaLideres dark={dark} nomeProj={nomeProj} /></>} onPostosMudaram={() => setReleitura((n) => n + 1)} />;
 }
