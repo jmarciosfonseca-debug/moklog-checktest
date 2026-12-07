@@ -7,6 +7,7 @@ import { turnoVigente, dataBrasilia } from "./painel";
 import { chaveMapa, estadoDoMapa, inicioDoTurno, rotuloDia } from "./regras";
 import { horarioDoTurno } from "./horarios";
 import { novoMapa, postoVazio, SITUACOES, ROTULO_SITUACAO, SITUACOES_MATERIAL, itensDeEquipamento, resumoItens, definirSituacaoMaterial, materialNovo, itensContaveis, definirQuantidade, validarParaConcluir, avisoResumoSemExcecao, pessoasRepetidas, kmRodado, soDigitos, ehPostoExtra, candidatosAFalta, vincularFalta, mudarSituacao, removerPosto, garantirMoto, completarPostosFixos, ehMoto, projetoComMoto, ausentesDaEquipe, foraDaEquipe, definirCobertoDe, marcarCoberturaSemFalta, completarIdsCobertura, herdarKmDoUltimoPlantao, veiculosInteiros, rodadoAlto, registrarSaidaAntecipada, MOTIVOS_SAIDA, TIPOS_COBERTURA, rotuloSaida, corrigirKmAnterior, desfazerCorrecaoKm, rotuloCorrecaoKm, MOTIVOS_BAIXA, validarBaixa, registrarBaixaNoMapa, rotuloBaixa, definirMotivoAntecipacao, semVeiculo, marcarSemVeiculo, registrarTrocaNoPlantao, desfazerTrocaNoPlantao, rotuloTrocaNoPlantao, kmMenorQueAnterior } from "./modelo";
+import { paraOMapa as pendenciasParaOMapa } from "../equipamentos/pendenciasLivres";
 import { emAbertoDosItens, emAbertoDoMapa, linhaEmAberto } from "./emAberto";
 import { feriasProximasDoMapa, feriasDoMapa, feriasDaPessoa, seloFerias, linhaFerias } from "./feriasProximas";
 import { resumoLancamento, descricaoLancamentos } from "./ficha";
@@ -58,6 +59,7 @@ export default function MapaDiarioTela({ project, dark, onBack, io = dados, agor
   const [saidaForm, setSaidaForm] = useState(null);   // saída antecipada / substituição (mapa já enviado)
   const [saidaErros, setSaidaErros] = useState([]);
   const [trocaForm, setTrocaForm] = useState(null);  // troca de veículo no meio do plantão { veiculoId, kmFinalAnterior, kmInicialNova, placaNova, motivo, erros }
+  const [pendLivres, setPendLivres] = useState([]);  // pendências de equipamento em texto livre (cadastro de Equipamentos)
   const [kmForm, setKmForm] = useState(null);        // correção do km anterior { veiculoId, km, motivo, erros }
   const [baixaForm, setBaixaForm] = useState(null);  // baixa de equipamento pelo líder { id, motivo, obs, erro, salvando }
   const [baixaMsg, setBaixaMsg] = useState("");
@@ -116,7 +118,7 @@ export default function MapaDiarioTela({ project, dark, onBack, io = dados, agor
           setEditando(true);
         } else setAvisoReaberto("");
         setAvisoEquipe(aviso);
-        setColabs(cs); setMapa(m.status === "enviado" ? (reabrir ? garantirMoto(completo) : m) : garantirMoto(completarPostosFixos(m, cs))); setItensMat(itensDeEquipamento(eq, pid, turno));
+        setColabs(cs); setMapa(m.status === "enviado" ? (reabrir ? garantirMoto(completo) : m) : garantirMoto(completarPostosFixos(m, cs))); setItensMat(itensDeEquipamento(eq, pid, turno)); setPendLivres(pendenciasParaOMapa(eq, data));
         if (m.status === "enviado") aplicarCorrecoesKm(m, 1);   // reabriu um mapa enviado: garante que a correção de km chegou ao plantão anterior
       } catch (e) { if (vivo) setErro("Não consegui abrir o mapa agora. Tente de novo; nada foi alterado."); }
       finally { if (vivo) { setCarregando(false); setTimeout(() => { carregadoRef.current = true; }, 0); } }
@@ -186,7 +188,7 @@ export default function MapaDiarioTela({ project, dark, onBack, io = dados, agor
     if (menores.length && !window.confirm(`${menores.map((v) => `${v.rotulo || "Veículo"}: km atual ${v.kmAtual} é menor que o anterior ${v.kmAnterior}`).join(" · ")}.\n\nSe o veículo foi trocado, cancele e toque em "Troquei de veículo neste plantão".\n\nEnviar assim mesmo? (OK para concluir, Cancelar para ajustar)`)) return;
     const altos = rodadoAlto(mapaC);
     if (altos.length && !window.confirm(`${altos.map((v) => `${v.rotulo || "Veículo"}: ${kmRodado(v)} km`).join(" · ")} num único plantão. Confira o odômetro.\n\nEstá correto? (OK para concluir, Cancelar para corrigir)`)) return;
-    const final = { ...veiculosInteiros(mapaC), material: { ...materialNovo(), ...(mapaC.material || {}), conferidos: resumoItens(itensMat, mapaC.material?.quantidades), ...(cadastroFalhou ? {} : { emAberto: emAbertoDosItens(itensMat, agoraFn()) }), quantidades: Object.fromEntries(contaveis.filter((i) => (mapaC.material?.quantidades || {})[i.chaveQtd]).map((i) => [i.chaveQtd, mapaC.material.quantidades[i.chaveQtd]])) }, feriasProximas: feriasProximasDoMapa(mapaC, colabs), status: "enviado", ...(edicaoLiderRef.current && !mapaC.edicaoLiderEm ? { edicaoLiderEm: agora } : {}), enviadoEm: mapaC.enviadoEm || agora, revisoes: mapaC.enviadoEm ? [...(mapaC.revisoes || []), { em: agora }] : (mapaC.revisoes || []) };
+    const final = { ...veiculosInteiros(mapaC), material: { ...materialNovo(), ...(mapaC.material || {}), conferidos: resumoItens(itensMat, mapaC.material?.quantidades), ...(cadastroFalhou ? {} : { emAberto: emAbertoDosItens(itensMat, agoraFn(), pendLivres) }), quantidades: Object.fromEntries(contaveis.filter((i) => (mapaC.material?.quantidades || {})[i.chaveQtd]).map((i) => [i.chaveQtd, mapaC.material.quantidades[i.chaveQtd]])) }, feriasProximas: feriasProximasDoMapa(mapaC, colabs), status: "enviado", ...(edicaoLiderRef.current && !mapaC.edicaoLiderEm ? { edicaoLiderEm: agora } : {}), enviadoEm: mapaC.enviadoEm || agora, revisoes: mapaC.enviadoEm ? [...(mapaC.revisoes || []), { em: agora }] : (mapaC.revisoes || []) };
     await enviarComConfirmacao(final);
   }
   // Envio OFICIAL: grava e CONFIRMA no servidor antes de liberar o WhatsApp. Sem confirmação,
@@ -285,7 +287,7 @@ export default function MapaDiarioTela({ project, dark, onBack, io = dados, agor
     setEqEdit((e) => ({ ...e, salvando: true, erro: "" }));
     try {
       const eq = await io.corrigirItemEquipamento(pid, eqEdit.id, { identificacao: eqEdit.identificacao, qtd: Number(q) });
-      setItensMat(itensDeEquipamento(eq, pid, turno));
+      setItensMat(itensDeEquipamento(eq, pid, turno)); setPendLivres(pendenciasParaOMapa(eq, data));
       setEqEdit({ ...eqEdit, salvando: false, ok: true });
       setTimeout(() => setEqEdit(null), 1500);
     } catch (e) { setEqEdit((x) => ({ ...x, salvando: false, erro: `Não salvou: ${(e && e.message) || "erro"}. Tente de novo.` })); }
@@ -321,7 +323,7 @@ export default function MapaDiarioTela({ project, dark, onBack, io = dados, agor
         try { eq = await io.adicionarItemEquipamento(pid, it.categoria, { identificacao: subst, qtd: qtdSub }); }
         catch (e) { aviso = ` A baixa foi feita, mas o item novo NÃO foi cadastrado (${(e && e.message) || "erro"}): cadastre em Equipamentos.`; }
       }
-      setItensMat(itensDeEquipamento(eq, pid, turno));
+      setItensMat(itensDeEquipamento(eq, pid, turno)); setPendLivres(pendenciasParaOMapa(eq, data));
       alterar((m) => registrarBaixaNoMapa(m, it, { motivo: baixaForm.motivo, obs: baixaForm.obs, substituto: aviso ? "" : subst }, agoraFn()));
       setBaixaForm(null);
       setBaixaMsg(`${it.nome}: baixa registrada (${baixaForm.motivo}).${subst && !aviso ? ` ${subst} cadastrado no lugar.` : ""}${aviso}`);
@@ -700,7 +702,7 @@ export default function MapaDiarioTela({ project, dark, onBack, io = dados, agor
               const resumo = exc.length ? `${exc.length} com alteração` : mat.semAlteracao ? "Sem alteração · tudo disponível" : "Alterado";
               const corRes = exc.length || !mat.semAlteracao ? "#f59e0b" : "#16a34a";
               // Itens parcial/inoperante do cadastro de Equipamentos: entram sozinhos (o mapa já concluído mostra o que foi gravado).
-              const abertos = mapa.status === "enviado" && !editando && Array.isArray(mat.emAberto) ? emAbertoDoMapa(mapa) : emAbertoDosItens(itensMat, agoraFn());
+              const abertos = mapa.status === "enviado" && !editando && Array.isArray(mat.emAberto) ? emAbertoDoMapa(mapa) : emAbertoDosItens(itensMat, agoraFn(), pendLivres);
               return (<>
                 <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
                   <div style={{ flex: 1 }}>

@@ -10,7 +10,7 @@ const ISO = /^\d{4}-\d{2}-\d{2}$/;
 const hojeISO = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 
 // Valores de status do cadastro (Equipamentos.jsx) que contam como "em aberto".
-const ROTULO_STATUS = { parcial: "parcial", inop: "inoperante", inoperante: "inoperante" };
+const ROTULO_STATUS = { parcial: "parcial", inop: "inoperante", inoperante: "inoperante", "pendência": "pendência" };
 // Munição tem a própria contagem (quantidade) e o status dela vem da quantidade, não de defeito do equipamento.
 const FORA = new Set(["municao"]);
 
@@ -25,7 +25,8 @@ export function desdeDoItem(it) {
 
 // itens = lista do mapa (itensDeEquipamento): { id, categoria, rotuloCategoria, nome, cadastro, desde, motivo }.
 // Devolve só o que está parcial/inoperante, já com os dias. Campos simples (vão no documento do mapa, sem undefined).
-export function emAbertoDosItens(itens, agora = new Date()) {
+// `livres` = pendências em texto livre do cadastro (equipamentos/pendenciasLivres.paraOMapa): entram depois dos itens do cadastro.
+export function emAbertoDosItens(itens, agora = new Date(), livres = []) {
   const hoje = hojeISO(agora);
   const out = [];
   (Array.isArray(itens) ? itens : []).forEach((i) => {
@@ -39,7 +40,8 @@ export function emAbertoDosItens(itens, agora = new Date()) {
     });
   });
   // Inoperante antes de parcial; dentro de cada um, o mais antigo primeiro.
-  return out.sort((a, b) => (a.status === b.status ? 0 : a.status === "inoperante" ? -1 : 1) || (b.dias ?? -1) - (a.dias ?? -1));
+  const ordem = { inoperante: 0, parcial: 1, "pendência": 2 };
+  return [...out, ...(Array.isArray(livres) ? livres : [])].sort((a, b) => ordem[a.status] - ordem[b.status] || (b.dias ?? -1) - (a.dias ?? -1));
 }
 
 // O que ficou gravado no mapa ao concluir (ou []).
@@ -57,5 +59,6 @@ export function rotuloDias(dias) {
 // "Rádio HT 02 — inoperante há 3 dias · conector danificado"
 export function linhaEmAberto(x, { comMotivo = true } = {}) {
   const dias = rotuloDias(x.dias);
+  if (x.status === "pendência") return `${x.nome} — ${x.motivo || "pendência"}${dias ? ` · ${dias}` : ""}`;   // "Moto — banco rasgado · há 2 dias"
   return `${x.nome} — ${x.status}${dias ? ` ${dias}` : ""}${comMotivo && x.motivo ? ` · ${x.motivo}` : ""}`;
 }
