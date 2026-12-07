@@ -116,7 +116,7 @@ test('registrar manutenção atualiza KM Atual e Últ. manutenção sem Editar; 
  await clicar(botao('+ Registrar'));
  await preencher(host.querySelector('input[aria-label="KM da manutenção"]'),'73000');
  await preencher(host.querySelector('input[aria-label="KM para próxima manutenção (registro)"]'),'72000');
- const ta2=host.querySelector('textarea');await act(async()=>{Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype,'value').set.call(ta2,'Pneu');ta2.dispatchEvent(new Event('input',{bubbles:true}));});
+ const ta2=[...host.querySelectorAll('textarea')].pop();await act(async()=>{Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype,'value').set.call(ta2,'Pneu');ta2.dispatchEvent(new Event('input',{bubbles:true}));});
  await clicar(botao('Registrar manutenção'));
  expect(window.alert).toHaveBeenCalledWith(expect.stringContaining('maior que o km atual'));
 });
