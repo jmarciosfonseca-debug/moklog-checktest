@@ -1,3 +1,4 @@
+import { diasDeGravacao, checagemDaCamera, dataCurta, faixaDias } from "./gravacaoDias";
 import { Ico } from "./Icones";
 import { useState, useEffect } from "react";
 import { montarRelatorioGravacao } from "./relatorios/gravacaoRelatorio";
@@ -58,6 +59,8 @@ export default function TempoGravacao({ project, dark, S, adminAuth, db, doc, se
   const [addEspec, setAddEspec] = useState("");
   const [editingId, setEditingId] = useState(null);
   const [editDias, setEditDias] = useState("");
+  const [editDesde, setEditDesde] = useState(""); // data da gravação mais antiga (contador de dias, 09/12/2026)
+  const [editAte, setEditAte] = useState("");     // data da checagem (padrão: hoje)
   const [editPor, setEditPor] = useState("");
   const [editCamId, setEditCamId] = useState(null);
   const [editCamNome, setEditCamNome] = useState("");
@@ -124,11 +127,12 @@ export default function TempoGravacao({ project, dark, S, adminAuth, db, doc, se
   };
 
   const registrarChecagem = (id) => {
-    const dias = parseFloat(editDias);
-    if(isNaN(dias)||dias<0){ alert("Informe um valor válido de dias."); return; }
-    const lista = cameras.map(c=>c.id===id?{...c, diasGravacao:dias, ultimaChecagem:new Date().toISOString(), checadoPor:editPor||"—"}:c);
+    // 09/12/2026: a operadora informa a data da gravação mais antiga e o app conta os dias até a data da checagem.
+    const r = checagemDaCamera({ desde:editDesde, ate:editAte||todayStr(), diasDigitados:editDias });
+    if(r.erro){ alert(r.erro); return; }
+    const lista = cameras.map(c=>c.id===id?{...c, ...r, ultimaChecagem:new Date().toISOString(), checadoPor:editPor||"—"}:c);
     salvar(lista);
-    setEditingId(null); setEditDias(""); setEditPor("");
+    setEditingId(null); setEditDias(""); setEditPor(""); setEditDesde(""); setEditAte("");
   };
 
   const abrirEdicaoCamera = (cam) => {
@@ -280,10 +284,11 @@ export default function TempoGravacao({ project, dark, S, adminAuth, db, doc, se
                   {temDias&&<span style={{fontSize:10,padding:"2px 7px",borderRadius:5,fontWeight:700,
                     background:dias<15?"#fef2f2":dias<30?"#fffbeb":"#f0fdf4",
                     color:cor,border:`1px solid ${cor}33`}}>{dias<15?"Crítico":dias<30?"Atenção":"OK"}</span>}
+                  {cam.gravacaoDesde&&cam.gravacaoAte&&<span data-testid="periodo-gravacao" style={{fontSize:10,...S.txt2}}>grava de {dataCurta(cam.gravacaoDesde)} a {dataCurta(cam.gravacaoAte)}</span>}
                   {cam.ultimaChecagem&&<span style={{fontSize:10,...S.txt2}}>Check: {fmtDateTime(cam.ultimaChecagem)}</span>}
                 </div>
               </div>
-              <button onClick={()=>{setEditCamId(null);setEditingId(isEditing?null:cam.id);setEditDias(temDias?String(dias):"");setEditPor("");}}
+              <button onClick={()=>{setEditCamId(null);setEditingId(isEditing?null:cam.id);setEditDias(temDias&&!cam.gravacaoDesde?String(dias):"");setEditDesde(cam.gravacaoDesde||"");setEditAte(todayStr());setEditPor("");}}
                 style={{...S.btnSm,color:"#0ea5e9",borderColor:"#0ea5e944",padding:"7px 10px",fontSize:11,fontWeight:700,flexShrink:0}}>
                 {isEditing?<><Ico n="x"/></>:<><Ico n="notas"/>{" Check"}</>}
               </button>
@@ -313,11 +318,23 @@ export default function TempoGravacao({ project, dark, S, adminAuth, db, doc, se
 
             {isEditing&&(
               <div style={{marginTop:10,padding:"10px 12px",background:dark?"#020510":"#f8fafc",borderRadius:8,display:"flex",flexDirection:"column",gap:8}}>
-                <div>
-                  <label style={S.lbl}>Tempo de gravação (dias)</label>
+                <div style={{display:"flex",gap:8,flexWrap:"wrap"}}>
+                  <div style={{flex:1,minWidth:140}}>
+                    <label style={S.lbl}>Gravação mais antiga (data inicial)</label>
+                    <input type="date" aria-label="Data da gravação mais antiga" value={editDesde} max={editAte||todayStr()} onChange={e=>setEditDesde(e.target.value)} style={{...S.inp,fontSize:14,fontWeight:700}}/>
+                  </div>
+                  <div style={{flex:1,minWidth:140}}>
+                    <label style={S.lbl}>Data da checagem (data final)</label>
+                    <input type="date" aria-label="Data da checagem" value={editAte} max={todayStr()} onChange={e=>setEditAte(e.target.value)} style={{...S.inp,fontSize:14,fontWeight:700}}/>
+                  </div>
+                </div>
+                {(()=>{ const n=editDesde?diasDeGravacao(editDesde,editAte||todayStr()):null; const c=n===null?"#94a3b8":n<15?"#ef4444":n<30?"#f59e0b":"#22c55e";
+                  return <div data-testid="contador-gravacao" style={{fontSize:15,fontWeight:900,color:c}}>{!editDesde?"Informe a data inicial e o app conta os dias.":n===null?"Data inicial depois da data da checagem.":`${n} dia${n===1?"":"s"} de gravação · ${faixaDias(n)}`}</div>; })()}
+                {!editDesde&&<div>
+                  <label style={S.lbl}>Ou informe os dias direto</label>
                   <input type="number" inputMode="decimal" min="0" step="1" value={editDias}
                     onChange={e=>setEditDias(e.target.value)} placeholder="Ex: 25" style={{...S.inp,fontSize:14,fontWeight:700}}/>
-                </div>
+                </div>}
                 <div>
                   <label style={S.lbl}>Checado por</label>
                   {equipe.length>0?(
