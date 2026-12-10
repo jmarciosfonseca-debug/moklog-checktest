@@ -25,20 +25,23 @@ export default function BotaoRelatorioGeral({ projetos, stored, computeHealth, c
   async function gerarCarteira(g) {
     setPid(g.id); setEstado({ fase: "gerando", carteira: g.rotulo, passo: "" });
     try {
-      const { gerarRelatorioGeral } = await import("./coletar");
+      const { gerarRelatorioGeral, lerGravacao } = await import("./coletar");
       const { montarCarteira } = await import("./carteira");
+      const { montarPdfCarteira } = await import("./pdfCarteira");
       const itens = [], pulados = [];
       for (let i = 0; i < g.projetos.length; i++) {
         const project = g.projetos[i];
         setEstado({ fase: "gerando", carteira: g.rotulo, passo: `${project.id} (${i + 1} de ${g.projetos.length})` });
-        try { const r = await gerarRelatorioGeral({ project, stored, computeHealth, ctmk: ctmkData?.[project.id] || null }); itens.push({ pid: project.id, nome: project.name, curto: project.short || project.name, html: r.apresentacao, rg: r.rg, calc: r.calc }); }
+        try { const r = await gerarRelatorioGeral({ project, stored, computeHealth, ctmk: ctmkData?.[project.id] || null }); const gravacao = lerGravacao ? await lerGravacao(project.id) : undefined;
+          itens.push({ pid: project.id, nome: project.name, curto: project.short || project.name, html: r.apresentacao, rg: r.rg, calc: r.calc, gravacao }); }
         catch (e) { pulados.push(project.id); }
       }
       if (itens.length < 2) throw new Error(`A carteira ${g.rotulo} precisa de pelo menos 2 projetos com dados para o relatório conjunto.`);
       const html = montarCarteira({ rotulo: g.rotulo, itens, pulados });
       const nome = `relatorio-geral_carteira-${g.id}_${new Date().toLocaleDateString("sv-SE")}.html`;
       baixarHtml(html, nome);
-      setEstado({ fase: "pronto-carteira", carteira: g.rotulo, html, nome, n: itens.length, pulados });
+      const pdf = montarPdfCarteira({ rotulo: g.rotulo, itens, pulados });
+      setEstado({ fase: "pronto-carteira", carteira: g.rotulo, html, nome, pdf, nomePdf: nome.replace("relatorio-geral_carteira", "equipamentos_carteira"), n: itens.length, pulados });
     } catch (e) { setEstado({ fase: "erro", msg: e && e.message ? e.message : "Não foi possível gerar o relatório da carteira." }); }
   }
   const r = estado.r;
@@ -66,6 +69,7 @@ export default function BotaoRelatorioGeral({ projetos, stored, computeHealth, c
       {estado.fase === "pronto-carteira" && <div data-testid="rg-status" style={{ marginTop: 8, display: "flex", flexWrap: "wrap", alignItems: "center", gap: 8 }}>
         <span style={{ fontSize: 12, color: "#4ade80", flex: "1 1 220px" }}>Carteira {estado.carteira}: arquivo baixado com {estado.n} projetos e o comparativo.{estado.pulados.length ? ` Sem dados suficientes: ${estado.pulados.join(", ")}.` : ""}</span>
         <button style={btn} onClick={() => baixarHtml(estado.html, estado.nome)}>Baixar de novo</button>
+        <button data-testid="rg-carteira-pdf" style={{ ...btn, background: "#111827", border: "1px solid #334155" }} onClick={() => abrirParaImpressao(estado.pdf, estado.nomePdf)}>PDF de equipamentos</button>
       </div>}
       {estado.fase === "gerando" && !estado.carteira && <div data-testid="rg-status" style={{ fontSize: 12, color: "#fbbf24", marginTop: 8 }}>Lendo os dados de {pid} e montando a apresentação…</div>}
       {estado.fase === "erro" && <div data-testid="rg-status" style={{ fontSize: 12, color: "#f87171", marginTop: 8 }}>{estado.msg}</div>}
