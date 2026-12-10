@@ -2045,7 +2045,7 @@ function Dashboard({stored, ctmkData={}, onToggleCtmk, onBack, onDeleteReport, o
           {sel.length>=2&&<>
             <button onClick={async()=>{const fu=await loadFollowups(db,p.id).catch(()=>({}));generateConsolidatedPDF(p,sel.map(i=>hist[i]).sort((a,b)=>(a.meta?.date||"").localeCompare(b.meta?.date||"")),{followups:fu,historico:hist});}}
             style={{...S.primaryBtn,width:"100%",background:"linear-gradient(135deg,#7c3aed,#6d28d9)",marginBottom:6,fontSize:14}}>
-            <Ico n="grafico"/> Gerar Consolidado ({sel.length} semanas)</button>
+            <Ico n="grafico"/> {(()=>{const nm=new Set(sel.map(i=>mesDe(hist[i]))).size;return nm>1?`Gerar consolidado único (${sel.length} testes · ${nm} meses)`:`Gerar Consolidado (${sel.length} semanas)`;})()}</button>
             <button onClick={async()=>{const fu=await loadFollowups(db,p.id).catch(()=>({}));generateConsolidatedPDF(p,sel.map(i=>hist[i]).sort((a,b)=>(a.meta?.date||"").localeCompare(b.meta?.date||"")),{followups:fu,historico:hist,interno:true});}}
             style={{...S.sm,width:"100%",marginBottom:8,fontSize:12}}>
             <Ico n="busca"/> Versão interna (com conferência de divergências)</button></>}
@@ -2056,7 +2056,14 @@ function Dashboard({stored, ctmkData={}, onToggleCtmk, onBack, onDeleteReport, o
               return <button key={q} aria-pressed={ativo} onClick={()=>setSelReports(prev=>({...prev,[p.id]:ativo?[]:alvo}))} style={{background:ativo?"#6d28d9":"#060c18",border:`1px solid ${ativo?"#6d28d9":"#1e293b"}`,color:ativo?"#fff":"#cbd5e1",borderRadius:8,padding:"5px 12px",fontSize:12,fontWeight:700,cursor:"pointer"}}>{q} testes</button>;})}
             {sel.length>0&&<button onClick={()=>setSelReports(prev=>({...prev,[p.id]:[]}))} style={{background:"none",border:"none",color:"#94a3b8",fontSize:11,textDecoration:"underline",cursor:"pointer"}}>limpar</button>}
           </div>}
-          {sel.length===0&&hist.length>0&&<div style={{background:"#0f172a",borderRadius:8,padding:"8px",textAlign:"center",fontSize:12,color:"#94a3b8",marginBottom:8}}><Ico n="quadradoCheck"/> Toque num atalho acima ou selecione de 2 a 6 relatórios (pode misturar meses)</div>}
+          {/* Consolidado único por mês (10/12/2026): marca meses inteiros (ou todos) e gera um consolidado só, no padrão do teste semanal. */}
+          {mesesDisp.length>=1&&hist.length>=2&&<div data-testid="consolidado-meses" style={{display:"flex",alignItems:"center",gap:6,flexWrap:"wrap",marginBottom:8}}>
+            <span style={{fontSize:11,color:"#94a3b8"}}>Consolidado único por mês:</span>
+            {(()=>{const todos=hist.map((_,i)=>i);const ativo=sel.length===todos.length&&todos.length>0;return <button aria-pressed={ativo} data-testid="cons-todos" onClick={()=>setSelReports(prev=>({...prev,[p.id]:ativo?[]:todos}))} style={{background:ativo?"#6d28d9":"#060c18",border:`1px solid ${ativo?"#6d28d9":"#7c3aed"}`,color:ativo?"#fff":"#c4b5fd",borderRadius:8,padding:"5px 12px",fontSize:12,fontWeight:800,cursor:"pointer"}}>Todos os meses ({hist.length})</button>;})()}
+            {[...mesesDisp].reverse().map(m=>{const idx=hist.map((r,i)=>mesDe(r)===m?i:-1).filter(i=>i>=0);const ativo=idx.length>0&&idx.every(i=>sel.includes(i));
+              return <button key={m} aria-pressed={ativo} data-testid={`cons-mes-${m}`} onClick={()=>setSelReports(prev=>{const cur=prev[p.id]??[];return {...prev,[p.id]:ativo?cur.filter(i=>!idx.includes(i)):[...new Set([...cur,...idx])]};})} style={{background:ativo?"#6d28d9":"#060c18",border:`1px solid ${ativo?"#6d28d9":"#1e293b"}`,color:ativo?"#fff":"#cbd5e1",borderRadius:8,padding:"5px 10px",fontSize:12,fontWeight:700,cursor:"pointer"}}>{rotuloMes(m)} <span style={{opacity:.7,fontWeight:500}}>({idx.length})</span></button>;})}
+          </div>}
+          {sel.length===0&&hist.length>0&&<div style={{background:"#0f172a",borderRadius:8,padding:"8px",textAlign:"center",fontSize:12,color:"#94a3b8",marginBottom:8}}><Ico n="quadradoCheck"/> Toque num atalho ou nos meses acima, ou selecione de 2 a 6 relatórios na lista</div>}
           {sel.length===1&&<div style={{fontSize:11,color:"#94a3b8",textAlign:"center",marginBottom:8}}>1 relatório selecionado — escolha mais um para gerar o consolidado.</div>}
           {mesesDisp.length>0&&<div style={{display:"flex",gap:6,flexWrap:"wrap",marginBottom:10}}>
             {mesesDisp.map(m=>{const n=hist.filter(r=>mesDe(r)===m).length;return <button key={m} aria-pressed={m===mesAtivo} onClick={()=>{setMesRel(m);setVerMaisRel(false);}} style={{background:m===mesAtivo?"#1d4ed8":"#060c18",border:`1px solid ${m===mesAtivo?"#1d4ed8":"#0f172a"}`,color:m===mesAtivo?"#fff":"#94a3b8",borderRadius:9,padding:"6px 10px",fontSize:11.5,fontWeight:700,cursor:"pointer"}}>{rotuloMes(m)} <span style={{opacity:.7,fontWeight:500}}>({n})</span></button>;})}
