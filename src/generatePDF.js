@@ -210,6 +210,7 @@ const rodapePagina = (texto) => { const tx = String(texto || "").replace(/[\\"]/
 const escHTML = (v) => String(v ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const fmt1 = (x) => (Math.round(x * 10) / 10).toFixed(1).replace(".", ",");
 const FU_ROTULO = { aguardando: "Aguardando retorno", proposta: "Proposta enviada", aprovado: "Aprovado", execucao: "Em execução", resolvido: "Resolvido" };
+export const MAX_COLUNAS_SEMANA = 8;
 export function montarConsolidado(project, reports, opts = {}) {
   const hoje = opts.hoje ? new Date(opts.hoje) : new Date();
   const theme = getTheme(project.id);
@@ -262,6 +263,21 @@ export function montarConsolidado(project, reports, opts = {}) {
     <polygon points="${X(0).toFixed(1)},${Y(lo).toFixed(1)} ${series.map((v, i) => `${X(i).toFixed(1)},${Y(v).toFixed(1)}`).join(" ")} ${X(n - 1).toFixed(1)},${Y(lo).toFixed(1)}" class="ar"/>
     <polyline points="${series.map((v, i) => `${X(i).toFixed(1)},${Y(v).toFixed(1)}`).join(" ")}" class="ln"/>
     ${series.map((v, i) => `<circle cx="${X(i).toFixed(1)}" cy="${Y(v).toFixed(1)}" r="${i === n - 1 ? 4.2 : 2.6}" class="${i === n - 1 ? "pt5" : "pt"}"/><text x="${X(i).toFixed(1)}" y="${(Y(v) - 7).toFixed(1)}" class="${i === n - 1 ? "vl5" : "vl"}" text-anchor="middle">${fmt1(v)}</text><text x="${X(i).toFixed(1)}" y="${H - 7}" class="ax" text-anchor="middle">${escHTML(rot[i])}</text>`).join("")}</svg>`;
+  // Consolidado único de vários meses (Marcio, 10/12/2026): com mais de 8 testes as colunas passam a ser os MESES,
+  // para caber no papel — o gráfico marca só a virada de mês e a matriz mostra o pior estado e em quantos testes do mês falhou.
+  const MES3 = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez"];
+  const rotMes = (m) => `${MES3[Number(m.slice(5, 7)) - 1]}/${m.slice(2, 4)}`;
+  const mesesPer = [...new Set(datas.map((d) => d.slice(0, 7)).filter((m) => /^\d{4}-\d{2}$/.test(m)))];
+  const porMes = mesesPer.map((m) => { const idx = datas.map((d, i) => (d.slice(0, 7) === m ? i : -1)).filter((i) => i >= 0); const v = idx.map((i) => series[i]);
+    return { mes: m, idx, testes: idx.length, media: v.reduce((a, b) => a + b, 0) / v.length, min: Math.min(...v), max: Math.max(...v) }; });
+  const mensal = n > MAX_COLUNAS_SEMANA && mesesPer.length > 1;
+  const svgMensal = () => { const W2 = 330, viradas = datas.map((d, i) => (i === 0 || d.slice(0, 7) !== datas[i - 1].slice(0, 7) ? i : -1)).filter((i) => i >= 0);
+    const iMin = series.indexOf(Math.min(...series)), iMax = series.indexOf(Math.max(...series)), marca = new Set([0, n - 1, iMin, iMax]);
+    return `<svg viewBox="0 0 ${W2} ${H}" width="100%" height="${H}">${grades.map(g => `<line x1="${pl}" x2="${W2 - pr}" y1="${Y(g).toFixed(1)}" y2="${Y(g).toFixed(1)}" class="gl"/><text x="${pl - 5}" y="${(Y(g) + 3).toFixed(1)}" class="ax" text-anchor="end">${g}%</text>`).join("")}
+    ${viradas.map(i => `<line x1="${X(i).toFixed(1)}" x2="${X(i).toFixed(1)}" y1="${pt}" y2="${H - pb}" class="gl"/><text x="${X(i).toFixed(1)}" y="${H - 7}" class="ax" text-anchor="${i === 0 ? "start" : "middle"}">${rotMes(datas[i].slice(0, 7))}</text>`).join("")}
+    <polygon points="${X(0).toFixed(1)},${Y(lo).toFixed(1)} ${series.map((v, i) => `${X(i).toFixed(1)},${Y(v).toFixed(1)}`).join(" ")} ${X(n - 1).toFixed(1)},${Y(lo).toFixed(1)}" class="ar"/>
+    <polyline points="${series.map((v, i) => `${X(i).toFixed(1)},${Y(v).toFixed(1)}`).join(" ")}" class="ln"/>
+    ${series.map((v, i) => `<circle cx="${X(i).toFixed(1)}" cy="${Y(v).toFixed(1)}" r="${i === n - 1 ? 4.2 : 1.8}" class="${i === n - 1 ? "pt5" : "pt"}"/>${marca.has(i) ? `<text x="${X(i).toFixed(1)}" y="${(Y(v) - 7).toFixed(1)}" class="${i === n - 1 ? "vl5" : "vl"}" text-anchor="${i === 0 ? "start" : i === n - 1 ? "end" : "middle"}">${fmt1(v)}</text>` : ""}`).join("")}</svg>`; };
   const delta = n > 1 ? series[n - 1] - series[n - 2] : 0;
   const B_ST = { inop: '<span class="b bi">Inoperante</span>', partial: '<span class="b bp">Parcial</span>' };
   const B_SIT = { Persistente: '<span class="s s-per">Persistente</span>', Reincidente: '<span class="s s-rei">Reincidente</span>', Nova: '<span class="s s-nov">Nova no período</span>', Resolvida: '<span class="s s-res">Resolvida</span>' };
@@ -272,6 +288,13 @@ export function montarConsolidado(project, reports, opts = {}) {
   const linhasPend = pend.map(p => `<tr><td><div class="dv">${escHTML(nomePend(p))}${opts.interno && p.div ? ' <sup class="dvg">*</sup>' : ""}</div><div class="mu">${escHTML(p.cat)}${p.note && p.note !== "--" ? " · " + escHTML(p.note) : ""}</div></td>
     <td>${B_ST[p.status]}</td><td>${B_SIT[p.sit] || ""}</td><td class="num"><span class="${corDias(p.dias)}">${p.dias != null ? p.dias + " d" : "—"}</span>${p.since ? `<div class="mu">desde ${fmtDate(p.since)}</div>` : ""}</td><td>${tratHtml(p)}</td></tr>`).join("");
   const cel = { ok: '<td class="c c-o"></td>', partial: '<td class="c c-p">P</td>', inop: '<td class="c c-i">I</td>' };
+  const PESO_M = { inop: 3, partial: 2, ok: 1 };
+  const celMes = (seq, pm) => { const st = pm.idx.map((i) => seq[i]).filter(Boolean); if (!st.length) return '<td class="c c-n">—</td>';
+    const pior = st.reduce((a, b) => (PESO_M[b] > PESO_M[a] ? b : a)), ruins = st.filter((x) => x !== "ok").length;
+    return pior === "ok" ? '<td class="c c-o"></td>' : `<td class="c ${pior === "inop" ? "c-i" : "c-p"}">${pior === "inop" ? "I" : "P"} ${ruins}/${pm.testes}</td>`; };
+  const matMensal = linhasMat.filter(l => l.sit).map(l => `<tr><td class="hn"><b>${escHTML(nomeDe(l))}</b>${l.unico ? "" : `<span class="mu"> · ${escHTML(l.cat)}</span>`}</td>${porMes.map(pm => celMes(l.seq, pm)).join("")}<td>${B_SIT[l.sit]}</td></tr>`).join("");
+  const secaoMeses = mesesPer.length > 1 ? `<section class="bloco"><div class="h2">Testes por mês <span class="mu">— ${n} testes em ${mesesPer.length} meses</span></div>
+<table class="tb"><thead><tr><th>Mês</th><th class="num">Testes</th><th class="num">Saúde média</th><th class="num">Menor</th><th class="num">Maior</th></tr></thead><tbody>${porMes.map(pm => `<tr><td><b>${rotMes(pm.mes)}</b></td><td class="num">${pm.testes}</td><td class="num"><b>${fmt1(pm.media)}%</b></td><td class="num">${fmt1(pm.min)}%</td><td class="num">${fmt1(pm.max)}%</td></tr>`).join("")}</tbody></table></section>` : "";
   const matHtml = linhasMat.filter(l => l.sit).map(l => `<tr><td class="hn"><b>${escHTML(nomeDe(l))}</b>${l.unico ? "" : `<span class="mu"> · ${escHTML(l.cat)}</span>`}</td>${l.seq.map(s => s ? cel[s] : '<td class="c c-n">—</td>').join("")}<td>${B_SIT[l.sit]}</td></tr>`).join("");
   const divs = opts.interno ? pend.filter(p => p.div) : [];
   // Movimento semana a semana e reincidência (06/12/2026): TODO o histórico guardado do projeto, não só as semanas escolhidas.
@@ -305,22 +328,22 @@ ${reinc.itens.length ? `<table class="tb rc"><colgroup><col style="width:6%"><co
 <div class="meta">${opts.interno ? '<div class="tag">VERSÃO INTERNA</div>' : ""}<div><b>Relatório Consolidado</b> · Nº ${docNum}</div><div>Emissão ${hoje.toLocaleDateString("pt-BR")} · José Fonseca</div></div></header>
 <div class="regua"></div>
 <h1>Relatório Consolidado de Operacionalidade</h1>
-<p class="sub"><b>${escHTML(project.id)} — ${escHTML(project.name || "")}</b>${theme.empresaNome ? ` · ${escHTML(theme.empresaNome)}` : ""} · ${periodo} · ${n} ${n === 1 ? "semana" : "semanas"} de teste</p>
+<p class="sub"><b>${escHTML(project.id)} — ${escHTML(project.name || "")}</b>${theme.empresaNome ? ` · ${escHTML(theme.empresaNome)}` : ""} · ${periodo} · ${n} ${n === 1 ? "semana" : "semanas"} de teste${mesesPer.length > 1 ? ` · ${mesesPer.length} meses` : ""}</p>
 <section class="hero"><div><div class="lb">Saúde na semana atual (${escHTML(rot[n - 1])})</div><div class="big">${fmt1(series[n - 1])}%</div>
 ${n > 1 ? `<div class="dl ${delta < 0 ? "dn" : "up"}">${delta < 0 ? "▼" : "▲"} ${fmt1(Math.abs(delta))} pp vs. semana anterior</div>` : ""}
-<div class="mu sm">Faixa no período: ${fmt1(Math.min(...series))}% a ${fmt1(Math.max(...series))}%</div></div><div><div class="lb">Evolução semanal da saúde</div>${svg}</div></section>
+<div class="mu sm">Faixa no período: ${fmt1(Math.min(...series))}% a ${fmt1(Math.max(...series))}%</div></div><div><div class="lb">Evolução semanal da saúde</div>${mensal ? svgMensal() : svg}</div></section>
 <section class="kpis">
 <div class="k"><div class="kv">${pend.length}</div><div class="kl">pendências em aberto</div><div class="mu sm">${conta("Persistente")} persistentes · ${conta("Reincidente")} reincidentes · ${conta("Nova")} novas</div></div>
 <div class="k"><div class="kv ok">${resolvidas.length}</div><div class="kl">resolvidas no período</div></div>
 <div class="k"><div class="kv da">${maior ? maior.dias + " d" : "—"}</div><div class="kl">maior tempo em aberto</div><div class="mu sm">${maior ? escHTML(nomePend(maior)) : ""}</div></div>
 <div class="k"><div class="kv wa">${emdia} de ${pend.length}</div><div class="kl">com tratativa em dia</div><div class="mu sm">${sem} sem tratativa · ${venc} com follow-up vencido</div></div></section>
-<section class="dest"><div class="h2">Destaques do período</div><ul>${destaques.map(d => `<li>${d}</li>`).join("")}</ul></section>
+${secaoMeses}<section class="dest"><div class="h2">Destaques do período</div><ul>${destaques.map(d => `<li>${d}</li>`).join("")}</ul></section>
 <section><div class="h2">Pendências em aberto <span class="mu">— ordenadas por tempo em aberto</span></div>
 ${pend.length ? `<table class="tb pd"><colgroup><col style="width:41%"><col style="width:11%"><col style="width:16%"><col style="width:12%"><col style="width:20%"></colgroup><thead><tr><th>Dispositivo</th><th>Status</th><th>Situação no período</th><th class="num">Em aberto</th><th>Última tratativa</th></tr></thead><tbody>${linhasPend}</tbody></table>` : '<div class="okbox">Nenhuma pendência em aberto na última verificação.</div>'}
 ${divs.length ? `<p class="nota nota-int"><sup class="dvg">*</sup> Conferência automática (versão interna): o registro da pendência é anterior a semanas em que o teste semanal marcou o item como OK (${divs.map(p => escHTML(nomePend(p))).join(", ")}). Confirmar a data de abertura.</p>` : ""}</section>
 <section><div class="h2">Evolução por dispositivo <span class="mu">— somente itens com ocorrência no período</span></div>
-${matHtml ? `<table class="hm"><thead><tr><th>Dispositivo</th>${rot.map((r, i) => `<th class="c">${escHTML(r)}<div class="mu">${fmtDate(datas[i]).slice(0, 5)}</div></th>`).join("")}<th>Tendência</th></tr></thead><tbody>${matHtml}</tbody></table>
-<div class="leg"><span class="c-o lg1"></span> Operacional <span class="c-p lg1">P</span> Parcial <span class="c-i lg1">I</span> Inoperante <span class="c-n lg1">—</span> Sem registro</div>` : '<div class="mu">Nenhuma ocorrência no período.</div>'}
+${matHtml ? `<table class="hm"><thead><tr><th>Dispositivo</th>${mensal ? porMes.map(pm => `<th class="c">${rotMes(pm.mes)}<div class="mu">${pm.testes} ${pm.testes === 1 ? "teste" : "testes"}</div></th>`).join("") : rot.map((r, i) => `<th class="c">${escHTML(r)}<div class="mu">${fmtDate(datas[i]).slice(0, 5)}</div></th>`).join("")}<th>Tendência</th></tr></thead><tbody>${mensal ? matMensal : matHtml}</tbody></table>
+<div class="leg"><span class="c-o lg1"></span> Operacional <span class="c-p lg1">P</span> Parcial <span class="c-i lg1">I</span> Inoperante <span class="c-n lg1">—</span> Sem registro${mensal ? " · por mês: pior estado e em quantos testes do mês falhou (ex.: I 3/4)" : ""}</div>` : '<div class="mu">Nenhuma ocorrência no período.</div>'}
 ${nOk ? `<div class="okbox"><b>${nOk} dispositivos operacionais em ${n === 1 ? "toda a verificação" : `todas as ${n} semanas`}, sem nenhuma ocorrência:</b><div class="mu">${[...okCat.entries()].map(([c, q]) => `${escHTML(c)} <b>${q}</b>`).join(" · ")}</div></div>` : ""}</section>
 ${secaoMovimento}${secaoReincidencia}
 ${resolvidas.length ? `<section class="bloco"><div class="h2">Resolvidas no período</div><ul class="res">${resolvidas.map(r => `<li><b>${escHTML(nomeDe(r))}</b> <span class="mu">(${escHTML(r.cat)})</span> — operacional desde ${escHTML(r.quando)}</li>`).join("")}</ul></section>` : ""}
