@@ -2,11 +2,11 @@ import React, { act } from "react";
 import { createRoot } from "react-dom/client";
 import { carteiras, serieMensal, gargalo, compararCarteira, montarCarteira } from "./carteira";
 import BotaoRelatorioGeral from "./BotaoRelatorioGeral";
-import { baixarHtml } from "../relatorios/padraoMoked";
+import { baixarHtml, abrirParaImpressao } from "../relatorios/padraoMoked";
 import { gerarRelatorioGeral } from "./coletar";
 
 jest.mock("./coletar", () => ({ gerarRelatorioGeral: jest.fn() }));
-jest.mock("../relatorios/padraoMoked", () => ({ baixarHtml: jest.fn(), abrirParaImpressao: jest.fn() }));
+jest.mock("../relatorios/padraoMoked", () => ({ ...jest.requireActual("../relatorios/padraoMoked"), baixarHtml: jest.fn(), abrirParaImpressao: jest.fn() }));
 beforeAll(() => { global.IS_REACT_ACT_ENVIRONMENT = true; });
 
 const cat = [{ id: "a" }];
@@ -75,5 +75,9 @@ test("botão da carteira: gera projeto a projeto, pula o que não tem dado e bai
   expect(baixarHtml.mock.calls[0][1]).toMatch(/^relatorio-geral_carteira-golgi_\d{4}-\d{2}-\d{2}\.html$/);
   expect(baixarHtml.mock.calls[0][0]).toContain("Carteira Golgi");
   expect(host.querySelector("[data-testid='rg-status']").textContent).toContain("2 projetos e o comparativo. Sem dados suficientes: P602.");
+  // o PDF de equipamentos sai dos mesmos dados, sem ler de novo
+  await act(async () => host.querySelector("[data-testid='rg-carteira-pdf']").click());
+  expect(abrirParaImpressao.mock.calls[0][0]).toContain("Relatório de Equipamentos — Carteira");
+  expect(abrirParaImpressao.mock.calls[0][1]).toMatch(/^equipamentos_carteira-golgi_/);
   act(() => root.unmount()); host.remove();
 });

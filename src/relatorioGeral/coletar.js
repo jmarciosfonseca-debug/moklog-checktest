@@ -17,6 +17,8 @@ import { montarPdfGeral } from "./pdf";
 
 const db = () => getFirestore(getApps()[0]);
 const ler = (col, pid) => getDoc(doc(db(), col, pid)).then((s) => (s.exists() ? s.data() : null)).catch(() => null);
+// Tempo de gravação das câmeras (cadastro da CCO) — usado no PDF de equipamentos da carteira.
+export const lerGravacao = (pid) => ler("cftv_gravacao", pid);
 const BASE = "/relatorio-geral";
 const FONTES = [["Barlow", 400, "barlow-latin-400-normal.woff2"], ["Barlow", 500, "barlow-latin-500-normal.woff2"], ["Barlow", 600, "barlow-latin-600-normal.woff2"], ["Barlow", 700, "barlow-latin-700-normal.woff2"],
   ["Barlow Condensed", 600, "barlow-condensed-latin-600-normal.woff2"], ["Barlow Condensed", 700, "barlow-condensed-latin-700-normal.woff2"]];
