@@ -29,7 +29,7 @@ import { getAccess, grantSession } from "./session";
 import { baixarPendenciasDaVisita } from "./equipamentosBaixaVisita";
 import { gravarSecaoEquipamentos } from "./equipamentosStore";
 import { padronizarNome, listaSugestoes } from "./nomes";
-import { horaDe, horaParaIso, minutosNoLocal, fmtDur, tecnicoNoLocal, resumoTempo, MOTIVOS_VISITA, erroDaVisita } from "./visitaTecnica";
+import { horaDe, horaParaIso, minutosNoLocal, fmtDur, tecnicoNoLocal, resumoTempo, MOTIVOS_VISITA, erroDaVisita, visitaAberta } from "./visitaTecnica";
 
 
 
@@ -703,7 +703,7 @@ function validarForm(tema, form) {
 // ════════════════════════════════════════════════════════════════════════
 // MÓDULO PRINCIPAL
 // ════════════════════════════════════════════════════════════════════════
-export default function AcessoCCO({ project, onBack, dark, onToggleTheme, sharedAuth, onAuthGranted, abasPermitidas }) {
+export default function AcessoCCO({ project, onBack, dark, onToggleTheme, sharedAuth, onAuthGranted, abasPermitidas, modoVisita = false }) {
   const S = getStyles(dark!==false);
   const [authLevel, setAuthLevel] = useState(()=>sharedAuth||getAccess(project?.id)||null);
   const [tema, setTema] = useState(()=>{
@@ -724,6 +724,7 @@ export default function AcessoCCO({ project, onBack, dark, onToggleTheme, shared
   // refs de autosave (declarados cedo p/ setF marcar "tocado")
   const autosaveTimer = useRef(null);
   const formTocado = useRef(false); // vira true quando o usuário mexe no form nesta sessão
+  const abriuVisita = useRef(false);
   const salvandoAuto = useRef(false);
   const formRef = useRef(form); // sempre aponta para o form mais recente (p/ autosave na saída)
   useEffect(()=>{ formRef.current = form; },[form]);
@@ -766,6 +767,12 @@ export default function AcessoCCO({ project, onBack, dark, onToggleTheme, shared
     loadTema(tema, project.id).then(r=>{
       if(!vivo) return;
       setDados(prev=>({...prev,[tema]:r||[]}));
+      // Botão "Visita Técnica" da home (11/12/2026): abre direto a visita em andamento ou uma nova.
+      if(modoVisita && tema==="manutencao" && !abriuVisita.current){
+        abriuVisita.current=true; formTocado.current=false;
+        const ab=visitaAberta(r);
+        setForm(ab?{...emptyForm("manutencao"),...ab}:emptyForm("manutencao")); setScreen("form");
+      }
     }).catch(()=>{}).finally(()=>{ if(vivo) setLoadingTema(false); });
     setHasDraft(!!loadDraft(tema, project.id));
     setShowArquivados(false);
