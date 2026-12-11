@@ -4,6 +4,7 @@
 // tempo, o que foi superado, visitas técnicas (CCO) e tempo de gravação. Nada de equipe, presença ou risco aqui.
 import { documentoMoked, escHTML } from "../relatorios/padraoMoked";
 import { serieMensal, rotuloMes } from "./carteira";
+import { fmtDur } from "../visitaTecnica";
 
 const br = (iso) => (iso ? `${iso.slice(8, 10)}/${iso.slice(5, 7)}/${iso.slice(0, 4)}` : "—");
 const pct = (v) => (typeof v === "number" ? `${String(Math.round(v * 10) / 10).replace(".", ",")}%` : "—");
@@ -92,9 +93,9 @@ ${P.map((p) => { const mv = p.e.movimento, rec = (p.e.piores || []).filter((r) =
 </tbody></table><p class="mk-nota">Entradas = vezes em que um item passou a falhar de um teste para o outro; recuperações = vezes em que voltou a operar.</p></section>`;
 
   const visitas = `<section><div class="mk-h2">8. Visitas técnicas de manutenção <span class="mk-mu">· registradas pela CCO</span></div>
-<table class="mk-tb"><thead><tr>${th("Projeto")}${th("Visitas", 1)}${th("Concluídas", 1)}${th("Pendentes", 1)}${th("Sistemas atendidos")}${th("Empresas")}</tr></thead><tbody>
+<table class="mk-tb"><thead><tr>${th("Projeto")}${th("Visitas", 1)}${th("Concluídas", 1)}${th("Pendentes", 1)}${th("Tempo no local", 1)}${th("Sistemas atendidos")}${th("Empresas")}</tr></thead><tbody>
 ${P.map((p) => { const m = p.manut; const l = (x) => ((x || []).length ? x.map((y) => `${e(y.nome ?? y.k ?? y[0] ?? "")}${y.n != null ? ` (${y.n})` : ""}`).join(", ") : "—");
-    return m && m.usa ? `<tr>${proj(p)}${n(m.n)}${n(m.concluidas)}${n(m.pendentes ? `<span class="mk-b mk-b-wa">${m.pendentes}</span>` : "0")}<td>${l(m.sistemas)}</td><td>${l(m.empresas)}</td></tr>` : `<tr>${proj(p)}<td colspan="5" class="mk-mu">Sem visita técnica registrada no aplicativo.</td></tr>`; }).join("")}
+    return m && m.usa ? `<tr>${proj(p)}${n(m.n)}${n(m.concluidas)}${n(m.pendentes ? `<span class="mk-b mk-b-wa">${m.pendentes}</span>` : "0")}${n(m.tempo && m.tempo.comTempo ? `${fmtDur(m.tempo.totalMin)}<div class="mk-mu">média ${fmtDur(m.tempo.mediaMin)}</div>` : "—")}<td>${l(m.sistemas)}</td><td>${l(m.empresas)}</td></tr>` : `<tr>${proj(p)}<td colspan="6" class="mk-mu">Sem visita técnica registrada no aplicativo.</td></tr>`; }).join("")}
 </tbody></table></section>`;
 
   const grav = `<section><div class="mk-h2">9. Tempo de gravação das câmeras <span class="mk-mu">· última checagem da CCO · mínimo esperado 30 dias</span></div>

@@ -10,6 +10,7 @@
 //  4. Conteúdo disciplinar na versão cliente: decisão do Marcio (MODO_DISCIPLINAR). Enquanto "pendente", a observação
 //     da Supervisão não aparece na versão cliente e o PDF declara a pendência.
 // ─────────────────────────────────────────────────────────────
+import { resumoTempo, tempoDasVisitas, fmtDur } from "../visitaTecnica";
 import { inicioTurnoHora } from "../rondaVirtualGrade";
 import { documentoMoked, blocoFimMoked, barrasMoked, escHTML, dataBR } from "./padraoMoked";
 import { rotulosColaboradoras } from "./rondaVirtualRelatorio";
@@ -269,14 +270,15 @@ export function montarRelatorioCCO(tema, project, registros, { agora = new Date(
     const st = { concluida: 0, parcial: 0, pendente: 0 }; lista.forEach((r) => { if (st[r.status] != null) st[r.status]++; });
     const abertos = lista.filter((r) => r.status === "pendente" || r.status === "parcial").map((r) => ({ r, dias: diasEntreDatas(r.data, hoje) })).sort((a, b) => b.dias - a.dias);
     const porSistema = contagem(lista.map((r) => r.sistema)), porEmpresa = contagem(lista.map((r) => r.empresa));
-    corpo = !lista.length ? vazio : `<section class="mk-kpis"><div class="mk-k"><div class="mk-kv">${lista.length}</div><div class="mk-kl">registros</div><div class="mk-mu mk-sm">${st.concluida} concluída(s)</div></div>
+    const tv = tempoDasVisitas(lista);
+    corpo = !lista.length ? vazio : `<section class="mk-kpis"><div class="mk-k"><div class="mk-kv">${lista.length}</div><div class="mk-kl">registros</div><div class="mk-mu mk-sm">${st.concluida} concluída(s)${tv.comTempo ? ` · ${fmtDur(tv.totalMin)} no local, média ${fmtDur(tv.mediaMin)}` : ""}</div></div>
       <div class="mk-k"><div class="mk-kv ${st.pendente ? "mk-da" : ""}">${st.pendente}</div><div class="mk-kl">pendentes</div></div>
       <div class="mk-k"><div class="mk-kv ${st.parcial ? "mk-wa" : ""}">${st.parcial}</div><div class="mk-kl">parciais</div></div>
       <div class="mk-k"><div class="mk-kv">${abertos.length ? abertos[0].dias + " d" : "—"}</div><div class="mk-kl">mais antigo em aberto</div><div class="mk-mu mk-sm">${abertos.length ? `${escHTML(abertos[0].r.sistema || "")} · desde ${dataBR(abertos[0].r.data)}` : ""}</div></div></section>
       <div class="mk-duas"><div class="mk-card"><div class="mk-lb">Por sistema</div>${barrasMoked(porSistema.slice(0, 8).map((e) => [e.rotulo, e.n]))}</div><div class="mk-card"><div class="mk-lb">Por empresa</div>${barrasMoked(porEmpresa.slice(0, 8).map((e) => [e.rotulo, e.n]))}</div></div>
       <section><div class="mk-h2">Registros <span class="mk-mu">— mais recentes primeiro</span></div>${tabelaComFecho(`<table class="mk-tb mk-fixa"><colgroup><col style="width:11%"><col style="width:15%"><col style="width:12%"><col style="width:10%"><col style="width:9%"><col style="width:43%"></colgroup>
       <thead><tr><th>Data</th><th>Empresa · técnico</th><th>Sistema</th><th>Status</th><th class="mk-num">Em aberto</th><th>Serviço</th></tr></thead><tbody>`, [...lista].reverse().map((r) => { const [txt, cls] = STATUS_TXT[r.status] || [escHTML(r.status || "—"), "mk-b-in"]; const ab = (r.status === "pendente" || r.status === "parcial") ? `${diasEntreDatas(r.data, hoje)} d` : "—";
-        return `<tr><td>${dataBR(r.data)}</td><td><b>${escHTML(r.empresa || "—")}</b><div class="mk-mu">${escHTML(r.tecnico || "")}</div></td><td>${escHTML(r.sistema || "—")}</td><td><span class="mk-b ${cls}">${txt}</span>${r.arquivado ? '<div class="mk-mu">arquivado</div>' : ""}</td><td class="mk-num">${ab}</td><td class="mk-sm">${escHTML(mask([r.servico, r.obs].filter(Boolean).join(" · "))) || "—"}</td></tr>`; }), "</tbody></table>", 6)}</section>`;
+        return `<tr><td>${dataBR(r.data)}${r.chegadaEm && r.saidaEm ? `<div class="mk-mu">${escHTML(resumoTempo(r))}</div>` : ""}</td><td><b>${escHTML(r.empresa || "—")}</b><div class="mk-mu">${escHTML(r.tecnico || "")}</div></td><td>${escHTML(r.sistema || "—")}</td><td><span class="mk-b ${cls}">${txt}</span>${r.arquivado ? '<div class="mk-mu">arquivado</div>' : ""}</td><td class="mk-num">${ab}</td><td class="mk-sm">${escHTML(mask([r.ocorrido && `Encontrou: ${r.ocorrido}`, r.ondeAtuou && `Onde: ${r.ondeAtuou}`, r.servico, r.proximoPasso && `Pendente: ${r.proximoPasso}`, r.obs].filter(Boolean).join(" · "))) || "—"}</td></tr>`; }), "</tbody></table>", 6)}</section>`;
     if (interno) {
       const concAtivas = lista.filter((r) => r.status === "concluida" && !r.arquivado).length;
       if (concAtivas) conf.push(`<li><b>Concluídas ainda ativas</b> (não arquivadas): ${concAtivas} — informativo.</li>`);

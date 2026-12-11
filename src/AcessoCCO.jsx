@@ -29,6 +29,7 @@ import { getAccess, grantSession } from "./session";
 import { baixarPendenciasDaVisita } from "./equipamentosBaixaVisita";
 import { gravarSecaoEquipamentos } from "./equipamentosStore";
 import { padronizarNome, listaSugestoes } from "./nomes";
+import { horaDe, horaParaIso, minutosNoLocal, fmtDur, tecnicoNoLocal, resumoTempo, MOTIVOS_VISITA, erroDaVisita } from "./visitaTecnica";
 
 
 
@@ -413,13 +414,16 @@ function RegistroCard({ tema, r, dark, S, adminAuth, onContinuar, onArquivar, on
         <div style={{flex:1,minWidth:0}}>
           <div style={{fontSize:13,fontWeight:700,...S.txt,overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap"}}>
             {titulo}
-            {r.rascunho&&<span style={{fontSize:11,color:"#f59e0b",fontWeight:700,marginLeft:6,background:dark?"#1a1000":"#fffbeb",border:"1px solid #f59e0b55",padding:"1px 6px",borderRadius:6}}><Ico n="notas"/> Rascunho</span>}
+            {r.rascunho&&(tema==="manutencao"&&tecnicoNoLocal(r)
+              ? <span data-testid="tecnico-no-local" style={{fontSize:11,color:"#f59e0b",fontWeight:800,marginLeft:6,background:dark?"#1a1000":"#fffbeb",border:"1px solid #f59e0b",padding:"1px 6px",borderRadius:6}}>● Técnico no local</span>
+              : <span style={{fontSize:11,color:"#f59e0b",fontWeight:700,marginLeft:6,background:dark?"#1a1000":"#fffbeb",border:"1px solid #f59e0b55",padding:"1px 6px",borderRadius:6}}><Ico n="notas"/> Rascunho</span>)}
             {r.arquivado&&<span style={{fontSize:11,color:"#94a3b8",fontWeight:700,marginLeft:6,background:dark?"#0f172a":"#f1f5f9",padding:"1px 6px",borderRadius:6}}><Ico n="pacote"/> Arquivado</span>}
           </div>
           {sub&&<div style={{fontSize:11,...S.txt2}}>{sub}</div>}
           <div style={{display:"flex",gap:8,marginTop:3,flexWrap:"wrap"}}>
             <span style={{fontSize:11,...S.txt2}}><Ico n="calendario"/> {fmtDate(r.data)}</span>
             {tema==="acesso"&&r.horaEntrada&&<span style={{fontSize:11,color:"#22c55e"}}><Ico n="cronometro"/> {r.horaEntrada}</span>}
+            {tema==="manutencao"&&r.chegadaEm&&<span data-testid="tempo-visita-lista" style={{fontSize:11,color:r.saidaEm?"#22c55e":"#f59e0b",fontWeight:700}}><Ico n="cronometro"/> {resumoTempo(r)}</span>}
             {tema==="supervisao"&&r.chegada&&<span style={{fontSize:11,color:"#22c55e"}}>↗ {r.chegada}</span>}
             {tema==="supervisao"&&r.saida&&<span style={{fontSize:11,color:"#f59e0b"}}>↘ {r.saida}</span>}
             {tn&&<span style={{fontSize:11,color:tn.color,fontWeight:700}}>{tn.icon} {tn.label}</span>}
@@ -441,7 +445,11 @@ function RegistroCard({ tema, r, dark, S, adminAuth, onContinuar, onArquivar, on
             </div>
           ))}
           {tema==="manutencao"&&r.tecnico&&<div style={{fontSize:12,...S.txt,marginBottom:4}}><strong>Técnico:</strong> {r.tecnico}</div>}
+          {tema==="manutencao"&&r.motivo&&<div style={{fontSize:12,...S.txt,marginBottom:4}}><strong>Motivo:</strong> {(MOTIVOS_VISITA.find(m=>m.key===r.motivo)||{}).label||r.motivo}</div>}
+          {tema==="manutencao"&&r.ocorrido&&<div style={{fontSize:12,...S.txt,marginBottom:4,lineHeight:1.5}}><strong>O que aconteceu:</strong> {r.ocorrido}</div>}
+          {tema==="manutencao"&&r.ondeAtuou&&<div style={{fontSize:12,...S.txt,marginBottom:4}}><strong>Onde atuou:</strong> {r.ondeAtuou}</div>}
           {tema==="manutencao"&&r.servico&&<div style={{fontSize:12,...S.txt,marginBottom:6,lineHeight:1.5}}><strong>Serviço:</strong> {r.servico}</div>}
+          {tema==="manutencao"&&r.proximoPasso&&<div style={{fontSize:12,color:"#f59e0b",marginBottom:6}}><strong>Pendente:</strong> {r.proximoPasso}</div>}
           {tema==="supervisao"&&r.resumo&&<div style={{fontSize:12,...S.txt,marginBottom:6,lineHeight:1.5}}><strong>Observação:</strong> {r.resumo}</div>}
           {tema==="supervisao"&&(r.equipamentos||[]).filter(e=>e.acao).length>0&&(
             <div style={{marginBottom:8}}>
@@ -477,11 +485,20 @@ function emptyForm(tema) {
   if(tema==="acesso")     return { ...base, nome:"", empresa:"", horaEntrada:nowTime() };
   if(tema==="intervalo")  return { ...base, turno:"diurno", colaboradores:[] }; // colaboradores:[{id,nome,cargo,intervalos:{cafe1:{saida,retorno},...}}]
   if(tema==="supervisao") return { ...base, supervisor:"", turno:"diurno", chegada:nowTime(), saida:"", resumo:"", equipamentos:[] }; // equipamentos:[{...,acao:"trocado"|"aberto"}]
-  if(tema==="manutencao") return { ...base, empresa:"", tecnico:"", sistema:"", turno:"diurno", status:"concluida", servico:"" };
+  if(tema==="manutencao") return { ...base, empresa:"", tecnico:"", sistema:"", turno:"diurno", status:"concluida", servico:"", chegadaEm:"", saidaEm:"", motivo:"", ocorrido:"", ondeAtuou:"", proximoPasso:"" };
   return base;
 }
 
-function TemaForm({ tema, form, setF, S, dark, equipe, usados }) {
+// Cronômetro da visita técnica: só este pedaço re-renderiza a cada segundo.
+function CronometroVisita({ chegadaEm }) {
+  const [agora, setAgora] = useState(()=>new Date());
+  useEffect(()=>{ const t=setInterval(()=>setAgora(new Date()),1000); return ()=>clearInterval(t); },[]);
+  const s=Math.max(0,Math.floor((agora-new Date(chegadaEm))/1000));
+  const p=n=>String(n).padStart(2,"0");
+  return <div data-testid="cronometro-visita" style={{fontSize:30,fontWeight:900,color:"#f59e0b",fontVariantNumeric:"tabular-nums",letterSpacing:1}}>{p(Math.floor(s/3600))}:{p(Math.floor(s/60)%60)}:{p(s%60)}</div>;
+}
+
+function TemaForm({ tema, form, setF, S, dark, equipe, usados, onMarco }) {
   const sugNomes = listaSugestoes(equipe, (usados||[]).map(r=>r.nome));
   const sugSup = listaSugestoes(equipe, (usados||[]).map(r=>r.supervisor));
   const c = TEMAS.find(t=>t.key===tema).color;
@@ -629,6 +646,27 @@ function TemaForm({ tema, form, setF, S, dark, equipe, usados }) {
   );
   if(tema==="manutencao") return (
     <>
+      {/* Tempo do técnico no local (10/12/2026): um toque na chegada, cronômetro, um toque na saída. */}
+      <div data-testid="tempo-visita" style={{...S.card,display:"flex",flexDirection:"column",gap:10,border:`1px solid ${tecnicoNoLocal(form)?"#f59e0b88":(dark?"#0f172a":"#e2e8f0")}`}}>
+        <div style={{fontSize:11,color:c,fontWeight:700,textTransform:"uppercase",letterSpacing:.8}}><Ico n="cronometro"/> Tempo do técnico no local</div>
+        {!form.chegadaEm ? (
+          <button data-testid="tecnico-chegou" onClick={()=>onMarco&&onMarco({chegadaEm:new Date().toISOString(), data:form.data||new Date().toLocaleDateString("sv-SE")})}
+            style={{background:"linear-gradient(135deg,#f59e0b,#d97706)",color:"#111",border:"none",borderRadius:10,padding:"14px",fontSize:15,fontWeight:900,cursor:"pointer"}}>▶ Técnico chegou</button>
+        ) : (<>
+          <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:10}}>
+            <div><label style={S.lbl}>Chegada</label><input type="time" aria-label="Hora de chegada do técnico" value={horaDe(form.chegadaEm)} onChange={e=>{const c2=horaParaIso(form.data,e.target.value); if(c2) setF("chegadaEm",c2);}} style={S.inp}/></div>
+            <div><label style={S.lbl}>Saída</label>{form.saidaEm
+              ? <input type="time" aria-label="Hora de saída do técnico" value={horaDe(form.saidaEm)} onChange={e=>{const s2=horaParaIso(form.data,e.target.value,form.chegadaEm); if(s2) setF("saidaEm",s2);}} style={S.inp}/>
+              : <div style={{...S.inp,opacity:.6}}>no local</div>}</div>
+          </div>
+          {!form.saidaEm ? <>
+            <CronometroVisita chegadaEm={form.chegadaEm}/>
+            <button data-testid="tecnico-saiu" onClick={()=>onMarco&&onMarco({saidaEm:new Date().toISOString()})}
+              style={{background:"linear-gradient(135deg,#16a34a,#15803d)",color:"#fff",border:"none",borderRadius:10,padding:"14px",fontSize:15,fontWeight:900,cursor:"pointer"}}>■ Técnico saiu</button>
+            <div style={{fontSize:11,...S.txt2}}>A visita fica salva e aberta para toda a equipe. Pode sair desta tela e voltar depois por "Continuar".</div>
+          </> : <div data-testid="duracao-visita" style={{fontSize:15,fontWeight:800,color:"#22c55e"}}>Tempo no local: {fmtDur(minutosNoLocal(form))}</div>}
+        </>)}
+      </div>
       <div style={{...S.card,display:"flex",flexDirection:"column",gap:10}}>
         <div style={{fontSize:11,color:c,fontWeight:700,textTransform:"uppercase",letterSpacing:.8}}><Ico n="predio"/> Dados da Visita</div>
         <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:10}}>
@@ -639,9 +677,14 @@ function TemaForm({ tema, form, setF, S, dark, equipe, usados }) {
         <div><label style={S.lbl}>Sistema</label><input value={form.sistema} onChange={e=>setF("sistema",e.target.value)} placeholder="Ex: CFTV, alarme, cancela..." style={S.inp}/></div>
       </div>
       <div style={S.card}><label style={S.lbl}>Turno</label><PillGroup options={TURNOS} value={form.turno} onChange={v=>setF("turno",v)} dark={dark}/></div>
-      <div style={S.card}>
-        <label style={{...S.lbl,marginBottom:8}}>Serviço Realizado *</label>
-        <textarea value={form.servico} onChange={e=>setF("servico",e.target.value)} placeholder="Descreva o serviço executado..." style={{...S.inp,height:70,resize:"vertical",fontSize:12}}/>
+      {/* Entrevista rápida com o técnico, feita pelo líder na própria visita. */}
+      <div data-testid="entrevista-visita" style={{...S.card,display:"flex",flexDirection:"column",gap:10}}>
+        <div style={{fontSize:11,color:c,fontWeight:700,textTransform:"uppercase",letterSpacing:.8}}><Ico n="notas"/> Entrevista com o técnico</div>
+        <div><label style={S.lbl}>Motivo da visita</label><PillGroup options={MOTIVOS_VISITA} value={form.motivo} onChange={v=>setF("motivo",form.motivo===v?"":v)} dark={dark}/></div>
+        <div><label style={S.lbl}>O que aconteceu / o que encontrou</label><textarea aria-label="O que aconteceu" value={form.ocorrido||""} onChange={e=>setF("ocorrido",e.target.value)} placeholder="Ex.: câmera 14 sem imagem, fonte queimada..." style={{...S.inp,height:56,resize:"vertical",fontSize:12}}/></div>
+        <div><label style={S.lbl}>Onde atuou</label><input aria-label="Onde atuou" value={form.ondeAtuou||""} onChange={e=>setF("ondeAtuou",e.target.value)} placeholder="Ex.: doca 3, poste P12, rack da CCO..." style={S.inp}/></div>
+        <div><label style={S.lbl}>O que fez (serviço realizado) *</label><textarea value={form.servico} onChange={e=>setF("servico",e.target.value)} placeholder="Descreva o serviço executado..." style={{...S.inp,height:70,resize:"vertical",fontSize:12}}/></div>
+        <div><label style={S.lbl}>Ficou pendente / precisa voltar?</label><input aria-label="Próximo passo" value={form.proximoPasso||""} onChange={e=>setF("proximoPasso",e.target.value)} placeholder="Ex.: aguardando peça, volta na quinta..." style={S.inp}/></div>
       </div>
       <div style={S.card}><label style={{...S.lbl,marginBottom:8}}>Status</label><PillGroup options={STATUS_MANUT} value={form.status} onChange={v=>setF("status",v)} dark={dark}/></div>
     </>
@@ -653,7 +696,7 @@ function validarForm(tema, form) {
   if(tema==="acesso")     { if(!form.nome.trim()) return "Informe o nome"; }
   if(tema==="intervalo")  { if(!(form.colaboradores||[]).length) return "Adicione ao menos um colaborador da equipe"; }
   if(tema==="supervisao") { if(!form.supervisor.trim()) return "Informe o supervisor"; if(!form.resumo.trim()) return "Descreva a observação operacional"; }
-  if(tema==="manutencao") { if(!form.empresa.trim()) return "Informe a empresa"; if(!form.servico.trim()) return "Descreva o serviço"; }
+  if(tema==="manutencao") { if(!form.empresa.trim()) return "Informe a empresa"; if(!form.servico.trim()) return "Descreva o serviço"; const ev=erroDaVisita(form); if(ev) return ev; }
   return null;
 }
 
@@ -742,7 +785,7 @@ export default function AcessoCCO({ project, onBack, dark, onToggleTheme, shared
     if(!f) return false;
     if(Array.isArray(f.colaboradores) && f.colaboradores.length>0) return true;
     if(Array.isArray(f.equipamentos) && f.equipamentos.some(e=>e && e.acao)) return true;
-    const campos = ["nome","empresa","horaEntrada","observacao","obs","descricao","tipo","area","local","motivo","responsavel","supervisor","chegada","saida"];
+    const campos = ["nome","empresa","horaEntrada","observacao","obs","descricao","tipo","area","local","motivo","responsavel","supervisor","chegada","saida","chegadaEm","saidaEm","ocorrido","ondeAtuou"];
     return campos.some(k=>(f[k]||"").toString().trim().length>0);
   };
   const autosaveRascunho = async (fSnapshot) => {
@@ -918,7 +961,7 @@ export default function AcessoCCO({ project, onBack, dark, onToggleTheme, shared
           </div>
         </div>
         <div style={{padding:"14px 16px",display:"flex",flexDirection:"column",gap:12}}>
-          <TemaForm tema={tema} form={form} setF={setF} S={S} dark={dark} equipe={equipe} usados={registros}/>
+          <TemaForm tema={tema} form={form} setF={setF} S={S} dark={dark} equipe={equipe} usados={registros} onMarco={(patch)=>{ const f={...form,...patch}; formTocado.current=true; setForm(f); autosaveRascunho(f); }}/>
           <div style={S.card}>
             <label style={S.lbl}>Observação (opcional)</label>
             <textarea value={form.obs} onChange={e=>setF("obs",e.target.value)} placeholder="Observações..." style={{...S.inp,height:50,resize:"vertical",fontSize:12}}/>

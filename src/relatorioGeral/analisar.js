@@ -1,6 +1,7 @@
 // Relatório Geral do Projeto (Marcio, 04/12/2026) — motor PURO: recebe os documentos já lidos e devolve os números
 // e as FRASES DE CAUSA de cada tema. Nada aqui lê banco, relógio global ou React.
 // Regra das frases: só afirma o que os dados mostram (regra fixa, conferível); onde não há registro, diz "sem registro".
+import { tempoDasVisitas } from "../visitaTecnica";
 import { categoriasDoTeste, baseSIS, calcularSIS } from "../cliente/sis";
 import { indiceReincidencia } from "../relatorios/reincidencia";
 import { movimentoSemanal, itensPorSistema } from "../relatorios/movimento";
@@ -237,7 +238,7 @@ export function analisarCCO({ project, acessoDoc, intervaloDoc, supervisaoDoc, m
   const ultVisita = su.map((r) => r.dataISO).sort().pop() || null;
   const supervisao = { usa: usa(supervisaoDoc), n: su.length, supervisores: conta(su, "supervisor").slice(0, 4), ultima: ultVisita, diasSemVisita: ultVisita ? Math.round((Date.parse(hojeISO) - Date.parse(ultVisita)) / 86400000) : null,
     noturnas: su.filter((r) => /notur/i.test(r.turno || "")).length, trocas: su.reduce((s, r) => s + lista(r.equipamentos).length, 0) };
-  const manutencao = { usa: usa(manutencaoDoc), n: ma.length, concluidas: ma.filter((r) => r.status === "concluida").length, pendentes: ma.filter((r) => r.status && r.status !== "concluida").length, sistemas: conta(ma, "sistema").slice(0, 4), empresas: conta(ma, "empresa").slice(0, 3) };
+  const manutencao = { usa: usa(manutencaoDoc), tempo: tempoDasVisitas(ma), n: ma.length, concluidas: ma.filter((r) => r.status === "concluida").length, pendentes: ma.filter((r) => r.status && r.status !== "concluida").length, sistemas: conta(ma, "sistema").slice(0, 4), empresas: conta(ma, "empresa").slice(0, 3) };
   const turnos = lista(rondaDoc?.turnos);
   const rv = turnos.length ? tentar(() => consolidarRondas(project, turnos, { agora: new Date(agoraMs), de, ate: hojeISO }).totais, null) : null;
   const ronda = { usa: turnos.length > 0, turnos: rv?.turnos || 0, previstas: rv?.previstas || 0, noHorario: rv?.noHorario || 0, atraso: rv?.atraso || 0, naoExec: rv?.naoExec || 0, execucao: rv && typeof rv.execucao === "number" ? Math.round(rv.execucao) : null };
