@@ -53,3 +53,25 @@ export function visitaAberta(registros) {
   const rasc = (registros || []).filter((r) => r && r.rascunho && !r.arquivado && r.chegadaEm);
   return rasc.find((r) => !r.saidaEm) || rasc.find((r) => r.saidaEm) || null;
 }
+
+// Tela própria (11/12/2026): onde começa, termina. Grava a visita na lista da Manutenção da CCO (por id).
+export function mesclarVisita(lista, visita) {
+  return [visita, ...(lista || []).filter((r) => r && r.id !== visita.id)];
+}
+// Empresas já usadas no projeto, a mais recente primeiro (para sugerir "FM" sem digitar tudo).
+export function empresasUsadas(lista) {
+  const vistas = new Map();
+  [...(lista || [])].sort((a, b) => String(b.registradoEm || b.data || "").localeCompare(String(a.registradoEm || a.data || "")))
+    .forEach((r) => { const e = String((r && r.empresa) || "").trim(); if (e && !vistas.has(e.toLowerCase())) vistas.set(e.toLowerCase(), e); });
+  return [...vistas.values()];
+}
+export const nomesDosTecnicos = (ts) => (ts || []).map((t) => String(t || "").trim()).filter(Boolean);
+export function erroAoConcluir(v) {
+  if (!nomesDosTecnicos(v.tecnicos).length) return "Informe o nome do técnico.";
+  if (!String(v.empresa || "").trim()) return "Informe a empresa.";
+  if (!v.chegadaEm) return "Informe a hora de chegada do técnico.";
+  if (!v.saidaEm) return "Pare o cronômetro (ou informe a hora de saída) antes de concluir.";
+  if (minutosNoLocal(v) == null) return "A saída está antes da chegada.";
+  if (!String(v.servico || "").trim()) return "Conte o que o técnico fez.";
+  return null;
+}
