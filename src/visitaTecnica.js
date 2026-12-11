@@ -47,3 +47,9 @@ export function tempoDasVisitas(lista) {
   const total = ms.reduce((a, b) => a + b, 0);
   return { comTempo: ms.length, totalMin: total, mediaMin: ms.length ? Math.round(total / ms.length) : null };
 }
+
+// Botão da home (11/12/2026): a visita que importa agora — técnico no local primeiro, depois a que aguarda entrevista.
+export function visitaAberta(registros) {
+  const rasc = (registros || []).filter((r) => r && r.rascunho && !r.arquivado && r.chegadaEm);
+  return rasc.find((r) => !r.saidaEm) || rasc.find((r) => r.saidaEm) || null;
+}

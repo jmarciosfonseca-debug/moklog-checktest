@@ -71,3 +71,43 @@ test('na tela: técnico chegou → salva e cronometra; técnico saiu → tempo; 
   alerta.mockRestore();
   await act(async()=>root.unmount());host.remove();jest.useRealTimers();
 });
+
+test('botão da home: técnico no local, aguardando entrevista ou nenhum', async () => {
+  const BotaoVisitaTecnica = require('./BotaoVisitaTecnica').default;
+  const { visitaAberta } = require('./visitaTecnica');
+  const ch = '2026-12-11T13:00:00.000Z';
+  expect(visitaAberta([{ rascunho:true, chegadaEm:ch, saidaEm:'2026-12-11T14:00:00.000Z' }, { id:'a', rascunho:true, chegadaEm:ch }]).id).toBe('a');
+  expect(visitaAberta([{ rascunho:false, chegadaEm:ch }])).toBeNull();
+  jest.useFakeTimers('modern'); jest.setSystemTime(new Date('2026-12-11T14:05:00Z'));
+  const host=document.createElement('div');document.body.appendChild(host);const root=createRoot(host);
+  const onAbrir=jest.fn();
+  let lista=[{ id:'a', rascunho:true, chegadaEm:ch, empresa:'HNA' }];
+  const ler=jest.fn(async()=>lista);
+  await act(async()=>root.render(<BotaoVisitaTecnica projectId="P601" onAbrir={onAbrir} ler={ler} intervaloMs={1000}/>));
+  expect(host.querySelector('[data-testid="visita-tecnica-sub"]').textContent).toBe('Técnico no local · 1h05 · HNA');
+  lista=[{ id:'a', rascunho:true, chegadaEm:ch, saidaEm:'2026-12-11T14:00:00.000Z' }];
+  await act(async()=>{ jest.advanceTimersByTime(1100); });
+  expect(host.querySelector('[data-testid="visita-tecnica-sub"]').textContent).toBe('Visita aguardando a entrevista do líder');
+  lista=[];
+  await act(async()=>{ jest.advanceTimersByTime(1100); });
+  expect(host.querySelector('[data-testid="visita-tecnica-sub"]').textContent).toMatch(/Chegada e saída/);
+  await act(async()=>host.querySelector('button').click());
+  expect(onAbrir).toHaveBeenCalled();
+  await act(async()=>root.unmount());host.remove();jest.useRealTimers();
+});
+
+test('aberto pelo botão da home: vai direto para a visita em andamento', async () => {
+  localStorage.clear();
+  getDoc.mockImplementation(async()=>({exists:()=>true,data:()=>({registros:[{ id:'V9', data:'2026-12-11', rascunho:true, empresa:'HNA', tecnico:'Carlos', chegadaEm:'2026-12-11T13:00:00.000Z' }]})}));
+  const host=document.createElement('div');document.body.appendChild(host);const root=createRoot(host);
+  await act(async()=>root.render(<AcessoCCO project={{id:'P601',name:'Golgi'}} sharedAuth="admin" dark onBack={()=>{}} abasPermitidas={["manutencao"]} modoVisita/>));
+  expect(host.querySelector('[data-testid="tecnico-saiu"]')).not.toBeNull();
+  expect([...host.querySelectorAll('input')].some(i=>i.value==='Carlos')).toBe(true);
+  await act(async()=>root.unmount());host.remove();
+  // sem visita aberta: abre uma nova, com o botão de chegada
+  getDoc.mockImplementation(async()=>({exists:()=>false}));
+  const h2=document.createElement('div');document.body.appendChild(h2);const r2=createRoot(h2);
+  await act(async()=>r2.render(<AcessoCCO project={{id:'P602',name:'Golgi'}} sharedAuth="admin" dark onBack={()=>{}} abasPermitidas={["manutencao"]} modoVisita/>));
+  expect(h2.querySelector('[data-testid="tecnico-chegou"]')).not.toBeNull();
+  await act(async()=>r2.unmount());h2.remove();
+});
