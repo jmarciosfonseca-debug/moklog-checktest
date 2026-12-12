@@ -31,8 +31,11 @@ test("sem nome/assinatura não arquiva; confirmação e erro aparecem", () => {
   expect(q("arquivo-erro").textContent).toMatch(/Não foi salvo no servidor/);
 });
 
-test("fora do domingo o quadro não aparece", () => {
-  const sit = situacaoConclusao({ pid: "P601", data: "2026-12-16" });
-  act(() => root.render(<PainelConclusao sit={sit} turno="D" />));
-  expect(q("painel-conclusao")).toBeNull();
+
+test("fora do domingo: só o salvar e arquivar, sem trava", () => {
+  const sit = situacaoConclusao({ pid: "P601", data: "2026-12-12" });
+  act(() => root.render(<PainelConclusao sit={sit} turno="D" onArquivar={() => {}} />));
+  expect(q("arquivar-fora-domingo")).not.toBeNull();
+  expect(q("btn-arquivar").textContent).toMatch(/Salvar e arquivar/);
+  expect(q("passo-mapa")).toBeNull();
 });

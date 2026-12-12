@@ -4734,7 +4734,7 @@ export default function App(){
                 ))}
               </div>
             )}
-            {editingIdx===null&&sitConclusao.aplica&&<div style={{width:"100%"}}><PainelConclusao sit={sitConclusao} turno={turnoDoTeste} faltaArquivar={faltaParaArquivar(meta)} onArquivar={salvarEArquivar} arquivando={arquivando} arquivado={arquivoInfo.ok||plantaoDe(meta,turnoDoTeste)} erro={arquivoInfo.erro} dark={dark}/></div>}
+            {editingIdx===null&&(sitConclusao.aplica||temAmbulancia(project.id))&&<div style={{width:"100%"}}><PainelConclusao sit={sitConclusao} turno={turnoDoTeste} faltaArquivar={faltaParaArquivar(meta)} onArquivar={salvarEArquivar} arquivando={arquivando} arquivado={arquivoInfo.ok||plantaoDe(meta,turnoDoTeste)} erro={arquivoInfo.erro} dark={dark}/></div>}
             <button onClick={finalize} disabled={!canFinalize} data-testid="btn-concluir"
               style={{...S.primaryBtn,flex:2,fontSize:14,opacity:canFinalize?1:0.45,cursor:canFinalize?"pointer":"not-allowed"}}>
               {editingIdx!==null?<><Ico n="check"/>{" Salvar Alterações"}</>:sitConclusao.aplica?<><Ico n="check"/>{sitConclusao.liberado?" Concluir e enviar":sitConclusao.porGerencial?" Concluir e enviar (gerencial)":" Concluir e enviar — aguardando liberação"}</>:<><Ico n="check"/>{" Finalizar e Gerar Relatório"}</>}
