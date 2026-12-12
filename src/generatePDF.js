@@ -1,6 +1,7 @@
 // ── Moked CheckTest — generatePDF.js
 // Laudo semanal, consolidado e comparativo de grupo — todos no padrão Moked (relatorios/padraoMoked.js).
 // THEMES: logo/nome da empresa de segurança por projeto (usado no cabeçalho dos documentos).
+import { resumoDoTeste } from "./fimDeSemana/dados";
 import { LOGO_MOKED_OFICIAL } from "./logoOficial";
 import QRCode from "qrcode";
 import { hasGerencial } from "./session";
@@ -198,7 +199,8 @@ async function qrDoFollowup(project, state, meta) {
 export async function generatePDF(project, state, meta, photos, ctmkInfo, inquilinosInfo, energiaInfo, followupsInfo, historico) {
   if(!project||!state||!meta) return;
   const fu = await qrDoFollowup(project, state, meta);
-  const html = montarLaudoSemanal(project, state, meta, { ctmkInfo, energiaInfo, followupsInfo, linkFollowup: fu.url ? fu : null, hoje: new Date(), anterior: relatorioAnterior(historico, meta), historico });
+  const fimDeSemana = await resumoDoTeste(project?.id, meta?.date).catch(() => null);
+  const html = montarLaudoSemanal(project, state, meta, { fimDeSemana, ctmkInfo, energiaInfo, followupsInfo, linkFollowup: fu.url ? fu : null, hoje: new Date(), anterior: relatorioAnterior(historico, meta), historico });
   abrirParaImpressao(html, `laudo_${project.id}_${meta.date||"relatorio"}.html`);
   if (fu.aviso) setTimeout(() => { try { window.alert(fu.aviso); } catch { /* sem alerta */ } }, 400);
 }
