@@ -45,23 +45,35 @@ export function registrarPlantao(plantoes, { turno, lider, assinatura, em }) {
 }
 export const plantaoDe = (meta, turno) => (Array.isArray(meta?.plantoes) ? meta.plantoes.find((p) => p && p.turno === turno) : null) || null;
 
-// O que falta para SALVAR E ARQUIVAR (bem menos que para concluir): data, nome e assinatura de quem está no plantão.
+// O que falta para SALVAR E ARQUIVAR: data e o nome do líder do cabeçalho. A assinatura é do noturno, ao concluir (13/12/2026).
 export function faltaParaArquivar(meta) {
   const f = [];
   if (!meta?.date) f.push("Data");
   if (!String(meta?.leader || "").trim()) f.push("Nome do líder");
-  if (!String(meta?.signature || "").trim()) f.push("Assinatura");
   return f;
 }
 
-// Ao continuar no noturno um teste arquivado pelo diurno: o nome e a assinatura passam a ser de quem conclui.
-// Só limpa enquanto ainda forem os do líder diurno (não apaga o que o noturno já digitou).
+// Carga total do teste de domingo: do início (hora de início do cabeçalho no dia do teste, ou a abertura do formulário)
+// até o envio. Sem teto: o teste atravessa a noite.
+export function cargaTotalSeg(meta, inicioMs, agora = new Date()) {
+  let ini = null;
+  const m = /^(\d{1,2}):(\d{2})$/.exec(String(meta?.start || "").trim());
+  if (m && /^\d{4}-\d{2}-\d{2}$/.test(String(meta?.date || ""))) ini = new Date(`${meta.date}T${m[1].padStart(2, "0")}:${m[2]}:00`).getTime();
+  if (ini == null && inicioMs) ini = inicioMs;
+  if (ini == null) return null;
+  const s = Math.floor((agora.getTime() - ini) / 1000);
+  return s >= 0 && s <= 48 * 3600 ? s : null;
+}
+export const fmtCarga = (seg) => (seg == null ? "" : `${Math.floor(seg / 3600)}h${String(Math.floor((seg % 3600) / 60)).padStart(2, "0")}`);
+
+// Ao continuar no noturno um teste arquivado pelo diurno: o cabeçalho (líder) fica com o diurno; a assinatura passa
+// a ser do noturno, que conclui. Só limpa enquanto ainda for a do diurno (não apaga o que o noturno já digitou).
 export function metaParaContinuar(meta, pid, agora = new Date()) {
   const d = plantaoDe(meta, "D");
   if (!d || !aplicaRegra(pid, meta?.date) || turnoAgora(pid, meta.date, agora) !== "N" || plantaoDe(meta, "N")) return meta;
   const igual = (a, b) => String(a || "").trim() === String(b || "").trim();
-  if (!igual(meta.leader, d.lider) || !igual(meta.signature, d.assinatura)) return meta;
-  return { ...meta, leader: "", signature: "" };
+  if (!String(meta.signature || "").trim() || !igual(meta.signature, d.assinatura)) return meta;
+  return { ...meta, signature: "" };
 }
 
 // Situação do botão "Concluir e enviar".
@@ -99,9 +111,9 @@ export function linhaPlantoes(meta) {
   const p = Array.isArray(meta?.plantoes) ? meta.plantoes : [];
   if (!p.length && !meta?.doisPlantoes) return "";
   const d = plantaoDe(meta, "D");
-  const fim = meta?.formEnvioAuto ? ` (${quandoCurto(meta.formEnvioAuto)})` : "";
-  const partes = [d ? `Diurno: ${d.lider || d.assinatura} (${quandoCurto(d.em)})` : "Diurno: sem registro"];
-  partes.push(`Concluído por: ${meta?.signature || meta?.leader || "—"}${fim}`);
+  const partes = [d ? `Cabeçalho: ${d.lider || d.assinatura} (diurno, ${quandoCurto(d.em)})` : "Diurno: sem registro"];
+  partes.push(`Assinado e concluído por: ${meta?.liderNoturno || meta?.signature || "—"} (noturno${meta?.formEnvioAuto ? `, ${quandoCurto(meta.formEnvioAuto)}` : ""})`);
+  if (meta?.cargaTotalSeg != null) partes.push(`Carga total do teste: ${fmtCarga(meta.cargaTotalSeg)}`);
   if (meta?.concluidoForaDaRegra?.length) partes.push("concluído pelo gerencial antes da liberação");
   return partes.join(" · ");
 }
