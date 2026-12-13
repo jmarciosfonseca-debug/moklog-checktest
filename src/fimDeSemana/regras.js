@@ -107,18 +107,22 @@ export function conclusao(resumo) {
   });
 }
 
+// WhatsApp (13/12/2026): enxuto — período, RS, o que houve e as observações. Sem lista de líderes.
+// Sem nada a relatar, só o texto curto de fim de semana sem alteração.
 export function textoWhats(resumo, nomeProjeto = "") {
   const P = resumo.plantoes, segunda = somaDias(resumo.sexta, 3);
-  const linhaPl = PLANTOES.map((p) => { const x = P[p.key]; return `${p.curto} · ${x && x.lider ? x.lider.split(" ")[0] : "—"} ${x && x.concluidoEm ? "✓" : x && x.naoPreenchido ? "✗" : "…"}`; }).join("\n");
-  const rsPor = PLANTOES.map((p) => Number((P[p.key] || {}).rs) || 0).join(" · ");
-  const tot = ITENS.filter((i) => i.key !== "outros").map((i) => { const h = houve(resumo, i.key); return `${i.emoji} ${i.rotulo}: ${h.length ? `*Sim* (${h.map((p) => p.curto).join(", ")})` : "Não"}`; });
-  const fatos = conclusao(resumo).filter((c) => c.tipo !== "ok");
+  const fatos = conclusao(resumo).filter((c) => c.tipo === "alt").map((c) => `• *${c.p.rotulo} (${br(dataDoPlantao(resumo.sexta, c.p))})* — ${c.txt}`);
+  const obs = PLANTOES.map((p) => ({ p, o: String((P[p.key] || {}).obs || "").trim() })).filter((x) => x.o).map((x) => `• *${x.p.rotulo}* — ${x.o}`);
+  const faltou = conclusao(resumo).filter((c) => c.tipo === "falta").map((c) => c.p.rotulo.toLowerCase());
+  const rs = totalRS(resumo);
   return [
-    `📋 *RESUMO DE FIM DE SEMANA · ${resumo.projetoId}*${nomeProjeto ? `\n📍 ${nomeProjeto}` : ""}`,
-    `📅 *${br(resumo.sexta)} (sex) noite → ${br(segunda)} (seg) madrugada*`,
-    "", "*Plantões*", linhaPl,
-    "", "*Total do fim de semana*", `📝 RS enviadas: *${totalRS(resumo)}* (${rsPor})`, ...tot,
-    "", "*O que aconteceu*", ...(fatos.length ? fatos.map((c) => `• *${c.p.rotulo} (${br(dataDoPlantao(resumo.sexta, c.p))})*${c.quem} — ${c.txt}`) : ["• Fim de semana sem alteração em todos os plantões."]),
+    `📋 *RESUMO DO FIM DE SEMANA · ${resumo.projetoId}*${nomeProjeto ? ` · ${nomeProjeto}` : ""}`,
+    `📅 Sexta ${br(resumo.sexta)} (noite) a segunda ${br(segunda)} (05h)`,
+    "",
+    ...(fatos.length ? ["*O que aconteceu*", ...fatos, ""] : ["✅ Fim de semana sem alteração.", ""]),
+    ...(obs.length ? ["*Observações*", ...obs, ""] : []),
+    `📝 RS enviadas no fim de semana: *${rs}*`,
+    ...(faltou.length ? [`⚠️ Sem preenchimento: ${faltou.join(", ")}`] : []),
     "", "_Moked CheckTest © Moked Security_",
   ].join("\n");
 }
