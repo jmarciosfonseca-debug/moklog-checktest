@@ -1,4 +1,4 @@
-import { ehDomingo, aplicaRegra, liberaEm, turnoAgora, registrarPlantao, faltaParaArquivar, metaParaContinuar, situacaoConclusao, arquivoValido, linhaPlantoes } from "./regras";
+import { cargaTotalSeg, fmtCarga, ehDomingo, aplicaRegra, liberaEm, turnoAgora, registrarPlantao, faltaParaArquivar, metaParaContinuar, situacaoConclusao, arquivoValido, linhaPlantoes } from "./regras";
 
 const DOM = "2026-12-13"; // domingo
 const em = (s) => new Date(s);
@@ -72,16 +72,16 @@ describe("teste a 4 mãos — regra", () => {
     expect(p[0].em).toBe("2026-12-13T15:00:00");
   });
 
-  test("salvar e arquivar pede só data, nome e assinatura", () => {
-    expect(faltaParaArquivar({ date: DOM })).toEqual(["Nome do líder", "Assinatura"]);
+  test("salvar e arquivar pede só data e nome do líder (a assinatura é do noturno)", () => {
+    expect(faltaParaArquivar({ date: DOM })).toEqual(["Nome do líder"]);
     expect(faltaParaArquivar({ date: DOM, leader: "Ana", signature: "Ana Lima" })).toEqual([]);
   });
 
-  test("noturno continua: nome e assinatura do diurno saem do campo e ficam no registro", () => {
+  test("noturno continua: cabeçalho fica com o diurno, assinatura passa ao noturno", () => {
     const meta = { date: DOM, leader: "Ana", signature: "Ana Lima", cco: "Zé", plantoes: [{ turno: "D", lider: "Ana", assinatura: "Ana Lima", em: "2026-12-13T14:00:00" }] };
     expect(metaParaContinuar(meta, "P601", em("2026-12-13T15:00:00"))).toBe(meta); // ainda diurno
     const n = metaParaContinuar(meta, "P601", em("2026-12-13T19:00:00"));
-    expect([n.leader, n.signature, n.cco]).toEqual(["", "", "Zé"]);
+    expect([n.leader, n.signature, n.cco]).toEqual(["Ana", "", "Zé"]);
     expect(n.plantoes).toHaveLength(1);
     const jaDigitou = { ...meta, leader: "Bia", signature: "Bia Souza" };
     expect(metaParaContinuar(jaDigitou, "P601", em("2026-12-13T19:00:00"))).toBe(jaDigitou);
@@ -99,7 +99,15 @@ describe("teste a 4 mãos — regra", () => {
   test("linha do relatório", () => {
     expect(linhaPlantoes({ signature: "X" })).toBe("");
     const l = linhaPlantoes({ doisPlantoes: true, signature: "Bia Souza", formEnvioAuto: "2026-12-14T05:12:00", plantoes: [{ turno: "D", lider: "Ana", assinatura: "Ana Lima", em: "2026-12-13T14:32:00" }] });
-    expect(l).toBe("Diurno: Ana (dom 14:32) · Concluído por: Bia Souza (seg 05:12)");
+    expect(l).toBe("Cabeçalho: Ana (diurno, dom 14:32) · Assinado e concluído por: Bia Souza (noturno, seg 05:12)");
+    expect(linhaPlantoes({ doisPlantoes: true, liderNoturno: "Bia", cargaTotalSeg: 76200, plantoes: [] })).toContain("Carga total do teste: 21h10");
     expect(linhaPlantoes({ doisPlantoes: true, signature: "Bia" })).toMatch(/Diurno: sem registro/);
   });
+});
+
+test("carga total: do início do cabeçalho no domingo até o envio na segunda, sem teto de 12h", () => {
+  expect(cargaTotalSeg({ date: DOM, start: "08:10" }, null, em("2026-12-14T05:20:00"))).toBe(76200);
+  expect(fmtCarga(76200)).toBe("21h10");
+  expect(cargaTotalSeg({ date: DOM }, em("2026-12-13T09:00:00").getTime(), em("2026-12-14T05:00:00"))).toBe(72000);
+  expect(cargaTotalSeg({ date: DOM, start: "08:00" }, null, em("2026-12-16T09:00:00"))).toBeNull();
 });

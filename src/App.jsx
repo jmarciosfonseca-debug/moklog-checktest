@@ -197,7 +197,7 @@ import { testesDoHistorico } from "./avisos/testeSemanal";
 import MapaDiarioTela from "./mapaDiario/MapaDiarioTela";
 import PainelConclusao from "./testeDoisPlantoes/PainelConclusao";
 import { useLiberacao } from "./testeDoisPlantoes/useLiberacao";
-import { turnoAgora, registrarPlantao, plantaoDe, faltaParaArquivar, metaParaContinuar, arquivoValido, linhaPlantoes, quandoCurto } from "./testeDoisPlantoes/regras";
+import { aplicaRegra as regraDoisPlantoes, cargaTotalSeg, turnoAgora, registrarPlantao, plantaoDe, faltaParaArquivar, metaParaContinuar, arquivoValido, linhaPlantoes, quandoCurto } from "./testeDoisPlantoes/regras";
 import { arquivarNoServidor, lerArquivo, apagarArquivo } from "./testeDoisPlantoes/dados";
 import { setDoc } from "./fireGuard";
 import { loadFollowups, addFollowup, canonicalFollowupKey, FOLLOWUP_STATUS, statusInfo, excluirEntrada, editarEntrada, concluirFollowup } from "./followups";
@@ -3797,6 +3797,7 @@ export default function App(){
   },[]);
   const [sigError,setSigError]=useState(false);
   const [showConfirmModal,setShowConfirmModal]=useState(false);
+  const [avisoLiberacao,setAvisoLiberacao]=useState(""); // teste de domingo: mensagem ao tocar em Concluir antes de liberar
   const [showMonthlyPrompt,setShowMonthlyPrompt]=useState(false);
   const [draft,setDraft]=useState(null);
   const [avisoFotosRascunho,setAvisoFotosRascunho]=useState(0); // Bug 4: nº de fotos a reanexar
@@ -4263,7 +4264,7 @@ export default function App(){
   const missingFields = () => {
     const missing = [];
     if(!meta.date) missing.push("Data");
-    if(!meta.start||!meta.end) missing.push("Horário de início e término");
+    if(!meta.start||(!meta.end&&!regraDoisPlantoes(project.id,meta.date))) missing.push(regraDoisPlantoes(project.id,meta.date)?"Horário de início":"Horário de início e término");
     if(!meta.leader||meta.leader.trim()==="") missing.push("Nome do líder VSPP");
     if(!meta.cco||meta.cco.trim()==="") missing.push("Nome da Central (CCO)");
     if(meta.mokedContact){
@@ -4328,7 +4329,8 @@ export default function App(){
 
   const finalize=()=>{
     const missing = missingFields();
-    if(!sitConclusao.pode) return;
+    if(!sitConclusao.pode){ setAvisoLiberacao(sitConclusao.passos.filter(p=>p.trava&&!p.ok).map(p=>`${p.rotulo}: ${p.detalhe}`).join(" · ")); return; }
+    setAvisoLiberacao("");
     if(missing.length>0){
       setSigError(true);
       window.scrollTo(0,document.body.scrollHeight);
@@ -4350,12 +4352,15 @@ export default function App(){
     let tempoPreenchimento = null;
     if(_ini!=null && _fim!=null){ let d = _fim - _ini; if(d < 0) d += 1440; tempoPreenchimento = d*60; }
     else if(formTimerRef.current){ const sg = Math.floor((Date.now()-formTimerRef.current)/1000); tempoPreenchimento = sg <= 43200 ? sg : null; }
+    // Teste de domingo (4 mãos): a carga é do início (diurno) até o envio (noturno, segunda), sem o teto de 12h.
+    const carga = sitConclusao.aplica ? cargaTotalSeg(meta, formTimerRef.current) : null;
+    if(carga!=null) tempoPreenchimento = carga;
     const metaComTempo = {
       ...meta,
       formAberturaAuto: formTimerRef.current ? new Date(formTimerRef.current).toISOString() : null,
       formEnvioAuto: new Date().toISOString(),
       tempoPreenchimentoSeg: tempoPreenchimento,
-      ...(sitConclusao.aplica?{doisPlantoes:true,...(sitConclusao.porGerencial?{concluidoForaDaRegra:sitConclusao.faltam}:{})}:{}),
+      ...(sitConclusao.aplica?{doisPlantoes:true,end:meta.end||new Date().toTimeString().slice(0,5),liderNoturno:meta.signature,...(carga!=null?{cargaTotalSeg:carga}:{}),...(sitConclusao.porGerencial?{concluidoForaDaRegra:sitConclusao.faltam}:{})}:{}),
     };
     saveReport(state, metaComTempo).finally(()=>{ savingRef.current = false; });
     setMeta(metaComTempo);
@@ -4561,7 +4566,7 @@ export default function App(){
         <div style={{position:"fixed",top:0,left:0,right:0,bottom:0,background:"rgba(0,0,0,0.75)",zIndex:9999,display:"flex",alignItems:"center",justifyContent:"center",padding:16}}>
           <div style={{background:dark?"#060c18":"#fff",border:"2px solid #f59e0b66",borderRadius:16,padding:"26px 22px",maxWidth:360,width:"100%"}}>
             <div style={{fontSize:28,textAlign:"center",marginBottom:10}}><Ico n="alerta"/></div>
-            <div style={{fontSize:15,fontWeight:800,color:dark?"#f1f5f9":"#1e293b",textAlign:"center",marginBottom:10}}>Atenção Líder!</div>
+            <div style={{fontSize:15,fontWeight:800,color:dark?"#f1f5f9":"#1e293b",textAlign:"center",marginBottom:10}}>{sitConclusao.aplica?"Tem certeza? Tudo revisado?":"Atenção Líder!"}</div>
             <div style={{fontSize:13,color:dark?"#94a3b8":"#64748b",lineHeight:1.65,marginBottom:20,textAlign:"center"}}>
               Por favor, revise todo o relatório antes de enviar. Verifique se os textos explicativos estão corretos e se você inseriu a <strong style={{color:dark?"#f1f5f9":"#1e293b"}}>data inicial de todas as ocorrências</strong> e dispositivos inoperantes/parciais.
             </div>
@@ -4715,17 +4720,18 @@ export default function App(){
         {state&&(
           <div style={{...S.metaCard,marginTop:8,border:sigError?"1px solid #ef4444":"1px solid #0f172a"}}>
             <div style={{fontSize:11,color:sigError?"#ef4444":"#f59e0b",fontWeight:800,textTransform:"uppercase",letterSpacing:.8,marginBottom:8}}>
-              <Ico n="editar"/> Assinatura {sigError&&"— obrigatoria para finalizar"}
+              <Ico n="editar"/> {sitConclusao.aplica?"Assinatura do líder noturno — quem conclui":"Assinatura"} {sigError&&"— obrigatoria para finalizar"}
             </div>
             <label htmlFor="campo-assinatura" style={{position:"absolute",width:1,height:1,overflow:"hidden"}}>Assinatura do líder</label>
             <input id="campo-assinatura" placeholder="Digite seu nome completo para assinar..." value={meta.signature||""}
               onChange={e=>{setMeta(m=>({...m,signature:e.target.value}));setSigError(false);}}
               style={{...S.inp,fontSize:13,fontWeight:600}}/>
-            <div style={{fontSize:11,color:"#94a3b8",marginTop:5}}>Obrigatorio para finalizar o relatorio.</div>
+            <div style={{fontSize:11,color:"#94a3b8",marginTop:5}}>{sitConclusao.aplica?"O líder diurno preenche o cabeçalho e salva e arquiva; o líder noturno assina aqui e conclui.":"Obrigatorio para finalizar o relatorio."}</div>
           </div>
         )}
         {state&&(
           <div style={{marginTop:14,display:"flex",gap:8,flexWrap:"wrap"}}>
+            {avisoLiberacao && <div role="alert" data-testid="aviso-liberacao" style={{width:"100%",background:"#1a1000",border:"1px solid #f59e0b",borderRadius:10,padding:"10px 12px",fontSize:13,color:"#fbbf24",fontWeight:700}}>Conclusão liberada a partir de segunda-feira às 05:00. {avisoLiberacao}</div>}
             {missingFields().length>0 && (
               <div role="alert" style={{width:"100%",background:"#1a0202",border:"1px solid #ef444444",borderRadius:10,padding:"10px 14px",marginBottom:4}}>
                 <div style={{fontSize:12,color:"#ef4444",fontWeight:700,marginBottom:4}}><Ico n="alerta"/> Campos obrigatórios não preenchidos:</div>
@@ -4735,8 +4741,8 @@ export default function App(){
               </div>
             )}
             {editingIdx===null&&(sitConclusao.aplica||temAmbulancia(project.id))&&<div style={{width:"100%"}}><PainelConclusao sit={sitConclusao} turno={turnoDoTeste} faltaArquivar={faltaParaArquivar(meta)} onArquivar={salvarEArquivar} arquivando={arquivando} arquivado={arquivoInfo.ok||plantaoDe(meta,turnoDoTeste)} erro={arquivoInfo.erro} dark={dark}/></div>}
-            <button onClick={finalize} disabled={!canFinalize} data-testid="btn-concluir"
-              style={{...S.primaryBtn,flex:2,fontSize:14,opacity:canFinalize?1:0.45,cursor:canFinalize?"pointer":"not-allowed"}}>
+            <button onClick={finalize} disabled={!canFinalize&&!(sitConclusao.aplica&&!sitConclusao.pode)} data-testid="btn-concluir"
+              style={{...S.primaryBtn,flex:2,fontSize:14,opacity:canFinalize?1:0.45,cursor:canFinalize||sitConclusao.aplica?"pointer":"not-allowed"}}>
               {editingIdx!==null?<><Ico n="check"/>{" Salvar Alterações"}</>:sitConclusao.aplica?<><Ico n="check"/>{sitConclusao.liberado?" Concluir e enviar":sitConclusao.porGerencial?" Concluir e enviar (gerencial)":" Concluir e enviar — aguardando liberação"}</>:<><Ico n="check"/>{" Finalizar e Gerar Relatório"}</>}
             </button>
             <button onClick={()=>{if(editingIdx!==null){setEditingIdx(null);setScreen("dashboard");}else{setScreen(project?.id==="P260A"?"p260a_home":"home");}}} style={{...S.secBtn,flex:1,fontSize:14}}>Cancelar</button>
