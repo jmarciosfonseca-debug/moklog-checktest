@@ -8,6 +8,7 @@ import { setDoc } from "./fireGuard";
 import { montarConsolidadoVSPP } from "./relatorios/rondaVsppConsolidado";
 import { abrirParaImpressao } from "./relatorios/padraoMoked";
 import PlantaoDoMapa, { usePlantaoDoMapa } from "./mapaDiario/PlantaoDoMapa";
+import { htmlComTituloPadrao } from "./nomeArquivo";
 
 const firebaseConfig = {
   apiKey: "AIzaSyDLMwBqccgWDk7VFQdLYKuLNXWtkNn5WGA",
@@ -178,7 +179,7 @@ ${historico.length?`<div class="section" style="margin-top:12px">
   <div style="margin-top:3px">${project.id} — Golgi Cajamar · ${fmtDate(reg.data)}</div>
 </div></body></html>`;
 
-  const blob=new Blob([html],{type:"text/html"});
+  const blob=new Blob([htmlComTituloPadrao(html)],{type:"text/html"});
   const url=URL.createObjectURL(blob);
   const a=document.createElement("a");
   a.href=url; a.download=`ronda_vspp_P601_${reg.data||"sem-data"}.html`;

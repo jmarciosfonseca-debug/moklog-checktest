@@ -26,6 +26,7 @@ import { getAccess, grantSession } from "./session";
 import { padronizarNome, listaSugestoes } from "./nomes";
 import PlantaoDoMapa, { usePlantaoDoMapa } from "./mapaDiario/PlantaoDoMapa";
 import { somarDias } from "./mapaDiario/regras";
+import { htmlComTituloPadrao } from "./nomeArquivo";
 
 
 
@@ -405,7 +406,7 @@ ${statsRows ? `
 </div>
 </body></html>`;
 
-  const blob = new Blob([html],{type:"text/html"});
+  const blob = new Blob([htmlComTituloPadrao(html)],{type:"text/html"});
   const url = URL.createObjectURL(blob);
   const a = document.createElement("a");
   a.href=url;

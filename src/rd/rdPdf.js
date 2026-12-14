@@ -1,6 +1,7 @@
 import { LOGO_MOKED_30 } from "../fvLogo";
 import { kmDoTrecho, dedicacoes, minutosFmt, totaisDoDia, horaDe, brl, kmFmt, dataBR, rotuloDestino, ehRetroativo, seloRetro } from "./rdCalc";
 import { linkMapa, marcoComLocal } from "./rdGeo";
+import { htmlComTituloPadrao } from "../nomeArquivo";
 
 const esc = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const hhmm = (m) => esc(horaDe(m));
@@ -89,5 +90,5 @@ export function htmlRd(dia, memoria, consultor, fotos = {}) {
 export function imprimirRd(dia, memoria, consultor, fotos = {}) {
   const win = window.open("", "_blank");
   if (!win) throw new Error("Permita a abertura da janela do relatório.");
-  win.document.open(); win.document.write(htmlRd(dia, memoria, consultor, fotos)); win.document.close();
+  win.document.open(); win.document.write(htmlComTituloPadrao(htmlRd(dia, memoria, consultor, fotos))); win.document.close();
 }

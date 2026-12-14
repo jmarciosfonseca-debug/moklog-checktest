@@ -10,6 +10,7 @@ import { getFirestore, doc, getDoc } from "firebase/firestore";
 import { setDoc } from "./fireGuard";
 import { analisarMarcos, minutosEntre, textoDuracao, perguntaVirada } from "./acessoHorarios";
 import { waUrl } from "./whatsLink";
+import { htmlComTituloPadrao } from "./nomeArquivo";
 
 const firebaseConfig = {
   apiKey: "AIzaSyDLMwBqccgWDk7VFQdLYKuLNXWtkNn5WGA",
@@ -120,7 +121,7 @@ ${LOGO_FAIXA_HTML}
 <div class="footer">Moked CheckTest © Moked Consulting Security · Controle de Acesso ${projectId}</div>
 </body>
 </html>`;
-  const blob = new Blob([html], {type:"text/html"});
+  const blob = new Blob([htmlComTituloPadrao(html)], {type:"text/html"});
   const url = URL.createObjectURL(blob);
   const a = document.createElement("a");
   a.href = url;
@@ -190,7 +191,7 @@ ${LOGO_FAIXA_HTML}
 </body>
 </html>`;
 
-  const blob = new Blob([html], {type:"text/html"});
+  const blob = new Blob([htmlComTituloPadrao(html)], {type:"text/html"});
   const url = URL.createObjectURL(blob);
   const a = document.createElement("a");
   a.href = url;

@@ -3,6 +3,7 @@ const esc=v=>String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&
 const pct=v=>v==null?"—":Number(v).toLocaleString("pt-BR",{minimumFractionDigits:1,maximumFractionDigits:1})+"%";
 import { montarLaudoSemanal } from "../relatorios/laudoSemanal";
 import { escHTML } from "../relatorios/padraoMoked";
+import { htmlComTituloPadrao } from "../nomeArquivo";
 const { singleComoProjeto } = require("./singleAdaptador");
 const codigoDoSingle = (single = {}) => { const limpo = (t) => String(t || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toUpperCase().replace(/[^A-Z0-9]/g, ""); return limpo(single.codigo).slice(0, 12) || limpo(single.nome).slice(0, 12) || "SG" + limpo(single.id).slice(-4); };
 
@@ -25,13 +26,13 @@ export function htmlSingle(projeto, inspecao, anterior, { hoje = new Date() } = 
 export function imprimirSingle(p,i,a){
  const win=window.open("","_blank");
  if(!win)throw new Error("Permita a abertura da janela do relatório.");
- win.document.open();win.document.write(htmlSingle(p,i,a));win.document.close();
+ win.document.open();win.document.write(htmlComTituloPadrao(htmlSingle(p,i,a)));win.document.close();
 }
 
 export function baixarHtmlSingle(p,i,a){
  const html=htmlSingle(p,i,a);
  const nome=String(p.nome||"single").normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/[^a-zA-Z0-9]+/g,"-").replace(/^-|-$/g,"").slice(0,40)||"single";
- const url=URL.createObjectURL(new Blob([html],{type:"text/html;charset=utf-8"}));
+ const url=URL.createObjectURL(new Blob([htmlComTituloPadrao(html)],{type:"text/html;charset=utf-8"}));
  const el=document.createElement("a");el.href=url;el.download="Relatorio-Single-"+nome+"-"+String(i.data||"").slice(0,10)+".html";
  document.body.appendChild(el);el.click();el.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);
 }

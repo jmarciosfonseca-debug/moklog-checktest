@@ -16,6 +16,7 @@ import { indiceReincidencia } from "./relatorios/reincidencia";
 import { relatorioAnterior } from "./relatorios/laudoEvolucao";
 import { montarComparativoGrupo } from "./relatorios/comparativoGrupo";
 import { abrirParaImpressao } from "./relatorios/padraoMoked";
+import { htmlComTituloPadrao } from "./nomeArquivo";
 
 const THEMES = {
   "P601": {
@@ -358,7 +359,7 @@ ${resolvidas.length ? `<section class="bloco"><div class="h2">Resolvidas no per√
 export function generateConsolidatedPDF(project, reports, opts = {}) {
   if (!project || !reports?.length) return;
   const { html } = montarConsolidado(project, reports, opts);
-  const blob = new Blob([html], { type: "text/html" });
+  const blob = new Blob([htmlComTituloPadrao(html)], { type: "text/html" });
   const url = URL.createObjectURL(blob);
   const a = document.createElement("a");
   a.href = url; a.download = `consolidado_${project.id}_${reports.length}semanas${opts.interno ? "_interno" : ""}.html`;

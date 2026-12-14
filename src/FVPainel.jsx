@@ -15,6 +15,7 @@ import {
   PLANO_TIPOS, PLANO_ROTULO, CATEGORIAS, serieMensal, saldoHistorico, projecao, totalReservas,
   resumoPeriodo, valorLanc, efeito, rotuloMes, mesDe, somaMes, novoIdPlano, recorrentesAtivos,
 } from "./fvPlano";
+import { htmlComTituloPadrao } from "./nomeArquivo";
 
 const brl = n => (typeof n === "number" && Number.isFinite(n)) ? n.toLocaleString("pt-BR", { style:"currency", currency:"BRL" }) : "—";
 const brlK = n => (typeof n === "number" && Number.isFinite(n)) ? `${(n / 1000).toLocaleString("pt-BR", { maximumFractionDigits:1 })}k` : "";
@@ -168,9 +169,9 @@ ${svgLinha(real, proj.serie, 760, 190)}
 <div class="ft"><b>Como ler.</b> Saldo atual: valor registrado na plataforma Gestão FV (somente leitura). Reservas: valores separados para compromissos futuros (ex.: Cesta de Natal), descontados do disponível. Gastos fixos: VT, assistência médica e despesas recorrentes cadastradas. Lançamentos de planejamento: previsões da gerência; ao serem efetivados no FV, são marcados como "Realizado" e deixam de contar. Projeção: estimativa interna, não substitui o extrato oficial.<br/>MOKED Security Consulting · Fundada em 1995 · Documento de planejamento interno.</div>
 </body></html>`;
   const report = window.open("", "_blank");
-  if (report) { report.document.open(); report.document.write(html); report.document.close(); return; }
+  if (report) { report.document.open(); report.document.write(htmlComTituloPadrao(html)); report.document.close(); return; }
   // Se o navegador bloquear a aba, preserve o relatório completo para abrir e imprimir.
-  const blob = new Blob([html], { type:"text/html" });
+  const blob = new Blob([htmlComTituloPadrao(html)], { type:"text/html" });
   const url = URL.createObjectURL(blob);
   const a = document.createElement("a"); a.href = url; a.download = `GestaoFV_${pid}_${mesDe(new Date())}.html`; a.click();
   setTimeout(() => URL.revokeObjectURL(url), 4000);

@@ -9,6 +9,7 @@
 import { LOGO_MOKED_30 } from "../fvLogo";
 import { kmDoTrecho, rotuloDestino, listarDestinos, brl, kmFmt, dataBR, ehRetroativo } from "./rdCalc";
 import { CSS_BARRA_PDF, barraPdf } from "./rdPdf";
+import { htmlComTituloPadrao } from "../nomeArquivo";
 
 const num = (v) => { const n = Number(String(v ?? "").replace(",", ".")); return Number.isFinite(n) ? n : 0; };
 const horas1 = (h) => (Math.round(h * 10) / 10).toLocaleString("pt-BR", { minimumFractionDigits: 1, maximumFractionDigits: 1 }) + " h";
@@ -187,5 +188,5 @@ export function imprimirConsolidado(dias, memoria, consultor) {
   const c = consolidarPeriodo(dias, memoria);
   const win = window.open("", "_blank");
   if (!win) throw new Error("Permita a abertura da janela do relatório.");
-  win.document.open(); win.document.write(htmlConsolidado(c, memoria, consultor)); win.document.close();
+  win.document.open(); win.document.write(htmlComTituloPadrao(htmlConsolidado(c, memoria, consultor))); win.document.close();
 }

@@ -21,6 +21,7 @@ const fbApp = getApps().length ? getApps()[0] : initializeApp(firebaseConfig);
 const db = getFirestore(fbApp);
 
 import { getAccess, grantSession, clearSession } from "./session";
+import { htmlComTituloPadrao } from "./nomeArquivo";
 
 
 
@@ -207,7 +208,7 @@ ${LOGO_FAIXA_HTML}
 <div class="footer">Moked CheckTest © Moked Consulting Security · ${project.id} · ${hoje}</div>
 </body></html>`;
 
-  const blob = new Blob([html],{type:"text/html"});
+  const blob = new Blob([htmlComTituloPadrao(html)],{type:"text/html"});
   const url = URL.createObjectURL(blob);
   const a = document.createElement("a");
   a.href=url; a.download=`info_${project.id}_${new Date().toLocaleDateString("sv-SE")}.html`;
