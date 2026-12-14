@@ -1,5 +1,5 @@
 # Migração dos dados
 
-1. **Exportar (Moked):** no CheckTest, Registros → "Exportar tudo para o OLAM". Baixa um JSON por coleção + `_indice.json`. Coloque todos na pasta `export/` ao lado deste arquivo. Alternativa por terminal: `exportar-firestore.mjs` (precisa da chave de serviço do Firebase).
-2. **Importar (OLAM):** `SUPABASE_URL=... SUPABASE_SERVICE_ROLE_KEY=... node importar-supabase.mjs ./export`. Idempotente; termina com a conferência por coleção.
-3. **Conferir:** as contagens do importador têm de bater com `_indice.json` (`documentosComSub`).
+1. **Exportar (Moked):** feito em 14/12/2026. O arquivo `checktest-export-completo-2026-12-14.json.gz` (≈ 346 MB descompactado; 45 coleções, 7.476 documentos, todas as subcoleções) acompanha o pacote. Formato: `{schema, exportadoEm, colecoes: {nome: {documentosRaiz, documentosComSub}}, dados: {nome: [{caminho, colecao, projeto, dados}]}}`. A coleção `auth_tentativas` (log de tentativas de login) ficou de fora de propósito. Para repetir a exportação na data de virada: CheckTest → Registros → "Exportar tudo para o OLAM".
+2. **Importar (OLAM):** `SUPABASE_URL=... SUPABASE_SERVICE_ROLE_KEY=... node importar-supabase.mjs ./checktest-export-completo-2026-12-14.json.gz`. Aceita também uma pasta `export/` com um JSON por coleção. Idempotente; termina com a conferência por coleção.
+3. **Conferir:** as contagens do importador têm de bater com `colecoes.*.documentosComSub` do próprio arquivo. Referência: equipes 2.352 · rondas_plantoes 2.834 · fv 1.405 · bolsao_inquilinos 216 · ambulancias 76.
