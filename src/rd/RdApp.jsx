@@ -18,6 +18,7 @@ import { imprimirRd } from "./rdPdf";
 import { imprimirConsolidado, consolidarPeriodo } from "./rdConsolidado";
 import { ciclo, cicloDaData, ehUltimoDiaDoCiclo, mesesDoAno, nomeMes, ANOS_PASTA, csvDoCiclo, csvDetalhado, resumoCiclo } from "./rdCiclo";
 import { comprimirFoto, novoIdFoto } from "./rdFoto";
+import { equipeParaRd } from "./rdEquipe";
 import {
   listarDestinos, atalhosDePeriodo, gruposDeDestino, grupoDoDestino, rotuloDestino, normalizarCodigoNovo, novoIdTrecho, hojeISO, dataBR,
   trechoAberto, ultimoFechado, origemAtual, herdarKmInicial, kmDoTrecho, projetarKmFinal,
@@ -319,6 +320,12 @@ export default function RdApp({ auth, onBack, dark = true, criarMarcoFn = criarM
     const marcarToggle = (tag, rotulo, ligada) => {
       const sem = (t.atividades || []).filter((a) => a.tag !== tag);
       mudarTrecho(t.id, { atividades: ligada ? [...sem, { tag, texto: rotulo, status: null }] : sem });
+      // 14/12/2026: "Contato com a equipe" puxa o Mapa de Equipe do plantão em campo nesta hora.
+      if (ligada && tag === "equipe" && !retro) equipeParaRd(t.destino, new Date()).then((txt) => {
+        if (!txt) return;
+        // só preenche se a caixa ainda estiver vazia (não apaga o que ele já digitou)
+        setDia((d) => ({ ...d, trechos: d.trechos.map((x) => (x.id !== t.id ? x : { ...x, atividades: (x.atividades || []).map((a) => (a.tag === tag && a.texto === rotulo ? { ...a, texto: `${rotulo} — ${txt}` } : a)) })) }));
+      }).catch(() => {});
     };
     const mudarObsToggle = (tag, rotulo, obs) => {
       mudarTrecho(t.id, { atividades: (t.atividades || []).map((a) => (a.tag === tag ? { ...a, texto: obs ? `${rotulo} — ${obs}` : rotulo } : a)) });
