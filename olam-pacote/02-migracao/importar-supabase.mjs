@@ -5,6 +5,7 @@
 //   1. Rode 01-supabase/schema.sql no projeto Supabase.
 //   2. npm i @supabase/supabase-js
 //   3. SUPABASE_URL=https://xxxx.supabase.co SUPABASE_SERVICE_ROLE_KEY=... node importar-supabase.mjs ./export
+//      ou: node importar-supabase.mjs ./checktest-export-completo.json (arquivo único gerado pela Moked)
 //      (service_role ignora o RLS; nunca exponha essa chave no front-end)
 //   4. Rode de novo quando quiser: é idempotente (upsert por caminho).
 // Ao final imprime a conferência: documentos por coleção no arquivo e no banco. Os números têm de bater.
@@ -16,10 +17,18 @@ const pasta = process.argv[2] || "./export";
 const supabase = createClient(process.env.SUPABASE_URL, process.env.SUPABASE_SERVICE_ROLE_KEY, { auth: { persistSession: false } });
 const LOTE = 200;
 
-const arquivos = readdirSync(pasta).filter((f) => f.endsWith(".json") && !f.startsWith("_"));
+// Aceita a pasta ./export (um JSON por coleção) OU um arquivo único checktest-export-completo.json
+// ({ schema, exportadoEm, colecoes: {nome: {documentosRaiz, documentosComSub}}, dados: {nome: [docs]} }).
+import { statSync } from "node:fs";
+const fontes = [];
+if (statSync(pasta).isFile()) {
+  const unico = JSON.parse(readFileSync(pasta, "utf8"));
+  for (const [nome, docs] of Object.entries(unico.dados || {})) fontes.push([`${nome}.json`, docs]);
+} else {
+  for (const f of readdirSync(pasta).filter((f) => f.endsWith(".json") && !f.startsWith("_"))) fontes.push([f, JSON.parse(readFileSync(join(pasta, f), "utf8"))]);
+}
 const esperado = {};
-for (const f of arquivos) {
-  const linhas = JSON.parse(readFileSync(join(pasta, f), "utf8"));
+for (const [f, linhas] of fontes) {
   for (const l of linhas) esperado[l.colecao] = (esperado[l.colecao] || 0) + 1;
   for (let i = 0; i < linhas.length; i += LOTE) {
     const lote = linhas.slice(i, i + LOTE).map((l) => ({ caminho: l.caminho, colecao: l.colecao, projeto: l.projeto, dados: l.dados ?? {} }));

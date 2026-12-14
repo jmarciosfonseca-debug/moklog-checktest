@@ -41,15 +41,25 @@ module.exports = async (req, res) => {
       const raizes = (await db.listCollections()).map((c) => c.id).sort();
       return res.status(200).json({ ok: true, exportadoEm: new Date().toISOString(), colecoes: raizes });
     }
-    if (!/^[A-Za-z0-9_]+$/.test(colecao)) return res.status(400).json({ ok: false, erro: 'Coleção inválida' });
+    // Aceita caminho de subcoleção (equipes/P601/mapas) para paginar coleções grandes por dentro.
+    if (!/^[A-Za-z0-9_-]+(\/[A-Za-z0-9_.-]+\/[A-Za-z0-9_-]+)*$/.test(colecao)) return res.status(400).json({ ok: false, erro: 'Coleção inválida' });
     const cursor = typeof req.query.cursor === 'string' && req.query.cursor ? req.query.cursor : null;
+    const lote = Math.max(1, Math.min(LOTE, parseInt(req.query.lote, 10) || LOTE));
+    const semSub = req.query.semSub === '1';       // só os documentos desta coleção, sem descer nas subcoleções
     const todos = (await db.collection(colecao).listDocuments()).sort((a, b) => a.id.localeCompare(b.id));
     const inicio = cursor ? todos.findIndex((d) => d.id === cursor) + 1 : 0;
-    const pagina = todos.slice(inicio, inicio + LOTE);
+    const pagina = todos.slice(inicio, inicio + lote);
     const saida = [];
-    for (const d of pagina) await lerDoc(d, saida);
+    const subcolecoes = new Set();
+    for (const d of pagina) {
+      if (semSub) {
+        const snap = await d.get(); const segs = d.path.split('/');
+        if (snap.exists) saida.push({ caminho: d.path, colecao: segs.slice(0, -1).join('/'), projeto: segs[1] || null, dados: plano(snap.data()) });
+        for (const sub of await d.listCollections()) subcolecoes.add(sub.path);
+      } else await lerDoc(d, saida);
+    }
     const ultimo = pagina.length ? pagina[pagina.length - 1].id : null;
-    return res.status(200).json({ ok: true, colecao, total: todos.length, documentos: saida, proximoCursor: inicio + LOTE < todos.length ? ultimo : null });
+    return res.status(200).json({ ok: true, colecao, total: todos.length, documentos: saida, subcolecoes: [...subcolecoes], proximoCursor: inicio + lote < todos.length ? ultimo : null });
   } catch (e) {
     console.error('exportar-olam', e);
     return res.status(500).json({ ok: false, erro: 'Falha ao exportar: ' + (e.message || e.code || 'erro') });
