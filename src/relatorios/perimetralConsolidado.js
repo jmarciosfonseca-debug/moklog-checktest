@@ -240,3 +240,68 @@ export function gerarConsolidadoPerimetralHTML({ testes, project, pcfg, escopo =
     corpo: `${CSS}${resumo}${matriz}${obsHTML}${rondasHTML}<div class="mk-fecho">${fim}</div>`,
   });
 }
+
+// ── Teste Perimetral avulso (Marcio, 14/12/2026): mesmo padrão do consolidado — logo, cores, cabeçalho Moked,
+// indicadores, mapa com marcadores e a frequência histórica no mesmo gráfico de barras. A4 paisagem.
+const COR_STATUS = { ok: '#15803D', parcial: '#D97706', inop: '#DC2626', sem: '#6B7280' };
+const ROTULO_STATUS = { ok: 'OK', parcial: 'Parcial', inop: 'Inoperante', sem: 'Sem registro' };
+const CSS_SINGLE = `<style>
+.pt-tab{width:100%;border-collapse:collapse;font-size:8.4pt}.pt-tab th{font-size:7.4pt;text-transform:uppercase;color:#6B7280;border-bottom:1.5px solid #111827;padding:3px 4px;text-align:left}
+.pt-tab td{border-bottom:1px solid #EEF0F3;padding:3px 4px;vertical-align:top}.pt-tab tr{break-inside:avoid}
+.pt-st{display:inline-block;font-size:7.4pt;font-weight:700;padding:1px 6px;border-radius:3px;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+.pt-st-ok{color:#6B7280}.pt-st-parcial{background:#FEF3C7;color:#92400E}.pt-st-inop{background:#FEE2E2;color:#991B1B}.pt-st-sem{background:#F3F4F6;color:#6B7280}
+.pt-eq{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;font-size:8.4pt;margin-bottom:8px}.pt-eq div{border:1px solid #E5E7EB;border-radius:6px;padding:4px 8px}.pt-eq span{display:block;font-size:7pt;color:#6B7280;text-transform:uppercase}
+</style>`;
+
+export function gerarTestePerimetralHTML({ teste, historico = [], project, pcfg, incluirPerim = true, incluirRondas = true, hoje = new Date() }) {
+  const zonas = pcfg?.zonas || [];
+  const nome = pcfg?.clienteNome || project.name || '';
+  const st = Object.fromEntries(zonas.map(z => [z, normalizarStatus(teste.zonas?.[z])]));
+  const cont = { ok: 0, parcial: 0, inop: 0, sem: 0 };
+  zonas.forEach(z => { cont[st[z]]++; });
+  const hora = horaValida(teste);
+  const titulo = 'Teste Perimetral Diário';
+  const numero = `MK-PT-${project.id}-${String(teste.data || '').replace(/-/g, '')}-${(teste.turno || '').slice(0, 1).toUpperCase()}`;
+  const ref = `${dataBR(teste.data)} · ${teste.turno || '—'}${hora ? ` · ${hora}` : ''}`;
+
+  const kpis = `<div class="pe-kpis">
+  <div class="mk-k"><div class="mk-kv">${zonas.length}</div><div class="mk-kl">Zonas avaliadas</div></div>
+  <div class="mk-k"><div class="mk-kv mk-ok">${cont.ok}</div><div class="mk-kl">OK</div></div>
+  <div class="mk-k"><div class="mk-kv mk-wa">${cont.parcial}</div><div class="mk-kl">Parciais</div></div>
+  <div class="mk-k"><div class="mk-kv mk-da">${cont.inop}</div><div class="mk-kl">Inoperantes</div></div>
+  <div class="mk-k"><div class="mk-kv">${cont.sem}</div><div class="mk-kl">Sem registro</div></div>
+  <div class="mk-k"><div class="mk-kv">${(cont.ok + cont.parcial + cont.inop) ? `${num1(cont.ok / (cont.ok + cont.parcial + cont.inop) * 100)}%` : '—'}</div><div class="mk-kl">Taxa OK</div><div class="pe-nota-k">OK ÷ zonas aferidas</div></div>
+</div>
+<div class="pt-eq"><div><span>Realizou o teste</span><b>${escHTML(teste.quemFez || '—')}</b>${teste.consultor ? ' · Consultor Moked' : ''}</div><div><span>Acompanhou (central)</span><b>${escHTML(teste.centralAcompanhou || '—')}</b></div><div><span>Turno / horário</span><b>${escHTML(teste.turno || '—')}${hora ? ` · ${escHTML(hora)}` : ''}</b></div></div>`;
+
+  const marc = zonas.map(z => {
+    const pos = pcfg.zonaPos?.[z]; if (!pos) return '';
+    const cor = COR_STATUS[st[z]];
+    return `<g><circle cx="${pos.x}%" cy="${pos.y}%" r="9" fill="${cor}" fill-opacity="0.25"/><circle cx="${pos.x}%" cy="${pos.y}%" r="4.6" fill="${cor}" stroke="#fff" stroke-width="1.4"/><text x="${pos.x}%" y="${pos.y}%" dy="-9" text-anchor="middle" style="font-size:9.5px;font-weight:700;fill:#fff;paint-order:stroke;stroke:#111827;stroke-width:2.6px;stroke-linejoin:round">${escHTML(`${codigoZona(z)} · ${ROTULO_STATUS[st[z]]}`)}</text></g>`;
+  }).join('');
+  const mapaCard = pcfg?.mapaB64
+    ? `<div class="pe-card"><div class="pe-h2" style="margin-top:0">Mapa perimetral <span class="mk-mu">· resultado deste teste</span></div>
+<div class="pe-map"><img src="${/^data:/.test(pcfg.mapaB64) ? pcfg.mapaB64 : `data:image/jpeg;base64,${pcfg.mapaB64}`}" alt="Mapa ${escHTML(project.id)}"><svg>${marc}</svg></div>
+<div class="pe-leg"><b>●</b> verde = OK · <b>●</b> âmbar = parcial · <b>●</b> vermelho = inoperante · cinza = sem registro.</div></div>`
+    : `<div class="pe-card"><div class="pe-h2" style="margin-top:0">Mapa perimetral</div><div class="mk-mu" style="padding:24px 0;text-align:center">Mapa ainda não cadastrado para este projeto.</div></div>`;
+  const tabela = `<div class="pe-card"><div class="pe-h2" style="margin-top:0">Status das zonas</div><table class="pt-tab"><thead><tr><th style="width:16mm">Zona</th><th style="width:24mm">Status</th><th>Observação</th></tr></thead><tbody>${zonas.map(z => `<tr><td><b>${escHTML(codigoZona(z))}</b></td><td><span class="pt-st pt-st-${st[z]}">${ROTULO_STATUS[st[z]]}</span></td><td>${escHTML(String(teste.zonas?.[z]?.obs || '').trim() || '—')}</td></tr>`).join('')}</tbody></table></div>`;
+
+  const hist = (historico || []).filter(t => t.turno === teste.turno).slice(0, 20);
+  const histHTML = hist.length > 1
+    ? `<div class="pe-card" style="margin-top:8px"><div class="pe-h2" style="margin-top:0">Frequência histórica de resultados adversos <span class="mk-mu">· últimos ${hist.length} testes do turno ${escHTML(teste.turno || '')}</span></div>${graficoZonas(calcularConsolidado(hist, zonas))}</div>` : '';
+
+  const rondas = teste.rondas || [];
+  const rondasHTML = incluirRondas && rondas.length
+    ? `<h2 class="pe-h2">Continuidade da ronda <span class="mk-mu">· ${rondas.length} registro(s)</span></h2><table class="pt-tab"><thead><tr><th style="width:10mm">#</th><th style="width:16mm">Hora</th><th style="width:60mm">Executante</th><th>Observação</th></tr></thead><tbody>${rondas.map((r, i) => `<tr><td>${i + 1}</td><td>${escHTML(r.hora || '—')}</td><td>${escHTML(r.executante || '—')}</td><td>${escHTML(r.obs || '—')}</td></tr>`).join('')}</tbody></table>` : '';
+
+  const fim = `<section class="pe-fim"><div><b>Base dos dados.</b> Registro lançado pela equipe no Moked CheckTest, supervisionado pela Moked Consulting Security.</div><div class="pe-ass"><div class="mk-linha"></div><b>José Fonseca</b> · Consultor de Segurança · Moked Consulting Security · jose.fonseca@moked.com.br</div></section>`;
+  const corpo = incluirPerim ? `${kpis}<div class="pe-duas">${mapaCard}${tabela}</div>${histHTML}${rondasHTML}` : rondasHTML;
+
+  return documentoMoked({
+    project, titulo,
+    subtitulo: `${escHTML(project.id)} · ${escHTML(nome)} · ${escHTML(ref)}`,
+    numero, hoje, fimEmbutido: true,
+    rodape: `${numero} · ${titulo} · ${project.id} · ${ref}`,
+    corpo: `${CSS}${CSS_SINGLE}${corpo}<div class="mk-fecho">${fim}</div>`,
+  }).replace(/<title>[\s\S]*?<\/title>/, `<title>${escHTML(`${titulo} — ${project.id} — ${dataBR(teste.data)} — ${teste.turno || ''}`)}</title>`);
+}
