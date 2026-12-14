@@ -99,5 +99,6 @@ test("gerencial pode registrar Teste do consultor (Moked) no perimetral", () => 
   const src = require("fs").readFileSync(require("path").join(__dirname, "Perimetral.jsx"), "utf8");
   expect(src).toMatch(/Teste do consultor \(Moked\)/);
   expect(src).toMatch(/\["Marcio Fonseca","Christian Lopes"\]/);
-  expect(src).toMatch(/teste\.consultor\?" · <b>Consultor Moked<\/b>":""/);
+  const pdf = require("fs").readFileSync(require("path").join(__dirname, "relatorios/perimetralConsolidado.js"), "utf8");
+  expect(pdf).toMatch(/teste\.consultor \? ' · Consultor Moked' : ''/);
 });
