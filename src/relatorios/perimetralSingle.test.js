@@ -8,6 +8,6 @@ test("teste avulso no padrão Moked", () => {
   const html = gerarTestePerimetralHTML({ teste: t, historico: [t, mk("2026-12-13", "Zona 5"), mk("2026-12-12", "Zona 7")], project: { id: "P311A", name: "Mega CL Curitiba" }, pcfg });
   expect(html).toContain("Teste Perimetral Diário");
   expect(html).toContain("Inoperante");
-  expect(html).toContain("Frequência histórica");
+  expect(html).not.toContain("Frequência histórica");
   
 });

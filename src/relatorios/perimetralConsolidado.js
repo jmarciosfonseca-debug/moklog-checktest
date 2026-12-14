@@ -251,6 +251,7 @@ const CSS_SINGLE = `<style>
 .pt-st{display:inline-block;font-size:7.4pt;font-weight:700;padding:1px 6px;border-radius:3px;-webkit-print-color-adjust:exact;print-color-adjust:exact}
 .pt-st-ok{color:#6B7280}.pt-st-parcial{background:#FEF3C7;color:#92400E}.pt-st-inop{background:#FEE2E2;color:#991B1B}.pt-st-sem{background:#F3F4F6;color:#6B7280}
 .pt-eq{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;font-size:8.4pt;margin-bottom:8px}.pt-eq div{border:1px solid #E5E7EB;border-radius:6px;padding:4px 8px}.pt-eq span{display:block;font-size:7pt;color:#6B7280;text-transform:uppercase}
+.pt-um .pe-map img{max-height:88mm}.pt-um .pe-fim{margin-top:4px}
 </style>`;
 
 export function gerarTestePerimetralHTML({ teste, historico = [], project, pcfg, incluirPerim = true, incluirRondas = true, hoje = new Date() }) {
@@ -286,22 +287,19 @@ export function gerarTestePerimetralHTML({ teste, historico = [], project, pcfg,
     : `<div class="pe-card"><div class="pe-h2" style="margin-top:0">Mapa perimetral</div><div class="mk-mu" style="padding:24px 0;text-align:center">Mapa ainda não cadastrado para este projeto.</div></div>`;
   const tabela = `<div class="pe-card"><div class="pe-h2" style="margin-top:0">Status das zonas</div><table class="pt-tab"><thead><tr><th style="width:16mm">Zona</th><th style="width:24mm">Status</th><th>Observação</th></tr></thead><tbody>${zonas.map(z => `<tr><td><b>${escHTML(codigoZona(z))}</b></td><td><span class="pt-st pt-st-${st[z]}">${ROTULO_STATUS[st[z]]}</span></td><td>${escHTML(String(teste.zonas?.[z]?.obs || '').trim() || '—')}</td></tr>`).join('')}</tbody></table></div>`;
 
-  const hist = (historico || []).filter(t => t.turno === teste.turno).slice(0, 20);
-  const histHTML = hist.length > 1
-    ? `<div class="pe-card" style="margin-top:8px"><div class="pe-h2" style="margin-top:0">Frequência histórica de resultados adversos <span class="mk-mu">· últimos ${hist.length} testes do turno ${escHTML(teste.turno || '')}</span></div>${graficoZonas(calcularConsolidado(hist, zonas))}</div>` : '';
-
+  // Só o dia do teste (Marcio, 14/12/2026): sem histórico nem frequência de outros testes; cabe em 1 página.
   const rondas = teste.rondas || [];
   const rondasHTML = incluirRondas && rondas.length
     ? `<h2 class="pe-h2">Continuidade da ronda <span class="mk-mu">· ${rondas.length} registro(s)</span></h2><table class="pt-tab"><thead><tr><th style="width:10mm">#</th><th style="width:16mm">Hora</th><th style="width:60mm">Executante</th><th>Observação</th></tr></thead><tbody>${rondas.map((r, i) => `<tr><td>${i + 1}</td><td>${escHTML(r.hora || '—')}</td><td>${escHTML(r.executante || '—')}</td><td>${escHTML(r.obs || '—')}</td></tr>`).join('')}</tbody></table>` : '';
 
   const fim = `<section class="pe-fim"><div><b>Base dos dados.</b> Registro lançado pela equipe no Moked CheckTest, supervisionado pela Moked Consulting Security.</div><div class="pe-ass"><div class="mk-linha"></div><b>José Fonseca</b> · Consultor de Segurança · Moked Consulting Security · jose.fonseca@moked.com.br</div></section>`;
-  const corpo = incluirPerim ? `${kpis}<div class="pe-duas">${mapaCard}${tabela}</div>${histHTML}${rondasHTML}` : rondasHTML;
+  const corpo = incluirPerim ? `${kpis}<div class="pe-duas">${mapaCard}${tabela}</div>${rondasHTML}` : rondasHTML;
 
   return documentoMoked({
     project, titulo,
     subtitulo: `${escHTML(project.id)} · ${escHTML(nome)} · ${escHTML(ref)}`,
     numero, hoje, fimEmbutido: true,
     rodape: `${numero} · ${titulo} · ${project.id} · ${ref}`,
-    corpo: `${CSS}${CSS_SINGLE}${corpo}<div class="mk-fecho">${fim}</div>`,
+    corpo: `${CSS}${CSS_SINGLE}<div class="pt-um">${corpo}<div class="mk-fecho">${fim}</div></div>`,
   }).replace(/<title>[\s\S]*?<\/title>/, `<title>${escHTML(`${titulo} — ${project.id} — ${dataBR(teste.data)} — ${teste.turno || ''}`)}</title>`);
 }
