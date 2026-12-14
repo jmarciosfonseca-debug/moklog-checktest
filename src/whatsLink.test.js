@@ -1,9 +1,5 @@
 import { waUrl } from "./whatsLink";
-test("android abre o WhatsApp Business com fallback", () => {
-  const u = waUrl("oi%20a", "Mozilla/5.0 (Linux; Android 14)");
-  expect(u.startsWith("intent://send?text=oi%20a#Intent;scheme=whatsapp;package=com.whatsapp.w4b;")).toBe(true);
-  expect(u).toContain("S.browser_fallback_url=https%3A%2F%2Fwa.me%2F%3Ftext%3Doi%2520a");
-});
-test("iPhone/computador seguem no wa.me", () => {
+test("sempre wa.me, em qualquer plataforma (o intent do Business quebrava os emojis)", () => {
+  expect(waUrl("oi%20%F0%9F%93%8B", "Mozilla/5.0 (Linux; Android 14)")).toBe("https://wa.me/?text=oi%20%F0%9F%93%8B");
   expect(waUrl("oi", "Mozilla/5.0 (iPhone)")).toBe("https://wa.me/?text=oi");
 });

@@ -1,12 +1,9 @@
-// WhatsApp Business (Marcio, 14/12/2026): o aparelho corporativo tem dois WhatsApps
-// (particular e Business). No Android o link abre direto o Business (com.whatsapp.w4b);
-// se ele não estiver instalado, o Chrome cai no wa.me normal. iPhone e computador seguem no wa.me.
+// Link de WhatsApp (14/12/2026): wa.me em todas as plataformas.
+// A tentativa de abrir direto o WhatsApp Business no Android (intent://…package=com.whatsapp.w4b) quebrou os emojis
+// do texto (saíam como "�") e foi revertida no mesmo dia. Quem usa dois WhatsApps escolhe o app no seletor do Android.
 export const PACOTE_BUSINESS = "com.whatsapp.w4b";
-const ehAndroid = (ua) => /Android/i.test(ua || (typeof navigator !== "undefined" ? navigator.userAgent : ""));
 
 // textoCodificado: já passado por encodeURIComponent.
-export function waUrl(textoCodificado, ua) {
-  const normal = `https://wa.me/?text=${textoCodificado}`;
-  if (!ehAndroid(ua)) return normal;
-  return `intent://send?text=${textoCodificado}#Intent;scheme=whatsapp;package=${PACOTE_BUSINESS};S.browser_fallback_url=${encodeURIComponent(normal)};end`;
+export function waUrl(textoCodificado) {
+  return `https://wa.me/?text=${textoCodificado}`;
 }
