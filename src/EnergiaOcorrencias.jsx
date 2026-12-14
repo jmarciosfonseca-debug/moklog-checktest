@@ -26,6 +26,7 @@ import { initializeApp, getApps } from "firebase/app";
 import { getFirestore, doc, getDoc } from "firebase/firestore";
 import { setDoc } from "./fireGuard";
 import { getAccess, grantSession } from "./session";
+import { waUrl } from "./whatsLink";
 
 const firebaseConfig = {
   apiKey: "AIzaSyDLMwBqccgWDk7VFQdLYKuLNXWtkNn5WGA",
@@ -175,7 +176,7 @@ function montarMensagemWhats(project, config, ev){
 }
 function abrirWhatsApp(project, config, ev){
   const msg = montarMensagemWhats(project, config, ev);
-  window.open(`https://wa.me/?text=${encodeURIComponent(msg)}`, "_blank");
+  window.open(waUrl(encodeURIComponent(msg)), "_blank");
 }
 
 // Relatório específico da solicitação avulsa de diesel (layout próprio, não

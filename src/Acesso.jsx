@@ -9,6 +9,7 @@ import { initializeApp, getApps } from "firebase/app";
 import { getFirestore, doc, getDoc } from "firebase/firestore";
 import { setDoc } from "./fireGuard";
 import { analisarMarcos, minutosEntre, textoDuracao, perguntaVirada } from "./acessoHorarios";
+import { waUrl } from "./whatsLink";
 
 const firebaseConfig = {
   apiKey: "AIzaSyDLMwBqccgWDk7VFQdLYKuLNXWtkNn5WGA",
@@ -215,7 +216,7 @@ function enviarWhatsApp(r, projectId) {
     (dur?`⏳ Tempo no pátio: ${dur}\n`:"")+
     `\n_Moked CheckTest © Moked Security_`
   );
-  window.open(`https://wa.me/?text=${msg}`, "_blank");
+  window.open(waUrl(msg), "_blank");
 }
 
 

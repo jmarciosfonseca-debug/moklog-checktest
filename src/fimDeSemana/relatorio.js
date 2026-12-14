@@ -3,7 +3,7 @@ import { documentoMoked, escHTML as e } from "../relatorios/padraoMoked";
 import { PLANTOES, ITENS, br, dataDoPlantao, somaDias, conclusao, totalRS } from "./regras";
 
 const cel = (x, item) => { if (!x || (!x.concluidoEm && !x.naoPreenchido)) return '<td class="c" style="color:#94a3b8">…</td>'; if (x.naoPreenchido) return '<td class="c" style="color:#94a3b8">—</td>';
-  return x.itens[item].v === "sim" ? '<td class="c"><span class="mk-b mk-b-da">Sim</span></td>' : '<td class="c" style="color:#16a34a">Não</td>'; };
+  const v = ((x.itens || {})[item] || {}).v; if (item === "supervisao") return v === "sim" ? '<td class="c" style="color:#2563eb;font-weight:700">Sim</td>' : '<td class="c" style="color:#64748b">Não</td>'; return v === "sim" ? '<td class="c"><span class="mk-b mk-b-da">Sim</span></td>' : '<td class="c" style="color:#16a34a">Não</td>'; };
 
 export function montarRelatorioFds(project, resumo, { hoje = new Date() } = {}) {
   const P = resumo.plantoes, seg = somaDias(resumo.sexta, 3);
