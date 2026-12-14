@@ -1,6 +1,7 @@
 // importar-supabase.mjs — carrega os JSON exportados do Firestore na tabela ct_documentos do Supabase.
 //
 // Quem roda: o OLAM.
+//   0. A pasta ./export vem do botão "Exportar tudo para o OLAM" do CheckTest (ou do exportar-firestore.mjs).
 //   1. Rode 01-supabase/schema.sql no projeto Supabase.
 //   2. npm i @supabase/supabase-js
 //   3. SUPABASE_URL=https://xxxx.supabase.co SUPABASE_SERVICE_ROLE_KEY=... node importar-supabase.mjs ./export

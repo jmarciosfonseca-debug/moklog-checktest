@@ -60,10 +60,12 @@ Essa ponte existe para o OLAM entregar valor no primeiro dia sem reescrever 45 m
 
 ## 5. Migração dos dados
 
-1. A Moked roda `02-migracao/exportar-firestore.mjs` com a chave de serviço do Firebase e entrega a pasta `export/` (um JSON por coleção, no formato das colunas de `ct_documentos`). A chave de serviço **não** é entregue.
-2. Você roda `importar-supabase.mjs ./export` com a `service_role key`. Ele é idempotente e termina com a conferência: documentos por coleção no arquivo e no banco têm de bater.
-3. O teste semanal tem exportação própria (`checktest-teste-semanal-AAAA-MM-DD.json`), já descrita no pacote anterior; a conta da nota tem de bater teste a teste.
-4. Fotos e PDFs gerados não estão no banco; só os dados. Dados pessoais (CPF, telefone, foto da equipe; paciente da ambulância; placas do bolsão; RD do consultor) exigem decisão explícita da Moked antes de serem exibidos no OLAM.
+1. A Moked gera a exportação **de dentro do próprio CheckTest**: Registros → "Exportar tudo para o OLAM" (acesso gerencial). O navegador baixa um JSON por coleção (`equipes.json`, `perimetral.json`, …) e um `_indice.json` com as contagens. Esses arquivos vão na pasta `export/` que acompanha este pacote. Formato: cada linha é `{caminho, colecao, projeto, dados}`, as colunas de `ct_documentos`. Subcoleções vêm dentro do arquivo da coleção raiz (ex.: `equipes/P601/mapas/...` está em `equipes.json`).
+2. Você roda `02-migracao/importar-supabase.mjs ./export` com a `service_role key`. Ele é idempotente e termina com a conferência: documentos por coleção no arquivo e no banco têm de bater com o `_indice.json`.
+3. O teste semanal está dentro dessa exportação (coleção `projects` e as demais); a exportação específica do teste semanal entregue em novembro continua válida para a conta da nota, que tem de bater teste a teste.
+4. Fotos e PDFs gerados não estão no banco; só os dados. Dados pessoais (CPF, telefone, foto da equipe; paciente da ambulância; placas do bolsão; RD do consultor) **vêm na exportação** porque o OLAM substitui o CheckTest; restrinja quem os vê (RLS por perfil).
+5. A exportação é uma foto do dia. Combine com a Moked a data de virada: até ela o CheckTest é o oficial; depois a Moked exporta de novo (o importador aceita rodar quantas vezes precisar) e o OLAM passa a ser o oficial.
+6. `02-migracao/exportar-firestore.mjs` é a alternativa por linha de comando, caso a Moked prefira rodar fora do app.
 
 ## 6. Ordem de implantação (pelo uso real)
 
