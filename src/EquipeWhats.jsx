@@ -4,6 +4,7 @@ import {situacaoSolicitacao,enviadoAposAprovacao} from './equipeAprovacao';
 import {mensagemSolicitacoes,mensagemAprovacoesLote,ASSINATURA_APROVADOR} from './equipeSolicitacoes';
 import {envioPendente} from './equipeAprovacao';
 import {gerarPDFAprovacaoLider} from './pdfSolicitacoes';
+import { waUrl } from "./whatsLink";
 
 export function SeloWhats({solic}) {
   const s=solic,st=situacaoSolicitacao(s),pend=s.status==='pendente';
@@ -25,7 +26,7 @@ export function FolhaWhats({solicitacoes,projectNome,colab,grupos,onRegistrar,on
   const evento=useRef(null);
   const destino=useRef(null);
   const msg=grupos?mensagemAprovacoesLote(projectNome,grupos.map(g=>({colabNome:g.colab.nome,solicitacoes:g.solicitacoes}))):mensagemSolicitacoes(projectNome,colab.nome,solicitacoes);
-  const url=`https://wa.me/?text=${encodeURIComponent(msg)}`;
+  const url=waUrl(encodeURIComponent(msg));
   const registrar=async()=>{
     setBusy(true);setErro('');
     try {

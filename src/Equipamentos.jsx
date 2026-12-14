@@ -31,6 +31,7 @@ const db = getFirestore(fbApp);
 
 import { getAccess, grantSession, clearSession } from "./session";
 import { daysSince, DiasAberto } from "./pendencias";
+import { waUrl } from "./whatsLink";
 
 
 
@@ -268,7 +269,7 @@ function enviarWhatsApp(project, tipo, nome, status, justificativa, data) {
     `⏳ Aguardando resolução\n\n` +
     `_Moked CheckTest © Moked Security_`
   );
-  window.open(`https://wa.me/?text=${msg}`, "_blank");
+  window.open(waUrl(msg), "_blank");
 }
 
 

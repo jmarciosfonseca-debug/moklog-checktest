@@ -33,6 +33,7 @@ import {
   getNatureza, getSubtipo, sevLabel, sevCor, montarRascunho, subtipoTemVeiculo,
 } from "./rsCatalogo";
 import { gerarPdfRS, gerarPdfPacoteRS } from "./rsPdf";
+import { waUrl } from "./whatsLink";
 
 const firebaseConfig = {
   apiKey: "AIzaSyDLMwBqccgWDk7VFQdLYKuLNXWtkNn5WGA",
@@ -271,7 +272,7 @@ function enviarRSOutlook(project, r){
 // ── Envio por WhatsApp (mesmo padrao do checklist de domingo: wa.me/?text=). Texto cru, uso interno. ──
 function enviarRSWhatsapp(project, r){
   const body = encodeURIComponent(corpoEmailRS(project, r));
-  const url = "https://wa.me/?text=" + body;
+  const url = waUrl(body);
   try { window.open(url, "_blank"); } catch(e){ alert("Nao foi possivel abrir o WhatsApp."); }
 }
 

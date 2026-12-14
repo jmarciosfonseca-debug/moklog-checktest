@@ -20,6 +20,7 @@ const horarioDe = (p) => (p.horario ? ` (${hh(p.horario.inicio)}–${hh(p.horari
 import { plantoesAfastamento, linhaDesligamento } from "../equipeEventos";
 import { emAbertoDoMapa, linhaEmAberto } from "./emAberto";
 import { feriasDoMapa, linhaFerias } from "./feriasProximas";
+import { waUrl } from "../whatsLink";
 const afast = (n) => { const k = plantoesAfastamento(n); return k ? ` — *AFASTADO por ${k} plantões*` : ""; };
 
 // Linha do efetivo: posto em negrito; a exceção ganha emoji e a palavra em negrito.
@@ -121,4 +122,4 @@ export function montarTextoWhatsApp(mapa, { nomeProjeto = "", desligamentos = []
   return blocos.map((b) => b.join("\n")).join("\n\n");
 }
 
-export const linkWhatsApp = (texto) => `https://wa.me/?text=${encodeURIComponent(texto)}`;
+export const linkWhatsApp = (texto) => waUrl(encodeURIComponent(texto));

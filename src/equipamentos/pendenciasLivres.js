@@ -1,3 +1,4 @@
+import { waUrl } from "../whatsLink";
 // Pendências de equipamento em TEXTO LIVRE (Marcio, 07/12/2026): o que não é item do cadastro — banco da moto rasgado,
 // giroflex apagado, pneu careca. O líder diz o equipamento e o problema, a data entra junto, sai a mensagem do WhatsApp
 // e a pendência aparece em todo Mapa de Equipe até alguém concluir. Só regra aqui (sem tela, sem banco).
@@ -47,7 +48,7 @@ export function textoWhats(project, itens) {
     "_Moked CheckTest © Moked Security_",
   ].join("\n");
 }
-export const linkWhats = (project, itens) => `https://wa.me/?text=${encodeURIComponent(textoWhats(project, itens))}`;
+export const linkWhats = (project, itens) => waUrl(encodeURIComponent(textoWhats(project, itens)));
 
 // Para o Mapa de Equipe: mesmo formato dos itens "em aberto" (emAberto.js), com status "pendência".
 export function paraOMapa(data, hoje = hojeISO()) {

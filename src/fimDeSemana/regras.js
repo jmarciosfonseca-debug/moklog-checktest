@@ -18,7 +18,13 @@ export const ITENS = [
   { key: "sistemica", curto: "Sistêmica", rotulo: "Ocorrência sistêmica", emoji: "🖥️" },
   { key: "incendio", curto: "Alarme incêndio", rotulo: "Problema no alarme de incêndio", emoji: "🔥" },
   { key: "outros", curto: "Outros", rotulo: "Ocorrência pessoal / outros", emoji: "📌" },
+  // Visita da supervisão (Marcio, 14/12/2026): registro, não alteração — "Sim" não deixa o plantão vermelho.
+  { key: "supervisao", curto: "Supervisão", rotulo: "Visita da supervisão", emoji: "🧭", positivo: true },
 ];
+export const OCORRENCIAS = ITENS.filter((i) => !i.positivo);
+const vDe = (x, k) => ((x && x.itens && x.itens[k]) || {}).v;
+const tDe = (x, k) => String(((x && x.itens && x.itens[k]) || {}).txt || "").trim();
+export const supervisoes = (resumo) => PLANTOES.filter((p) => vDe(resumo.plantoes[p.key], "supervisao") === "sim").map((p) => ({ p, txt: tDe(resumo.plantoes[p.key], "supervisao") }));
 export const PRAZO_SEGUNDA_HORAS = 12; // até segunda 12:00 ainda dá para concluir o fim de semana
 
 const pad = (n) => String(n).padStart(2, "0");
@@ -82,14 +88,14 @@ export function sugestaoEnergia(eventos) {
 
 // Para concluir: todos os itens respondidos; "Sim" com uma linha do que foi; RS informada (0 vale).
 export function erroDoPlantao(x) {
-  const falta = ITENS.filter((i) => !x.itens || !x.itens[i.key] || !x.itens[i.key].v);
+  const falta = OCORRENCIAS.filter((i) => !x.itens || !x.itens[i.key] || !x.itens[i.key].v);
   if (falta.length) return `Responda Sim ou Não em: ${falta.map((i) => i.rotulo.toLowerCase()).join(", ")}.`;
-  const semTexto = ITENS.filter((i) => x.itens[i.key].v === "sim" && !String(x.itens[i.key].txt || "").trim());
+  const semTexto = ITENS.filter((i) => vDe(x, i.key) === "sim" && !tDe(x, i.key));
   if (semTexto.length) return `Descreva em uma linha o que houve em: ${semTexto.map((i) => i.rotulo.toLowerCase()).join(", ")}.`;
   if (x.rs === "" || x.rs == null || !(Number(x.rs) >= 0)) return "Informe quantas RS foram enviadas no plantão (0 se nenhuma).";
   return null;
 }
-export const semAlteracao = (x) => !!(x && x.concluidoEm && ITENS.every((i) => x.itens && x.itens[i.key] && x.itens[i.key].v === "nao"));
+export const semAlteracao = (x) => !!(x && x.concluidoEm && OCORRENCIAS.every((i) => vDe(x, i.key) !== "sim"));
 export const houve = (resumo, item) => PLANTOES.filter((p) => { const x = resumo.plantoes[p.key]; return x && x.itens && x.itens[item] && x.itens[item].v === "sim"; });
 export const totalRS = (resumo) => PLANTOES.reduce((s, p) => s + (Number((resumo.plantoes[p.key] || {}).rs) || 0), 0);
 
@@ -100,7 +106,7 @@ export function conclusao(resumo) {
     const quem = x && x.lider ? ` · ${x.lider}` : "";
     if (!x || (!x.concluidoEm && !x.naoPreenchido)) return { p, txt: "não concluído", tipo: "falta", quem };
     if (x.naoPreenchido) return { p, txt: "não preenchido pelo líder", tipo: "falta", quem };
-    const sims = ITENS.filter((i) => x.itens[i.key].v === "sim");
+    const sims = OCORRENCIAS.filter((i) => vDe(x, i.key) === "sim");
     const rs = Number(x.rs) || 0;
     return { p, quem, tipo: sims.length ? "alt" : "ok", rs,
       txt: sims.length ? sims.map((i) => `${i.rotulo.toLowerCase()}: ${x.itens[i.key].txt}`).join(" · ") : "plantão sem alteração" };
@@ -115,12 +121,14 @@ export function textoWhats(resumo, nomeProjeto = "") {
   const obs = PLANTOES.map((p) => ({ p, o: String((P[p.key] || {}).obs || "").trim() })).filter((x) => x.o).map((x) => `• *${x.p.rotulo}* — ${x.o}`);
   const faltou = conclusao(resumo).filter((c) => c.tipo === "falta").map((c) => c.p.rotulo.toLowerCase());
   const rs = totalRS(resumo);
+  const sup = supervisoes(resumo).map((s) => `${s.p.rotulo.toLowerCase()}${s.txt ? ` (${s.txt})` : ""}`);
   return [
     `📋 *RESUMO DO FIM DE SEMANA · ${resumo.projetoId}*${nomeProjeto ? ` · ${nomeProjeto}` : ""}`,
     `📅 Sexta ${br(resumo.sexta)} (noite) a segunda ${br(segunda)} (05h)`,
     "",
     ...(fatos.length ? ["*O que aconteceu*", ...fatos, ""] : ["✅ Fim de semana sem alteração.", ""]),
     ...(obs.length ? ["*Observações*", ...obs, ""] : []),
+    `🧭 Visita da supervisão: ${sup.length ? sup.join(" · ") : "não houve"}`,
     `📝 RS enviadas no fim de semana: *${rs}*`,
     ...(faltou.length ? [`⚠️ Sem preenchimento: ${faltou.join(", ")}`] : []),
     "", "_Moked CheckTest © Moked Security_",

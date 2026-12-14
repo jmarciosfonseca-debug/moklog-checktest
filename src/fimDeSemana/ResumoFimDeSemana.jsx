@@ -3,13 +3,14 @@ import { useEffect, useRef, useState } from "react";
 import { getFirestore, doc, getDoc } from "firebase/firestore";
 import { getApps, initializeApp } from "firebase/app";
 import { PLANTOES, ITENS, br, dataDoPlantao, somaDias, fimDeSemanaAtual, novoResumo, plantaoDaVez, completo, situacaoDoPlantao, janela,
-  energiaNaJanela, visitasNaJanela, faltasDoMapa, sugestaoEnergia, erroDoPlantao, conclusao, totalRS, textoWhats } from "./regras";
+  energiaNaJanela, visitasNaJanela, faltasDoMapa, sugestaoEnergia, erroDoPlantao, conclusao, totalRS, textoWhats, OCORRENCIAS } from "./regras";
 import { lerResumo, gravarPlantao } from "./dados";
 import { montarRelatorioFds } from "./relatorio";
 import { loadMapa } from "../mapaDiario/dados";
 import { chaveMapa } from "../mapaDiario/regras";
 import { liderDe } from "../mapaDiario/conferencia";
 import { abrirParaImpressao } from "../relatorios/padraoMoked";
+import { waUrl } from "../whatsLink";
 
 const lerDoc = async (col, pid) => { try { const s = await getDoc(doc(getFirestore(getApps()[0] || initializeApp({})), col, pid)); return s.exists() ? s.data() : {}; } catch (e) { return {}; } };
 const API = {
@@ -75,7 +76,7 @@ export default function ResumoFimDeSemana({ project, onBack, dark = true, api = 
   const pill = (on, cor) => ({ border: `1px solid ${on ? cor : c.bd}`, background: on ? cor : "transparent", color: on ? "#fff" : c.tx, borderRadius: 8, padding: "7px 14px", fontSize: 13, fontWeight: 800, cursor: "pointer" });
   const campo = { width: "100%", boxSizing: "border-box", background: c.campo, color: c.tx, border: `1px solid ${c.bd}`, borderRadius: 10, padding: "10px 12px", fontSize: 14 };
   const P = resumo ? resumo.plantoes : {};
-  const estado = (pp) => { const y = P[pp.key]; if (y && y.naoPreenchido) return { t: "✗", cor: "#94a3b8" }; if (y && y.concluidoEm) return ITENS.some((i) => y.itens[i.key].v === "sim") ? { t: "●", cor: "#ef4444" } : { t: "✓", cor: "#22c55e" }; if (vez && vez.p.key === pp.key) return { t: "▶", cor: "#f59e0b" }; return { t: "·", cor: c.sub }; };
+  const estado = (pp) => { const y = P[pp.key]; if (y && y.naoPreenchido) return { t: "✗", cor: "#94a3b8" }; if (y && y.concluidoEm) return OCORRENCIAS.some((i) => (y.itens[i.key] || {}).v === "sim") ? { t: "●", cor: "#ef4444" } : { t: "✓", cor: "#22c55e" }; if (vez && vez.p.key === pp.key) return { t: "▶", cor: "#f59e0b" }; return { t: "·", cor: c.sub }; };
 
   return (
     <div style={{ minHeight: "100vh", background: c.bg, color: c.tx }}>
@@ -94,7 +95,7 @@ export default function ResumoFimDeSemana({ project, onBack, dark = true, api = 
               <div style={{ color: c.sub, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{y && y.lider ? y.lider.split(" ")[0] : "—"}</div>
               <div style={{ fontSize: 16, fontWeight: 900, color: s.cor }}>{s.t}</div></div>; })}
             {ITENS.map((i) => [<div key={i.key} style={{ color: c.sub, padding: "3px 0" }}>{i.emoji} {i.curto}</div>,
-              ...PLANTOES.map((pp) => { const y = P[pp.key]; const v = y && y.concluidoEm ? y.itens[i.key].v : null; return <div key={pp.key + i.key} style={{ textAlign: "center", fontWeight: 900, color: v === "sim" ? "#ef4444" : v === "nao" ? "#22c55e" : c.sub }}>{v === "sim" ? "●" : v === "nao" ? "✓" : "·"}</div>; })])}
+              ...PLANTOES.map((pp) => { const y = P[pp.key]; const v = y && y.concluidoEm ? (y.itens[i.key] || {}).v : null; return <div key={pp.key + i.key} style={{ textAlign: "center", fontWeight: 900, color: v === "sim" ? (i.positivo ? "#3b82f6" : "#ef4444") : v === "nao" ? "#22c55e" : c.sub }}>{v === "sim" ? "●" : v === "nao" ? "✓" : "·"}</div>; })])}
             <div style={{ fontWeight: 800, padding: "4px 0" }}>📝 RS ({totalRS(resumo)})</div>
             {PLANTOES.map((pp) => <div key={pp.key + "rs"} style={{ textAlign: "center", fontWeight: 900 }}>{P[pp.key] && P[pp.key].concluidoEm ? Number(P[pp.key].rs) || 0 : "·"}</div>)}
           </div>
@@ -110,13 +111,13 @@ export default function ResumoFimDeSemana({ project, onBack, dark = true, api = 
           <div style={{ fontSize: 15, fontWeight: 900 }}>{vez.p.rotulo} · {br(x.data)}</div>
           <div style={{ fontSize: 13, color: c.sub, marginBottom: 6 }}>Líder: <b style={{ color: c.tx }}>{x.lider || "—"}</b> <span>(do Mapa de Equipe)</span></div>
           <div data-testid="fds-auto" style={{ fontSize: 12, color: c.sub, marginBottom: 10 }}>Do app neste plantão: {x.auto.energia} queda{x.auto.energia === 1 ? "" : "s"} de energia · {x.auto.visitas} visita{x.auto.visitas === 1 ? "" : "s"} técnica{x.auto.visitas === 1 ? "" : "s"} · {x.auto.faltas} falta{x.auto.faltas === 1 ? "" : "s"} · {x.auto.ft} FT</div>
-          {ITENS.map((i) => { const it = x.itens[i.key]; return <div key={i.key} style={{ padding: "8px 0", borderTop: `1px solid ${c.bd}` }}>
+          {ITENS.map((i) => { const it = x.itens[i.key] || { v: "", txt: "" }; return <div key={i.key} style={{ padding: "8px 0", borderTop: `1px solid ${c.bd}` }}>
             <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
               <div style={{ flex: 1, minWidth: 150, fontSize: 14, fontWeight: 700 }}>{i.emoji} {i.rotulo}</div>
               <button aria-label={`${i.rotulo}: Não`} onClick={() => item(i.key, { v: "nao", txt: "" })} style={pill(it.v === "nao", "#16a34a")}>Não</button>
-              <button aria-label={`${i.rotulo}: Sim`} onClick={() => item(i.key, { v: "sim" })} style={pill(it.v === "sim", "#dc2626")}>Sim</button>
+              <button aria-label={`${i.rotulo}: Sim`} onClick={() => item(i.key, { v: "sim" })} style={pill(it.v === "sim", i.positivo ? "#2563eb" : "#dc2626")}>Sim</button>
             </div>
-            {it.v === "sim" && <input aria-label={`O que houve: ${i.rotulo}`} value={it.txt} placeholder="O que houve, em uma linha" onChange={(ev) => item(i.key, { txt: ev.target.value })} style={{ ...campo, marginTop: 6 }} />}
+            {it.v === "sim" && <input aria-label={`O que houve: ${i.rotulo}`} value={it.txt} placeholder={i.positivo ? "Quem veio e horário (ex.: Christian, 22:40)" : "O que houve, em uma linha"} onChange={(ev) => item(i.key, { txt: ev.target.value })} style={{ ...campo, marginTop: 6 }} />}
             {it.auto && <div style={{ fontSize: 11, color: "#f59e0b", marginTop: 3 }}>Preenchido pelo módulo de Energia — confira.</div>}
           </div>; })}
           <div style={{ display: "flex", alignItems: "center", gap: 8, padding: "10px 0", borderTop: `1px solid ${c.bd}` }}>
@@ -136,7 +137,7 @@ export default function ResumoFimDeSemana({ project, onBack, dark = true, api = 
             <b>{k.p.rotulo}</b> <span style={{ color: c.sub }}>{br(dataDoPlantao(fds.sexta, k.p))}{k.quem}</span><br />
             <span style={{ color: k.tipo === "ok" ? "#22c55e" : k.tipo === "alt" ? "#f87171" : c.sub, fontWeight: 700 }}>{k.txt}</span>{k.rs != null && <span style={{ color: c.sub }}> · {k.rs} RS</span>}</div>)}
           <div style={{ display: "flex", gap: 8, marginTop: 12, flexWrap: "wrap" }}>
-            <button data-testid="fds-whats" onClick={() => abrirWhats(`https://wa.me/?text=${encodeURIComponent(textoWhats(resumo, project.name))}`)} style={{ flex: 1, border: "none", borderRadius: 10, padding: 12, fontWeight: 800, color: "#fff", background: "#16a34a", cursor: "pointer" }}>Enviar no WhatsApp</button>
+            <button data-testid="fds-whats" onClick={() => abrirWhats(waUrl(encodeURIComponent(textoWhats(resumo, project.name))))} style={{ flex: 1, border: "none", borderRadius: 10, padding: 12, fontWeight: 800, color: "#fff", background: "#16a34a", cursor: "pointer" }}>Enviar no WhatsApp</button>
             <button data-testid="fds-pdf" onClick={() => abrirParaImpressao(montarRelatorioFds(project, resumo), `resumo-fim-de-semana_${pid}_${fds.sexta}.html`)} style={{ flex: 1, border: `1px solid ${c.bd}`, borderRadius: 10, padding: 12, fontWeight: 800, color: c.tx, background: "transparent", cursor: "pointer" }}>Relatório (PDF)</button>
           </div>
         </div>}

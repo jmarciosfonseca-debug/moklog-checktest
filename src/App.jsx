@@ -59,6 +59,7 @@ import DiagnosticoSituacional from "./diagnostico/DiagnosticoSituacional";
 import { telaLazy } from "./lazyTela";
 import { iniciarOffline } from "./registrarSW";
 import { mostrarAvisoVersao } from "./avisoVersao";
+import { waUrl } from "./whatsLink";
 const RdApp=React.lazy(()=>import("./rd/RdApp"));
 // Telas pesadas: só baixam quando abertas (A1 do upgrade). Troque por import direto se precisar voltar ao modelo antigo.
 const RondaVSPP=telaLazy(()=>import("./RondaVSPP"),"Abrindo a Ronda VSPP…");
@@ -2580,7 +2581,7 @@ function ReportScreen({project, state, meta, photos, ctmkData={}, historico=[], 
     for(const cat of project.categories){const s=state[cat.id];if(!s)continue;if(cat.type==="single"){const st=resolveStatus(s);if(st!=="ok")waIssues.push(`• ${cat.label}: ${st==="partial"?"Parcial":"Inop"}`);}else if(cat.type==="items"){s.forEach((v,i)=>{const st=resolveStatus(v);if(st!=="ok")waIssues.push(`• ${cat.itemLabels[i]}: ${st==="partial"?"Parcial":"Inop"}`);});}else if(cat.type==="count"){const inopN=s.inoperative?.length??0;if(inopN>0)waIssues.push(`• ${cat.label}: ${inopN} inop`);}}
     const inopText=waIssues.length>0?`\n\n*Itens com problema:*\n${waIssues.slice(0,10).join("\n")}${waIssues.length>10?`\n...+${waIssues.length-10} mais`:""}`:"\n\n✅ Todos os itens operando normalmente.";
     const msg=encodeURIComponent(`*[${project.id}] Moked CheckTest – ${fmtDate(meta.date)}*\n📍 ${project.name}\n📊 Saúde: *${h.pct}%* | ✅ ${h.ok} OK | ⚠️ ${h.partial} Parcial | 🔴 ${h.inop} Inop\n👤 Líder: ${meta.leader||"—"} · CCO: ${meta.cco||"—"}\n✍️ Assinatura: ${meta.signature||"—"}`+inopText+`\n\n🔗 https://moked-checktest.vercel.app\n_Moked CheckTest © Moked Security_`);
-    window.open(`https://wa.me/?text=${msg}`,"_blank");
+    window.open(waUrl(msg),"_blank");
   };
   const handleEmail=async()=>{
     setSending(true);
