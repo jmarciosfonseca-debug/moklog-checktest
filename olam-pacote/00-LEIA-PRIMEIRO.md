@@ -28,7 +28,7 @@ O pacote traz o código-fonte inteiro, uma ponte que faz esse código rodar em c
 | `03-logica/src/` | 164 arquivos de lógica pura (sem React, sem Firebase): regras, cálculos, textos de WhatsApp, geradores de relatório em HTML, catálogos | **Copiar como está** para o projeto do OLAM |
 | `03-logica/src/bancoSupabase.js` | A ponte: implementa `doc, getDoc, setDoc, getDocs, query, where, onSnapshot…` do Firestore em cima do Supabase | Trocar o import nas telas (seção 4) |
 | `04-telas-e-api/src/` | Todas as telas React (.jsx) e os módulos que ainda tocam Firebase; `api/` = funções serverless da Vercel; `firestore.rules`; `package.json` | Reaproveitar a estrutura e os formulários; adaptar ao design system do OLAM |
-| `05-modulos/` | Um arquivo por módulo: dados, regras, saídas, código de referência, prioridade | Ler antes de implementar cada módulo |
+| `05-modulos/` | Um arquivo por módulo (12 arquivos, índice em `00-indice.md`): dados, regras, saídas, código de referência, prioridade | Ler antes de implementar cada módulo |
 
 ## 3. O que é o Moked CheckTest (resumo)
 
@@ -84,7 +84,9 @@ Essa ponte existe para o OLAM entregar valor no primeiro dia sem reescrever 45 m
 
 **Base, em paralelo**: Equipe e Equipamentos (cadastros), Informações da Empresa (logo dos relatórios), padrão Moked de documento, nome de arquivo "P601 Golgi Cajamar - Relatório …", WhatsApp Business.
 
-**Não levar**: Intervalo da CCO, Inquilinos e galpões, Ronda VSPP, Documentos, Diagnóstico Situacional. **Decidir com a Moked**: RS (só contagem?) e MK RD (OLAM ou 2CONTROL?).
+**MK RD (Relatório Diário do consultor)**: substitui o RD que o OLAM tem hoje, no padrão exato do CheckTest, com a lista de projetos vinda de `mk_projetos` (todas as divisões) e cadastro de projeto novo pelo gestor. Ver `05-modulos/12-mk-rd.md`.
+
+**Não levar**: Intervalo da CCO, Inquilinos e galpões, Ronda VSPP, Documentos, Diagnóstico Situacional. **Decidir com a Moked**: RS (só contagem ou módulo inteiro).
 
 ## 7. Infra na stack do OLAM
 
