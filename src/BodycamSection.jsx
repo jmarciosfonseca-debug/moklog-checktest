@@ -15,6 +15,7 @@ import { Ico } from "./Icones";
 import { LOGO_FAIXA_HTML } from "./logoOficial";
 import { useState, useEffect } from "react";
 import { avisarFalhaServidor } from "./avisoSalvar";
+import { htmlComTituloPadrao } from "./nomeArquivo";
 
 const GRACE_HOUR = 6; // troca de turno: prazo final de tolerância (06:00)
 
@@ -137,7 +138,7 @@ ${LOGO_FAIXA_HTML}
 </table>
 <div class="footer">Moked CheckTest · Moked Consulting Security · Bodycam ${project.id}</div>
 </body></html>`;
-  const blob = new Blob([html],{type:"text/html"});
+  const blob = new Blob([htmlComTituloPadrao(html)],{type:"text/html"});
   const url = URL.createObjectURL(blob);
   const a = document.createElement("a");
   a.href = url;

@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from "react";
 import { fontesDoSingle } from "./singleFontes";
+import { htmlComTituloPadrao } from "../nomeArquivo";
 
 const dataBR = (iso) => { const p = String(iso || "").slice(0, 10).split("-"); return p.length === 3 ? `${p[2]}/${p[1]}/${p[0]}` : "—"; };
 
@@ -31,8 +32,8 @@ export default function AnaliseRiscoSingle({ store, project, history }) {
     try {
       const { gerarAnaliseSingle } = await import("./singleRisco");
       const r = await gerarAnaliseSingle({ single: project, inspecao: fontes.vistoria, diagnosticos: diagnosticos || [], usarDiagnostico: usarDiag });
-      if (janela) { janela.document.open(); janela.document.write(r.html); janela.document.close(); }
-      else { const url = URL.createObjectURL(new Blob([r.html], { type: "text/html" })); const a = document.createElement("a"); a.href = url; a.target = "_blank"; a.rel = "noopener"; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 60000); }
+      if (janela) { janela.document.open(); janela.document.write(htmlComTituloPadrao(r.html)); janela.document.close(); }
+      else { const url = URL.createObjectURL(new Blob([htmlComTituloPadrao(r.html)], { type: "text/html" })); const a = document.createElement("a"); a.href = url; a.target = "_blank"; a.rel = "noopener"; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 60000); }
       setResultado({ classe: r.analise.geral.label, modelo: r.modelo, ref: r.analise.ref, html: r.html });
     } catch (e) {
       try { janela && janela.close(); } catch { /* janela já fechada */ }

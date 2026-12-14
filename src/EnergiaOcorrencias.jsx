@@ -27,6 +27,7 @@ import { getFirestore, doc, getDoc } from "firebase/firestore";
 import { setDoc } from "./fireGuard";
 import { getAccess, grantSession } from "./session";
 import { waUrl } from "./whatsLink";
+import { htmlComTituloPadrao } from "./nomeArquivo";
 
 const firebaseConfig = {
   apiKey: "AIzaSyDLMwBqccgWDk7VFQdLYKuLNXWtkNn5WGA",
@@ -256,7 +257,7 @@ ${dz.foto?`<div class="foto"><div class="sec-title">📷 Evidência — bomba do
 </div>
 <div class="footer">Moked CheckTest © Moked Consulting Security · Solicitação de Diesel · ${project.id} — ${project.name||""}</div>
 </body></html>`;
-  const blob = new Blob([html],{type:"text/html"});
+  const blob = new Blob([htmlComTituloPadrao(html)],{type:"text/html"});
   const url = URL.createObjectURL(blob);
   const a = document.createElement("a");
   a.href=url; a.download=`diesel_avulso_${project.id}_${new Date(ev.inicioQueda||Date.now()).toLocaleDateString("sv-SE")}.html`; a.click();
@@ -292,7 +293,7 @@ function gerarPdfEvento(project, config, ev){
 </div>
 ${ev.foto?`<div class="card"><img src="${ev.foto}" style="width:100%;border-radius:8px"/></div>`:""}
 </body></html>`;
-  const blob = new Blob([html],{type:"text/html"});
+  const blob = new Blob([htmlComTituloPadrao(html)],{type:"text/html"});
   const url = URL.createObjectURL(blob);
   const a = document.createElement("a");
   a.href=url; a.download=`energia_${project.id}_${new Date(ev.inicioQueda).toLocaleDateString("sv-SE")}.html`; a.click();
@@ -303,7 +304,7 @@ ${ev.foto?`<div class="card"><img src="${ev.foto}" style="width:100%;border-radi
 // Relatório por período/seleção: padrão Moked em ./relatorios/energiaRelatorio.js
 
 function baixarHtml(html, nomeArquivo){
-  const blob = new Blob([html],{type:"text/html"});
+  const blob = new Blob([htmlComTituloPadrao(html)],{type:"text/html"});
   const url = URL.createObjectURL(blob);
   const a = document.createElement("a");
   a.href=url; a.download=nomeArquivo; a.click();

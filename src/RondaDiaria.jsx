@@ -32,6 +32,7 @@ import { setDoc } from "./fireGuard";
 import { getAccess, grantSession } from "./session";
 import PlantaoDoMapa, { usePlantaoDoMapa } from "./mapaDiario/PlantaoDoMapa";
 import { liderDePlantao } from "./mapaDiario/plantao";
+import { htmlComTituloPadrao } from "./nomeArquivo";
 
 const firebaseConfig = {
   apiKey: "AIzaSyDLMwBqccgWDk7VFQdLYKuLNXWtkNn5WGA",
@@ -505,7 +506,7 @@ ${secaoPerim}
 ${incluirRondas?secoes:""}
 <div class="footer">Moked CheckTest · Moked Consulting Security · Ronda Perimetral Diária ${project.id}</div>
 </body></html>`;
-  const blob = new Blob([html],{type:"text/html"});
+  const blob = new Blob([htmlComTituloPadrao(html)],{type:"text/html"});
   const url = URL.createObjectURL(blob);
   const a = document.createElement("a");
   a.href = url;

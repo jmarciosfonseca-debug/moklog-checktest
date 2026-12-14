@@ -4,6 +4,7 @@
 // Classes com prefixo "mk-" para não colidir com outros estilos no mesmo arquivo (ex.: anexos).
 // ─────────────────────────────────────────────────────────────
 import { MOKED_LOGO, getTheme } from "../generatePDF";
+import { htmlComTituloPadrao } from "../nomeArquivo";
 
 export const escHTML = (v) => String(v ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 export const num1 = (x) => (Math.round(x * 10) / 10).toFixed(1).replace(".", ",");
@@ -50,7 +51,7 @@ export function rodapePagina(texto) {
 export function abrirParaImpressao(html, nome, { autoPrint = true } = {}) {
   const conteudo = autoPrint ? html.replace("</body>", '<script>window.addEventListener("load",function(){setTimeout(function(){try{window.print()}catch(e){}},500)});</script></body>') : html;
   try {
-    const blob = new Blob([conteudo], { type: "text/html" });
+    const blob = new Blob([htmlComTituloPadrao(conteudo)], { type: "text/html" });
     const url = URL.createObjectURL(blob);
     const w = window.open(url, "_blank");
     if (w) { setTimeout(() => URL.revokeObjectURL(url), 60000); return "aba"; }
@@ -61,7 +62,7 @@ export function abrirParaImpressao(html, nome, { autoPrint = true } = {}) {
 }
 
 export function baixarHtml(html, nome) {
-  const blob = new Blob([html], { type: "text/html" });
+  const blob = new Blob([htmlComTituloPadrao(html)], { type: "text/html" });
   const url = URL.createObjectURL(blob);
   const a = document.createElement("a");
   a.href = url; a.download = nome; a.click(); URL.revokeObjectURL(url);

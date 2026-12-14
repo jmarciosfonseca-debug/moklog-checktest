@@ -17,6 +17,7 @@ import { solicitacoesPorAprovacao, situacaoSolicitacao } from "./equipeAprovacao
 import { fmtBRL } from './equipeAprovacao';
 import { CAMPANHAS, totalCampanha, totaisExtras, totalGeralCampanha, totalExtra, resumoPorValor } from './campanhasEquipe';
 import { LOGO_MOKED_30 } from './fvLogo';
+import { htmlComTituloPadrao } from "./nomeArquivo";
 
 const SLA_ALERTA = 5; // dias em aberto para alertar (espelha Equipe.jsx)
 
@@ -163,7 +164,7 @@ function montarHTML({ theme, projectId, titulo, corpo, totalItens, subtitulo, me
 
 // Abre o HTML como arquivo (mesma mecânica dos laudos, compatível iOS).
 function abrir(html, nomeArquivo) {
-  const blob = new Blob([html], { type: "text/html" });
+  const blob = new Blob([htmlComTituloPadrao(html)], { type: "text/html" });
   const url = URL.createObjectURL(blob);
   const a = document.createElement("a");
   a.href = url; a.download = nomeArquivo;

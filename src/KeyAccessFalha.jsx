@@ -34,6 +34,7 @@ const fbApp = getApps().length ? getApps()[0] : initializeApp(firebaseConfig);
 const db = getFirestore(fbApp);
 
 import { grantSession, hasGerencial } from "./session";
+import { htmlComTituloPadrao } from "./nomeArquivo";
 
 
 const COL = "keyaccess_falhas";
@@ -968,7 +969,7 @@ ${blocos}
 <div class="footer">Moked CheckTest © Moked Consulting Security · Análise Técnica de Falhas KeyAccess · Classificação Local/Geral por cruzamento dos ${PROJETOS_KA.length} parques</div>
 </body></html>`;
 
-  const blob = new Blob([html],{type:"text/html"});
+  const blob = new Blob([htmlComTituloPadrao(html)],{type:"text/html"});
   const url = URL.createObjectURL(blob);
   const a = document.createElement("a");
   a.href=url; a.download=`analise_keyaccess_${modo}_${hoje.replace(/\//g,"-")}.html`; a.click();

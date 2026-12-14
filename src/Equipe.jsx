@@ -69,6 +69,7 @@ import { CAMPANHAS, calendarioCampanha, campanhaDisponivel, chaveCampanha } from
 import CampanhaEquipeControle from './CampanhaEquipeControle';
 import CampanhaExtras from './CampanhaExtras';
 import { afastamentoVigente, promocaoRecente, ordenarHistorico, agruparHistorico, HIST_VISIVEIS } from "./equipeEventos";
+import { htmlComTituloPadrao } from "./nomeArquivo";
 
 
 // Sem limite para desligados — ficam todos para consulta
@@ -1986,7 +1987,7 @@ export function ProjecaoFerias({ project, colaboradores, adminAuth, liderAuth, o
     <div style="margin-top:14px;font-size:10px;color:#94a3b8;text-align:center">Moked CheckTest © Moked Consulting Security · ${project.id}</div>
     </body></html>`;
 
-    const blob = new Blob([html],{type:"text/html"});
+    const blob = new Blob([htmlComTituloPadrao(html)],{type:"text/html"});
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href=url; a.download=`ferias_${project.id}_${new Date().toLocaleDateString("sv-SE")}.html`;

@@ -4,6 +4,7 @@ import { useState, useEffect } from "react";
 import { initializeApp, getApps } from "firebase/app";
 import { getFirestore, doc, getDoc } from "firebase/firestore";
 import { setDoc } from "./fireGuard";
+import { htmlComTituloPadrao } from "./nomeArquivo";
 
 const firebaseConfig = {
   apiKey: "AIzaSyDLMwBqccgWDk7VFQdLYKuLNXWtkNn5WGA",
@@ -116,7 +117,7 @@ ${LOGO_FAIXA_HTML}
   <div style="margin-top:3px">${project.id} — ${project.name||""} · ${hoje}</div>
 </div></body></html>`;
 
-  const blob=new Blob([html],{type:"text/html"});
+  const blob=new Blob([htmlComTituloPadrao(html)],{type:"text/html"});
   const url=URL.createObjectURL(blob);
   const a=document.createElement("a");
   a.href=url; a.download=`inquilinos_${project.id}_${hoje.replace(/\//g,"-")}.html`;

@@ -49,6 +49,7 @@ import { getTheme } from "./generatePDF";
 import { coletarRegional, moduladorRegional } from "./regionalConfig";
 import { gerarMapaCriticidadeHTML, gerarLeituraTerritorialHTML } from "./MapaCriticidade";
 import { gerarImpactosOperacionais } from "./riscoImpactoConfig";
+import { htmlComTituloPadrao } from "./nomeArquivo";
 
 const firebaseConfig = {
   apiKey: "AIzaSyDLMwBqccgWDk7VFQdLYKuLNXWtkNn5WGA",
@@ -905,7 +906,7 @@ async function carregarMapaDataUrl(path) {
 
 function textoLimpo(html) { return String(html || "").replace(/<[^>]*>/g, "").replace(/\s+/g, " ").trim(); }
 function abrirDocumento(html) {
-  const url = URL.createObjectURL(new Blob([html], { type: "text/html" }));
+  const url = URL.createObjectURL(new Blob([htmlComTituloPadrao(html)], { type: "text/html" }));
   const w = window.open(url, "_blank");
   if (!w) { const a = document.createElement("a"); a.href = url; a.target = "_blank"; a.rel = "noopener"; document.body.appendChild(a); a.click(); a.remove(); }
   setTimeout(() => URL.revokeObjectURL(url), 60000);
@@ -917,7 +918,7 @@ function prepararJanelasRelatorio() {
 }
 function preencherJanelaRelatorio(janela, html) {
   if (!janela) return abrirDocumento(html);
-  janela.document.open(); janela.document.write(html); janela.document.close();
+  janela.document.open(); janela.document.write(htmlComTituloPadrao(html)); janela.document.close();
 }
 function documentoBase(titulo, corpo) {
   return `<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><title>${esc(titulo)}</title><style>
@@ -2224,7 +2225,7 @@ export default function AnaliseRisco({ projects, stored, pacote, onBack }) {
     let mapa = null, erroMapa = null;
     try { mapa = await carregarMapaDataUrl(MAPA_REGIONAL[analise.project.id]); }
     catch (e) { erroMapa = e.message || "falha ao carregar mapa"; }
-    const anexoUrl = URL.createObjectURL(new Blob([gerarHTMLAnexo(analise)], { type: "text/html" }));
+    const anexoUrl = URL.createObjectURL(new Blob([htmlComTituloPadrao(gerarHTMLAnexo(analise))], { type: "text/html" }));
     // A UI passa a renderizar o relatório institucional completo (capa MOKED,
     // régua, territorial, pontos fortes, palavra do consultor) que já contém a
     // consolidação de pontos sem cadastro. O gerador simplificado
