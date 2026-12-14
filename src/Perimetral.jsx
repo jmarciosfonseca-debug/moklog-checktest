@@ -1,10 +1,9 @@
 import CampoData from "./CampoData";
-import { LOGO_FAIXA_HTML } from "./logoOficial";
 import { Ico } from "./Icones";
 import { iconeTema } from "./temaClaro";
 import { checkPin } from "./session";
 import { avisarFalhaServidor } from "./avisoSalvar";
-import { gerarConsolidadoPerimetralHTML } from "./relatorios/perimetralConsolidado";
+import { gerarConsolidadoPerimetralHTML, gerarTestePerimetralHTML } from "./relatorios/perimetralConsolidado";
 import { baixarHtml } from "./relatorios/padraoMoked";
 import { useState, useEffect, useRef } from "react";
 import { initializeApp, getApps } from "firebase/app";
@@ -26,7 +25,6 @@ import { getAccess, grantSession } from "./session";
 import { padronizarNome, listaSugestoes } from "./nomes";
 import PlantaoDoMapa, { usePlantaoDoMapa } from "./mapaDiario/PlantaoDoMapa";
 import { somarDias } from "./mapaDiario/regras";
-import { htmlComTituloPadrao } from "./nomeArquivo";
 
 
 
@@ -234,185 +232,9 @@ function MapaPerimetral({ zonas, size="normal", pcfg }) {
 
 // ── PDF individual de um teste (com mapa)
 function gerarPDFTeste(teste, allTestes, project, pcfg, incluirRondas=true, incluirPerim=true) {
-  const hoje = new Date().toLocaleDateString("pt-BR");
-  const totalZonas = pcfg.zonas.length;
-  const problemCount = pcfg.zonas.filter(z=>(teste.zonas[z]?.status||"ok")!=="ok").length;
-
-  // Zone rows for table
-  const zonaRows = pcfg.zonas.map(z=>{
-    const zd = teste.zonas[z]||{status:"ok",obs:""};
-    const cfg = STATUS_CFG[zd.status]||STATUS_CFG.ok;
-    return `<tr style="background:${zd.status!=="ok"?"#fff8f8":"#fff"}">
-      <td style="font-weight:700">${z.replace("Zona ","Z-")}</td>
-      <td><span style="background:${cfg.bg};color:${cfg.color};padding:2px 10px;border-radius:4px;font-size:11px;font-weight:700;display:inline-block">${cfg.label}</span></td>
-      <td style="font-size:11px;color:#64748b">${zd.obs||"—"}</td>
-    </tr>`;
-  }).join("");
-
-  // SVG map for PDF
-  const svgMarkers = pcfg.zonas.map(zona=>{
-    const pos = pcfg.zonaPos[zona];
-    if(!pos) return "";
-    const st = teste.zonas[zona]?.status||"ok";
-    const cfg = STATUS_CFG[st];
-    const label = zona.replace("Zona ","Z");
-    return `<g>
-      <circle cx="${pos.x}%" cy="${pos.y}%" r="3%" fill="${cfg.dot}" fill-opacity="0.2"/>
-      <circle cx="${pos.x}%" cy="${pos.y}%" r="1.4%" fill="${cfg.dot}" fill-opacity="0.95" stroke="white" stroke-width="0.5%"/>
-      <text x="${pos.x}%" y="calc(${pos.y}% - 2%)" text-anchor="middle"
-        style="font-size:2.2%;font-weight:700;fill:white;paint-order:stroke;stroke:#000;stroke-width:0.6%;stroke-linejoin:round">${label}</text>
-    </g>`;
-  }).join("");
-
-  // Historical analysis
-  const historico = (allTestes||[]).filter(t=>t.turno===teste.turno).slice(0,20);
-  const statsRows = historico.length>1 ? pcfg.zonas.map(z=>{
-    const total = historico.length;
-    const falhas = historico.filter(t=>(t.zonas[z]?.status||"ok")!=="ok").length;
-    const pct = Math.round((falhas/total)*100);
-    const crit = pct>=60?"ALTA":pct>=30?"MÉDIA":"BAIXA";
-    const color = pct>=60?"#dc2626":pct>=30?"#d97706":"#15803d";
-    const barW = Math.max(pct,1);
-    return `<tr>
-      <td style="font-weight:700">${z.replace("Zona ","Z-")}</td>
-      <td style="text-align:center">${total}</td>
-      <td style="text-align:center">${falhas}</td>
-      <td>
-        <div style="display:flex;align-items:center;gap:6px">
-          <div style="flex:1;background:#f1f5f9;border-radius:3px;height:12px;overflow:hidden">
-            <div style="width:${barW}%;background:${color};height:100%;border-radius:3px"></div>
-          </div>
-          <span style="font-size:11px;font-weight:700;color:${color};width:32px">${pct}%</span>
-        </div>
-      </td>
-      <td><span style="font-size:10px;font-weight:700;padding:1px 7px;border-radius:3px;background:${pct>=60?"#fee2e2":pct>=30?"#fef3c7":"#dcfce7"};color:${color}">${crit}</span></td>
-    </tr>`;
-  }).join("") : "";
-
-  const html = `<!DOCTYPE html>
-<html lang="pt-BR"><head><meta charset="UTF-8">
-<title>Teste Perimetral — ${project.id} — ${fmtDate(teste.data)} — ${teste.turno}</title>
-<style>
-  *{box-sizing:border-box;margin:0;padding:0;-webkit-print-color-adjust:exact;print-color-adjust:exact;color-adjust:exact}
-  body{font-family:'Segoe UI',Arial,sans-serif;background:#f8fafc;padding:20px;color:#1e293b}
-  .header{background:linear-gradient(135deg,#1a1040,#0f0820);color:#fff;padding:18px 22px;border-radius:12px;margin-bottom:14px;display:flex;justify-content:space-between;align-items:center}
-  .section{background:#fff;border:1px solid #e2e8f0;border-radius:10px;padding:14px 16px;margin-bottom:12px}
-  .section-title{font-size:11px;font-weight:800;color:#475569;text-transform:uppercase;letter-spacing:.8px;border-bottom:1px solid #f1f5f9;padding-bottom:7px;margin-bottom:10px}
-  .kpis{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:12px}
-  .kpi{background:#fff;border:1px solid #e2e8f0;border-radius:10px;padding:12px;text-align:center}
-  .kpi-val{font-size:26px;font-weight:900}
-  .kpi-lbl{font-size:9px;color:#64748b;font-weight:700;text-transform:uppercase;margin-top:3px}
-  table{width:100%;border-collapse:collapse;font-size:12px}
-  th{background:#1e293b;color:#fff;padding:7px 10px;text-align:left;font-size:11px}
-  td{padding:7px 10px;border-bottom:1px solid #f1f5f9;vertical-align:middle}
-  .info-grid{display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px}
-  .info-item label{font-size:9px;color:#94a3b8;font-weight:700;text-transform:uppercase;display:block;margin-bottom:2px}
-  .info-item span{font-size:13px;font-weight:700}
-  .map-wrap{position:relative;width:100%;max-width:400px;margin:0 auto;border-radius:8px;overflow:hidden}
-  .map-wrap img{width:100%;height:auto;display:block;filter:brightness(.82)}
-  .footer{text-align:center;margin-top:14px;font-size:10px;color:#94a3b8;border-top:1px solid #e2e8f0;padding-top:10px}
-  thead{display:table-header-group}
-  tr{page-break-inside:avoid}
-  .section{page-break-inside:auto}
-  table,p,div{orphans:3;widows:3}
-  @media print{body{padding:8px}@page{margin:10mm}.no-print{display:none}*{-webkit-print-color-adjust:exact!important;print-color-adjust:exact!important;color-adjust:exact!important}}
-</style></head>
-<body>
-<div class="no-print" style="text-align:center;margin-bottom:14px">
-  <button onclick="window.print()" style="background:#1d4ed8;color:#fff;border:none;border-radius:8px;padding:10px 28px;font-size:14px;font-weight:700;cursor:pointer">🖨️ Imprimir / Salvar PDF</button>
-</div>
-
-${LOGO_FAIXA_HTML}
-<div class="header">
-  <div>
-    <p style="font-size:10px;opacity:.6;text-transform:uppercase;letter-spacing:.8px;margin-bottom:3px">Moked Consulting Security</p>
-    <h1 style="font-size:18px;font-weight:900;margin-bottom:3px">Teste Perimetral Diário</h1>
-    <p style="font-size:12px;opacity:.8">${project.id} — ${pcfg.clienteNome||project.name} · ${teste.turno==="Diurno"?"☀️":"🌙"} ${teste.turno}</p>
-  </div>
-  <div style="text-align:right;font-size:11px;opacity:.75">
-    <div style="font-size:20px;font-weight:900;color:#fff">${fmtDate(teste.data)}</div>
-    <div>${teste.hora||"--"}</div>
-    <div style="margin-top:3px">Gerado em ${hoje}</div>
-  </div>
-</div>
-
-${incluirPerim?`<div class="kpis">
-  <div class="kpi"><div class="kpi-val" style="color:#22c55e">${totalZonas-problemCount}</div><div class="kpi-lbl">Zonas OK</div></div>
-  <div class="kpi"><div class="kpi-val" style="color:#ef4444">${problemCount}</div><div class="kpi-lbl">Com Problema</div></div>
-  <div class="kpi"><div class="kpi-val" style="color:#0ea5e9">${totalZonas}</div><div class="kpi-lbl">Total Zonas</div></div>
-</div>
-
-<div class="section">
-  <div class="section-title">Equipe</div>
-  <div class="info-grid">
-    <div class="info-item"><label>Realizou o Teste</label><span>${teste.quemFez||"—"}${teste.consultor?" · <b>Consultor Moked</b>":""}</span></div>
-    <div class="info-item"><label>Acompanhou (Central)</label><span>${teste.centralAcompanhou||"—"}</span></div>
-    <div class="info-item"><label>Turno / Horário</label><span>${teste.turno} · ${teste.hora||"--"}</span></div>
-  </div>
-</div>
-
-<!-- MAPA PERIMETRAL -->
-${pcfg.mapaB64?`<div class="section" style="page-break-inside:avoid">
-  <div class="section-title">Mapa Perimetral</div>
-  <div class="map-wrap">
-    <img src="data:image/jpeg;base64,${pcfg.mapaB64}" alt="Mapa ${project.id}"/>
-    <svg style="position:absolute;top:0;left:0;width:100%;height:100%" viewBox="0 0 100 100" preserveAspectRatio="none">
-      ${svgMarkers}
-    </svg>
-    <div style="position:absolute;bottom:6px;right:6px;background:rgba(0,0,0,0.65);border-radius:5px;padding:4px 8px;display:flex;gap:10px">
-      <span style="font-size:9px;color:#22c55e;font-weight:700">● OK</span>
-      <span style="font-size:9px;color:#f59e0b;font-weight:700">● Parcial</span>
-      <span style="font-size:9px;color:#ef4444;font-weight:700">● Inoperante</span>
-    </div>
-  </div>
-</div>`:""}
-
-<!-- STATUS DAS ZONAS -->
-<div class="section">
-  <div class="section-title">Status das Zonas</div>
-  <table>
-    <thead><tr><th>Zona</th><th>Status</th><th>Observação</th></tr></thead>
-    <tbody>${zonaRows}</tbody>
-  </table>
-</div>
-
-${(incluirRondas && (teste.rondas||[]).length) ? `
-<div class="section">
-  <div class="section-title">🚶 Continuidade da Ronda — ${(teste.rondas||[]).length} registro(s)</div>
-  <table>
-    <thead><tr><th>#</th><th>Hora</th><th>Executante</th><th>Observação</th></tr></thead>
-    <tbody>${(teste.rondas||[]).map((r,i)=>`<tr>
-      <td style="font-weight:700">${i+1}</td>
-      <td>${r.hora||"—"}</td>
-      <td>${String(r.executante||"—").replace(/</g,"&lt;")}</td>
-      <td style="font-size:11px;color:#64748b">${String(r.obs||"—").replace(/</g,"&lt;")}</td>
-    </tr>`).join("")}</tbody>
-  </table>
-</div>` : ""}
-
-${statsRows ? `
-<div class="section">
-  <div class="section-title">Taxa de Falha Histórica — ${teste.turno} (${historico.length} testes)</div>
-  <table>
-    <thead><tr><th>Zona</th><th style="text-align:center">Testes</th><th style="text-align:center">Falhas</th><th>Taxa de Falha</th><th>Criticidade</th></tr></thead>
-    <tbody>${statsRows}</tbody>
-  </table>
-</div>` : ""}
-`:""}
-
-<div class="footer">
-  <div>Moked CheckTest © Moked Consulting Security · ${project.id} — ${pcfg.clienteNome||project.name}</div>
-  <div style="margin-top:3px">${fmtDate(teste.data)} · ${teste.turno}</div>
-</div>
-</body></html>`;
-
-  const blob = new Blob([htmlComTituloPadrao(html)],{type:"text/html"});
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement("a");
-  a.href=url;
-  a.download=`perimetral_${project.id}_${teste.data}_${teste.turno}.html`;
-  a.click();
-  URL.revokeObjectURL(url);
+  // Padrão Moked do consolidado (Marcio, 14/12/2026) — ver relatorios/perimetralConsolidado.js
+  const html = gerarTestePerimetralHTML({ teste, historico: allTestes, project, pcfg, incluirRondas, incluirPerim });
+  baixarHtml(html, `perimetral_${project.id}_${teste.data}_${teste.turno}.html`);
 }
 
 // ── PDF CONSOLIDADO do período (padrão Moked — ver relatorios/perimetralConsolidado.js)
