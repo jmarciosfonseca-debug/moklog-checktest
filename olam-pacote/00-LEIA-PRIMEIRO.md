@@ -29,6 +29,7 @@ O pacote traz o código-fonte inteiro, uma ponte que faz esse código rodar em c
 | `03-logica/src/bancoSupabase.js` | A ponte: implementa `doc, getDoc, setDoc, getDocs, query, where, onSnapshot…` do Firestore em cima do Supabase | Trocar o import nas telas (seção 4) |
 | `04-telas-e-api/src/` | Todas as telas React (.jsx) e os módulos que ainda tocam Firebase; `api/` = funções serverless da Vercel; `firestore.rules`; `package.json` | Reaproveitar a estrutura e os formulários; adaptar ao design system do OLAM |
 | `05-modulos/` | Um arquivo por módulo (12 arquivos, índice em `00-indice.md`): dados, regras, saídas, código de referência, prioridade | Ler antes de implementar cada módulo |
+| `06-outras-areas/` | Projetos de **todas** as áreas (carga de `mk_projetos`, 46 projetos), cargos por divisão, inventário real do P939, endereços, e o prompt do módulo de inventário que estende o teste semanal para MokPat, MokImp, MokVip e MokRes | Rodar o SQL depois do schema; ler o prompt antes de estender para outra área |
 
 ## 3. O que é o Moked CheckTest (resumo)
 
@@ -83,6 +84,8 @@ Essa ponte existe para o OLAM entregar valor no primeiro dia sem reescrever 45 m
 **Etapa 2 — contratual 311A e 311B**: Supervisão (2 visitas/semana, 1 diurna e 1 noturna), Ronda Virtual, Bodycam, Fiscalização do Bolsão.
 
 **Etapa 3 — painel do consultor**: Painel do Projeto (nota 0–100), Visão 360, Relatório Geral do Projeto e da Carteira, PDF de equipamentos, Área do Cliente, Painel de Avisos. Tudo calculado pelos arquivos de `03-logica/`.
+
+**Etapa 4 — outras áreas**: com a MokLog no ar, estender para MokPat e MokImp pelo módulo de inventário (`06-outras-areas/prompt-inventario-outras-areas.md`); os projetos já estão em `mk_projetos`. MokVip e MokRes recebem a estrutura, sem projetos nem itens inventados.
 
 **Base, em paralelo**: Equipe e Equipamentos (cadastros), Informações da Empresa (logo dos relatórios), padrão Moked de documento, nome de arquivo "P601 Golgi Cajamar - Relatório …", WhatsApp Business.
 

@@ -1,0 +1,374 @@
+{
+ "geradoEm": "2026-12-14T19:23:10.974Z",
+ "observacao": "MokPat e MokImp: só código e segmento; nome e cliente ainda não cadastrados no CheckTest. MokVip e MokRes: sem projetos.",
+ "projetos": [
+  {
+   "id": "P601",
+   "nome": "Golgi Cajamar",
+   "divisao": "moklog",
+   "segmento": "logistica",
+   "cliente": "Golgi",
+   "teste_semanal": true
+  },
+  {
+   "id": "P602",
+   "nome": "Golgi Mauá",
+   "divisao": "moklog",
+   "segmento": "logistica",
+   "cliente": "Golgi",
+   "teste_semanal": true
+  },
+  {
+   "id": "P604",
+   "nome": "Golgi Jundiaí",
+   "divisao": "moklog",
+   "segmento": "logistica",
+   "cliente": "Golgi",
+   "teste_semanal": true
+  },
+  {
+   "id": "P605",
+   "nome": "Golgi Dutra",
+   "divisao": "moklog",
+   "segmento": "logistica",
+   "cliente": "Golgi",
+   "teste_semanal": true
+  },
+  {
+   "id": "P606",
+   "nome": "Golgi Duque de Caxias",
+   "divisao": "moklog",
+   "segmento": "logistica",
+   "cliente": "Golgi",
+   "teste_semanal": true
+  },
+  {
+   "id": "P607",
+   "nome": "Golgi Brasília",
+   "divisao": "moklog",
+   "segmento": "logistica",
+   "cliente": "Golgi",
+   "teste_semanal": true
+  },
+  {
+   "id": "P311A",
+   "nome": "Mega Curitiba",
+   "divisao": "moklog",
+   "segmento": "logistica",
+   "cliente": "Mega",
+   "teste_semanal": true
+  },
+  {
+   "id": "P311B",
+   "nome": "Mega Itajaí",
+   "divisao": "moklog",
+   "segmento": "logistica",
+   "cliente": "Mega",
+   "teste_semanal": true
+  },
+  {
+   "id": "P505",
+   "nome": "Klog Guarulhos",
+   "divisao": "moklog",
+   "segmento": "logistica",
+   "cliente": "Klog",
+   "teste_semanal": true
+  },
+  {
+   "id": "P260A",
+   "nome": "Jatinox Unidade A",
+   "divisao": "moklog",
+   "segmento": "logistica",
+   "cliente": "Jatinox",
+   "teste_semanal": true
+  },
+  {
+   "id": "P260B",
+   "nome": "Jatinox Unidade B",
+   "divisao": "moklog",
+   "segmento": "logistica",
+   "cliente": "Jatinox",
+   "teste_semanal": false
+  },
+  {
+   "id": "P260C",
+   "nome": "Jatinox Unidade C",
+   "divisao": "moklog",
+   "segmento": "logistica",
+   "cliente": "Jatinox",
+   "teste_semanal": false
+  },
+  {
+   "id": "P032",
+   "nome": null,
+   "divisao": "mokpat",
+   "segmento": "residencial",
+   "cliente": null,
+   "teste_semanal": false
+  },
+  {
+   "id": "P035",
+   "nome": null,
+   "divisao": "mokpat",
+   "segmento": "residencial",
+   "cliente": null,
+   "teste_semanal": false
+  },
+  {
+   "id": "P160",
+   "nome": null,
+   "divisao": "mokpat",
+   "segmento": "residencial",
+   "cliente": null,
+   "teste_semanal": false
+  },
+  {
+   "id": "P256",
+   "nome": null,
+   "divisao": "mokpat",
+   "segmento": "residencial",
+   "cliente": null,
+   "teste_semanal": false
+  },
+  {
+   "id": "P380",
+   "nome": null,
+   "divisao": "mokpat",
+   "segmento": "residencial",
+   "cliente": null,
+   "teste_semanal": false
+  },
+  {
+   "id": "P560",
+   "nome": null,
+   "divisao": "mokpat",
+   "segmento": "residencial",
+   "cliente": null,
+   "teste_semanal": false
+  },
+  {
+   "id": "P740",
+   "nome": null,
+   "divisao": "mokpat",
+   "segmento": "comercial",
+   "cliente": null,
+   "teste_semanal": false
+  },
+  {
+   "id": "P770",
+   "nome": null,
+   "divisao": "mokpat",
+   "segmento": "comercial",
+   "cliente": null,
+   "teste_semanal": false
+  },
+  {
+   "id": "P777",
+   "nome": null,
+   "divisao": "mokpat",
+   "segmento": "comercial",
+   "cliente": null,
+   "teste_semanal": false
+  },
+  {
+   "id": "P868",
+   "nome": null,
+   "divisao": "mokpat",
+   "segmento": "comercial",
+   "cliente": null,
+   "teste_semanal": false
+  },
+  {
+   "id": "P925",
+   "nome": null,
+   "divisao": "mokpat",
+   "segmento": "residencial",
+   "cliente": null,
+   "teste_semanal": false
+  },
+  {
+   "id": "P936",
+   "nome": null,
+   "divisao": "mokpat",
+   "segmento": "residencial",
+   "cliente": null,
+   "teste_semanal": false
+  },
+  {
+   "id": "P939",
+   "nome": null,
+   "divisao": "mokpat",
+   "segmento": "residencial",
+   "cliente": null,
+   "teste_semanal": true
+  },
+  {
+   "id": "P946",
+   "nome": null,
+   "divisao": "mokpat",
+   "segmento": "residencial",
+   "cliente": null,
+   "teste_semanal": false
+  },
+  {
+   "id": "P947",
+   "nome": null,
+   "divisao": "mokpat",
+   "segmento": "residencial",
+   "cliente": null,
+   "teste_semanal": false
+  },
+  {
+   "id": "P955",
+   "nome": null,
+   "divisao": "mokpat",
+   "segmento": "residencial",
+   "cliente": null,
+   "teste_semanal": false
+  },
+  {
+   "id": "P956",
+   "nome": null,
+   "divisao": "mokpat",
+   "segmento": "residencial",
+   "cliente": null,
+   "teste_semanal": false
+  },
+  {
+   "id": "P703",
+   "nome": null,
+   "divisao": "mokimp",
+   "segmento": "comercial",
+   "cliente": null,
+   "teste_semanal": false
+  },
+  {
+   "id": "P760",
+   "nome": null,
+   "divisao": "mokimp",
+   "segmento": "comercial",
+   "cliente": null,
+   "teste_semanal": false
+  },
+  {
+   "id": "P761",
+   "nome": null,
+   "divisao": "mokimp",
+   "segmento": "comercial",
+   "cliente": null,
+   "teste_semanal": false
+  },
+  {
+   "id": "P763",
+   "nome": null,
+   "divisao": "mokimp",
+   "segmento": "comercial",
+   "cliente": null,
+   "teste_semanal": false
+  },
+  {
+   "id": "P931",
+   "nome": null,
+   "divisao": "mokimp",
+   "segmento": "residencial",
+   "cliente": null,
+   "teste_semanal": false
+  },
+  {
+   "id": "P932",
+   "nome": null,
+   "divisao": "mokimp",
+   "segmento": "residencial",
+   "cliente": null,
+   "teste_semanal": false
+  },
+  {
+   "id": "P942",
+   "nome": null,
+   "divisao": "mokimp",
+   "segmento": "residencial",
+   "cliente": null,
+   "teste_semanal": false
+  },
+  {
+   "id": "P944",
+   "nome": null,
+   "divisao": "mokimp",
+   "segmento": "residencial",
+   "cliente": null,
+   "teste_semanal": false
+  },
+  {
+   "id": "P950",
+   "nome": null,
+   "divisao": "mokimp",
+   "segmento": "residencial",
+   "cliente": null,
+   "teste_semanal": false
+  },
+  {
+   "id": "P951",
+   "nome": null,
+   "divisao": "mokimp",
+   "segmento": "residencial",
+   "cliente": null,
+   "teste_semanal": false
+  },
+  {
+   "id": "P952",
+   "nome": null,
+   "divisao": "mokimp",
+   "segmento": "residencial",
+   "cliente": null,
+   "teste_semanal": false
+  },
+  {
+   "id": "P953",
+   "nome": null,
+   "divisao": "mokimp",
+   "segmento": "residencial",
+   "cliente": null,
+   "teste_semanal": false
+  },
+  {
+   "id": "P954",
+   "nome": null,
+   "divisao": "mokimp",
+   "segmento": "residencial",
+   "cliente": null,
+   "teste_semanal": false
+  },
+  {
+   "id": "P957",
+   "nome": null,
+   "divisao": "mokimp",
+   "segmento": "residencial",
+   "cliente": null,
+   "teste_semanal": false
+  },
+  {
+   "id": "P958",
+   "nome": null,
+   "divisao": "mokimp",
+   "segmento": "residencial",
+   "cliente": null,
+   "teste_semanal": false
+  },
+  {
+   "id": "P959",
+   "nome": null,
+   "divisao": "mokimp",
+   "segmento": "residencial",
+   "cliente": null,
+   "teste_semanal": false
+  },
+  {
+   "id": "P961",
+   "nome": null,
+   "divisao": "mokimp",
+   "segmento": "residencial",
+   "cliente": null,
+   "teste_semanal": false
+  }
+ ]
+}
