@@ -5,7 +5,7 @@
 //   1. Rode 01-supabase/schema.sql no projeto Supabase.
 //   2. npm i @supabase/supabase-js
 //   3. SUPABASE_URL=https://xxxx.supabase.co SUPABASE_SERVICE_ROLE_KEY=... node importar-supabase.mjs ./export
-//      ou: node importar-supabase.mjs ./checktest-export-completo.json (arquivo único gerado pela Moked)
+//      ou: node importar-supabase.mjs ./checktest-export-completo-2026-12-14.json.gz (arquivo único gerado pela Moked; .gz ou .json)
 //      (service_role ignora o RLS; nunca exponha essa chave no front-end)
 //   4. Rode de novo quando quiser: é idempotente (upsert por caminho).
 // Ao final imprime a conferência: documentos por coleção no arquivo e no banco. Os números têm de bater.
@@ -20,9 +20,11 @@ const LOTE = 200;
 // Aceita a pasta ./export (um JSON por coleção) OU um arquivo único checktest-export-completo.json
 // ({ schema, exportadoEm, colecoes: {nome: {documentosRaiz, documentosComSub}}, dados: {nome: [docs]} }).
 import { statSync } from "node:fs";
+import { gunzipSync } from "node:zlib";
 const fontes = [];
 if (statSync(pasta).isFile()) {
-  const unico = JSON.parse(readFileSync(pasta, "utf8"));
+  const bruto = readFileSync(pasta);
+  const unico = JSON.parse(pasta.endsWith(".gz") ? gunzipSync(bruto).toString("utf8") : bruto.toString("utf8"));
   for (const [nome, docs] of Object.entries(unico.dados || {})) fontes.push([`${nome}.json`, docs]);
 } else {
   for (const f of readdirSync(pasta).filter((f) => f.endsWith(".json") && !f.startsWith("_"))) fontes.push([f, JSON.parse(readFileSync(join(pasta, f), "utf8"))]);
