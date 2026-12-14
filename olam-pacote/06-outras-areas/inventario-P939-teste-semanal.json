@@ -1,0 +1,602 @@
+{
+ "projeto": "P939",
+ "divisao": "mokpat",
+ "segmento": "residencial",
+ "fonte": "inventarioDivisoes.js (planilha MokPat, 12/11/2026)",
+ "itensDoInventario": [
+  {
+   "numeroPlanilha": 1,
+   "nome": "Câmera CFTV fixa",
+   "quantidade": 38,
+   "prefixo": null,
+   "grupo": "cftv"
+  },
+  {
+   "numeroPlanilha": 5,
+   "nome": "NVR / Servidor de gravação",
+   "quantidade": 1,
+   "prefixo": null,
+   "grupo": "cftv"
+  },
+  {
+   "numeroPlanilha": 6,
+   "nome": "Monitor de CFTV – CCO",
+   "quantidade": 4,
+   "prefixo": "Monitor",
+   "grupo": "cco"
+  },
+  {
+   "numeroPlanilha": 7,
+   "nome": "Monitor de CFTV – Portaria/Recepção",
+   "quantidade": 4,
+   "prefixo": "Monitor",
+   "grupo": "cco"
+  },
+  {
+   "numeroPlanilha": 8,
+   "nome": "Joystick / Mesa de CFTV",
+   "quantidade": 1,
+   "prefixo": null,
+   "grupo": "cco"
+  },
+  {
+   "numeroPlanilha": 16,
+   "nome": "Eclusa de pedestre (clausura)",
+   "quantidade": 2,
+   "prefixo": "Eclusa",
+   "grupo": "acesso"
+  },
+  {
+   "numeroPlanilha": 17,
+   "nome": "Porta blindada",
+   "quantidade": 1,
+   "prefixo": null,
+   "grupo": "acesso"
+  },
+  {
+   "numeroPlanilha": 18,
+   "nome": "Fechadura eletromagnética (eletroímã)",
+   "quantidade": 6,
+   "prefixo": null,
+   "grupo": "acesso"
+  },
+  {
+   "numeroPlanilha": 19,
+   "nome": "Fechadura eletrônica / elétrica",
+   "quantidade": 6,
+   "prefixo": null,
+   "grupo": "acesso"
+  },
+  {
+   "numeroPlanilha": 21,
+   "nome": "Interfone / Porteiro eletrônico",
+   "quantidade": 8,
+   "prefixo": null,
+   "grupo": "comunicacao"
+  },
+  {
+   "numeroPlanilha": 29,
+   "nome": "Portão automático de garagem",
+   "quantidade": 2,
+   "prefixo": "Portão",
+   "grupo": "acesso"
+  },
+  {
+   "numeroPlanilha": 31,
+   "nome": "Motor de portão",
+   "quantidade": 3,
+   "prefixo": "Motor",
+   "grupo": "acesso"
+  },
+  {
+   "numeroPlanilha": 32,
+   "nome": "Eclusa veicular",
+   "quantidade": 1,
+   "prefixo": null,
+   "grupo": "acesso"
+  },
+  {
+   "numeroPlanilha": 34,
+   "nome": "Sensor anti-esmagamento",
+   "quantidade": 2,
+   "prefixo": null,
+   "grupo": "acesso"
+  },
+  {
+   "numeroPlanilha": 35,
+   "nome": "Semáforo / Sinalização de via",
+   "quantidade": 2,
+   "prefixo": null,
+   "grupo": "acesso"
+  },
+  {
+   "numeroPlanilha": 37,
+   "nome": "Controle veicular (Sistema Linear)",
+   "quantidade": 1,
+   "prefixo": null,
+   "grupo": "acesso"
+  },
+  {
+   "numeroPlanilha": 40,
+   "nome": "Leitor facial",
+   "quantidade": 1,
+   "prefixo": null,
+   "grupo": "acesso"
+  },
+  {
+   "numeroPlanilha": 44,
+   "nome": "Controladora de acesso",
+   "quantidade": 1,
+   "prefixo": null,
+   "grupo": "acesso"
+  },
+  {
+   "numeroPlanilha": 45,
+   "nome": "Software / Sistema de controle de acesso",
+   "quantidade": 2,
+   "prefixo": "Sistema",
+   "grupo": "acesso"
+  },
+  {
+   "numeroPlanilha": 46,
+   "nome": "Monitor de controle de acesso (CDA)",
+   "quantidade": 2,
+   "prefixo": "Monitor",
+   "grupo": "cco"
+  },
+  {
+   "numeroPlanilha": 59,
+   "nome": "Botão de pânico móvel",
+   "quantidade": 2,
+   "prefixo": "Móvel",
+   "grupo": "panico"
+  },
+  {
+   "numeroPlanilha": 60,
+   "nome": "Central de alarme",
+   "quantidade": 1,
+   "prefixo": null,
+   "grupo": "perimetro"
+  },
+  {
+   "numeroPlanilha": 63,
+   "nome": "Sensor magnético de porta / janela",
+   "quantidade": 3,
+   "prefixo": null,
+   "grupo": "perimetro"
+  },
+  {
+   "numeroPlanilha": 64,
+   "nome": "Cerca elétrica",
+   "quantidade": 2,
+   "prefixo": "Zona",
+   "grupo": "perimetro"
+  },
+  {
+   "numeroPlanilha": 65,
+   "nome": "Sirene",
+   "quantidade": 1,
+   "prefixo": null,
+   "grupo": "perimetro"
+  },
+  {
+   "numeroPlanilha": 70,
+   "nome": "Central / Painel SDAI",
+   "quantidade": 1,
+   "prefixo": null,
+   "grupo": "incendio"
+  },
+  {
+   "numeroPlanilha": 71,
+   "nome": "Acionador manual",
+   "quantidade": 6,
+   "prefixo": null,
+   "grupo": "incendio"
+  },
+  {
+   "numeroPlanilha": 76,
+   "nome": "Computador / Estação de trabalho",
+   "quantidade": 1,
+   "prefixo": null,
+   "grupo": "cco"
+  },
+  {
+   "numeroPlanilha": 77,
+   "nome": "Mesa controladora / Botoeiras",
+   "quantidade": 1,
+   "prefixo": null,
+   "grupo": "cco"
+  },
+  {
+   "numeroPlanilha": 79,
+   "nome": "Telefone / Ramal",
+   "quantidade": 1,
+   "prefixo": null,
+   "grupo": "comunicacao"
+  },
+  {
+   "numeroPlanilha": 80,
+   "nome": "Link de internet",
+   "quantidade": 1,
+   "prefixo": null,
+   "grupo": "comunicacao"
+  },
+  {
+   "numeroPlanilha": 81,
+   "nome": "Nobreak",
+   "quantidade": 3,
+   "prefixo": "Nobreak",
+   "grupo": "energia"
+  },
+  {
+   "numeroPlanilha": 82,
+   "nome": "Gerador",
+   "quantidade": 1,
+   "prefixo": null,
+   "grupo": "energia"
+  },
+  {
+   "numeroPlanilha": 83,
+   "nome": "Ar-condicionado CCO / Portaria",
+   "quantidade": 1,
+   "prefixo": null,
+   "grupo": "infra"
+  },
+  {
+   "numeroPlanilha": 84,
+   "nome": "Rádio comunicador (HT)",
+   "quantidade": 6,
+   "prefixo": "Rádio",
+   "grupo": "comunicacao"
+  },
+  {
+   "numeroPlanilha": 90,
+   "nome": "Claviculário / Gerenciador de chaves",
+   "quantidade": 1,
+   "prefixo": null,
+   "grupo": "infra"
+  },
+  {
+   "numeroPlanilha": 91,
+   "nome": "Cofre",
+   "quantidade": 1,
+   "prefixo": null,
+   "grupo": "infra"
+  }
+ ],
+ "categoriasDoTeste": [
+  {
+   "id": "cftv",
+   "label": "01 - CÂMERA CFTV FIXA",
+   "type": "count",
+   "total": 38
+  },
+  {
+   "id": "inv_05",
+   "label": "02 - NVR / SERVIDOR DE GRAVAÇÃO",
+   "grupo": "cftv",
+   "type": "single"
+  },
+  {
+   "id": "inv_06",
+   "label": "03 - MONITOR DE CFTV – CCO",
+   "grupo": "cco",
+   "type": "items",
+   "itemLabels": [
+    "Monitor 01",
+    "Monitor 02",
+    "Monitor 03",
+    "Monitor 04"
+   ]
+  },
+  {
+   "id": "inv_07",
+   "label": "04 - MONITOR DE CFTV – PORTARIA/RECEPÇÃO",
+   "grupo": "cco",
+   "type": "items",
+   "itemLabels": [
+    "Monitor 01",
+    "Monitor 02",
+    "Monitor 03",
+    "Monitor 04"
+   ]
+  },
+  {
+   "id": "inv_08",
+   "label": "05 - JOYSTICK / MESA DE CFTV",
+   "grupo": "cco",
+   "type": "single"
+  },
+  {
+   "id": "inv_16",
+   "label": "06 - ECLUSA DE PEDESTRE (CLAUSURA)",
+   "grupo": "acesso",
+   "type": "items",
+   "itemLabels": [
+    "Eclusa 01",
+    "Eclusa 02"
+   ]
+  },
+  {
+   "id": "inv_17",
+   "label": "07 - PORTA BLINDADA",
+   "grupo": "acesso",
+   "type": "single"
+  },
+  {
+   "id": "inv_18",
+   "label": "08 - FECHADURA ELETROMAGNÉTICA (ELETROÍMÃ)",
+   "grupo": "acesso",
+   "type": "items",
+   "itemLabels": [
+    "01",
+    "02",
+    "03",
+    "04",
+    "05",
+    "06"
+   ]
+  },
+  {
+   "id": "inv_19",
+   "label": "09 - FECHADURA ELETRÔNICA / ELÉTRICA",
+   "grupo": "acesso",
+   "type": "items",
+   "itemLabels": [
+    "01",
+    "02",
+    "03",
+    "04",
+    "05",
+    "06"
+   ]
+  },
+  {
+   "id": "inv_21",
+   "label": "10 - INTERFONE / PORTEIRO ELETRÔNICO",
+   "grupo": "comunicacao",
+   "type": "items",
+   "itemLabels": [
+    "01",
+    "02",
+    "03",
+    "04",
+    "05",
+    "06",
+    "07",
+    "08"
+   ]
+  },
+  {
+   "id": "inv_29",
+   "label": "11 - PORTÃO AUTOMÁTICO DE GARAGEM",
+   "grupo": "acesso",
+   "type": "items",
+   "itemLabels": [
+    "Portão 01",
+    "Portão 02"
+   ]
+  },
+  {
+   "id": "inv_31",
+   "label": "12 - MOTOR DE PORTÃO",
+   "grupo": "acesso",
+   "type": "items",
+   "itemLabels": [
+    "Motor 01",
+    "Motor 02",
+    "Motor 03"
+   ]
+  },
+  {
+   "id": "inv_32",
+   "label": "13 - ECLUSA VEICULAR",
+   "grupo": "acesso",
+   "type": "single"
+  },
+  {
+   "id": "inv_34",
+   "label": "14 - SENSOR ANTI-ESMAGAMENTO",
+   "grupo": "acesso",
+   "type": "items",
+   "itemLabels": [
+    "01",
+    "02"
+   ]
+  },
+  {
+   "id": "inv_35",
+   "label": "15 - SEMÁFORO / SINALIZAÇÃO DE VIA",
+   "grupo": "acesso",
+   "type": "items",
+   "itemLabels": [
+    "01",
+    "02"
+   ]
+  },
+  {
+   "id": "inv_37",
+   "label": "16 - CONTROLE VEICULAR (SISTEMA LINEAR)",
+   "grupo": "acesso",
+   "type": "single"
+  },
+  {
+   "id": "inv_40",
+   "label": "17 - LEITOR FACIAL",
+   "grupo": "acesso",
+   "type": "single"
+  },
+  {
+   "id": "inv_44",
+   "label": "18 - CONTROLADORA DE ACESSO",
+   "grupo": "acesso",
+   "type": "single"
+  },
+  {
+   "id": "inv_45",
+   "label": "19 - SOFTWARE / SISTEMA DE CONTROLE DE ACESSO",
+   "grupo": "acesso",
+   "type": "items",
+   "itemLabels": [
+    "Sistema 01",
+    "Sistema 02"
+   ]
+  },
+  {
+   "id": "inv_46",
+   "label": "20 - MONITOR DE CONTROLE DE ACESSO (CDA)",
+   "grupo": "cco",
+   "type": "items",
+   "itemLabels": [
+    "Monitor 01",
+    "Monitor 02"
+   ]
+  },
+  {
+   "id": "inv_59",
+   "label": "21 - BOTÃO DE PÂNICO MÓVEL",
+   "grupo": "panico",
+   "type": "items",
+   "itemLabels": [
+    "Móvel 01",
+    "Móvel 02"
+   ]
+  },
+  {
+   "id": "inv_60",
+   "label": "22 - CENTRAL DE ALARME",
+   "grupo": "perimetro",
+   "type": "single"
+  },
+  {
+   "id": "inv_63",
+   "label": "23 - SENSOR MAGNÉTICO DE PORTA / JANELA",
+   "grupo": "perimetro",
+   "type": "items",
+   "itemLabels": [
+    "01",
+    "02",
+    "03"
+   ]
+  },
+  {
+   "id": "inv_64",
+   "label": "24 - CERCA ELÉTRICA",
+   "grupo": "perimetro",
+   "type": "items",
+   "itemLabels": [
+    "Zona 01",
+    "Zona 02"
+   ]
+  },
+  {
+   "id": "inv_65",
+   "label": "25 - SIRENE",
+   "grupo": "perimetro",
+   "type": "single"
+  },
+  {
+   "id": "inv_70",
+   "label": "26 - CENTRAL / PAINEL SDAI",
+   "grupo": "incendio",
+   "type": "single"
+  },
+  {
+   "id": "inv_71",
+   "label": "27 - ACIONADOR MANUAL",
+   "grupo": "incendio",
+   "type": "items",
+   "itemLabels": [
+    "01",
+    "02",
+    "03",
+    "04",
+    "05",
+    "06"
+   ]
+  },
+  {
+   "id": "inv_76",
+   "label": "28 - COMPUTADOR / ESTAÇÃO DE TRABALHO",
+   "grupo": "cco",
+   "type": "single"
+  },
+  {
+   "id": "inv_77",
+   "label": "29 - MESA CONTROLADORA / BOTOEIRAS",
+   "grupo": "cco",
+   "type": "single"
+  },
+  {
+   "id": "inv_79",
+   "label": "30 - TELEFONE / RAMAL",
+   "grupo": "comunicacao",
+   "type": "single"
+  },
+  {
+   "id": "inv_80",
+   "label": "31 - LINK DE INTERNET",
+   "grupo": "comunicacao",
+   "type": "single"
+  },
+  {
+   "id": "inv_81",
+   "label": "32 - NOBREAK",
+   "grupo": "energia",
+   "type": "items",
+   "itemLabels": [
+    "Nobreak 01",
+    "Nobreak 02",
+    "Nobreak 03"
+   ]
+  },
+  {
+   "id": "inv_82",
+   "label": "33 - GERADOR",
+   "grupo": "energia",
+   "type": "single"
+  },
+  {
+   "id": "inv_83",
+   "label": "34 - AR-CONDICIONADO CCO / PORTARIA",
+   "grupo": "infra",
+   "type": "single"
+  },
+  {
+   "id": "inv_84",
+   "label": "35 - RÁDIO COMUNICADOR (HT)",
+   "grupo": "comunicacao",
+   "type": "items",
+   "itemLabels": [
+    "Rádio 01",
+    "Rádio 02",
+    "Rádio 03",
+    "Rádio 04",
+    "Rádio 05",
+    "Rádio 06"
+   ]
+  },
+  {
+   "id": "inv_90",
+   "label": "36 - CLAVICULÁRIO / GERENCIADOR DE CHAVES",
+   "grupo": "infra",
+   "type": "single"
+  },
+  {
+   "id": "inv_91",
+   "label": "37 - COFRE",
+   "grupo": "infra",
+   "type": "single"
+  },
+  {
+   "id": "manutencao",
+   "label": "38 - VISITA DE MANUTENÇÃO",
+   "type": "maintenance"
+  },
+  {
+   "id": "infra",
+   "label": "39 - INFRAESTRUTURA / OBS.",
+   "type": "notes"
+  }
+ ]
+}

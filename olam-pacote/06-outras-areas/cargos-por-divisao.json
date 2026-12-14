@@ -1,0 +1,35 @@
+{
+ "moklog": [
+  "VSPP Líder",
+  "Vigilante Líder",
+  "Vig CCO",
+  "Porteiro CCO",
+  "VSPP Apoio",
+  "Vigilante Apoio",
+  "Vigilante",
+  "CDA",
+  "Recepção"
+ ],
+ "mokpat": [
+  "VSPP Líder",
+  "VSPP Apoio",
+  "Vigilante de Monitoramento",
+  "Vigilante",
+  "Controlador de Acesso",
+  "Recepcionista",
+  "Porteiro",
+  "Mensageiro",
+  "Ascensorista"
+ ],
+ "mokimp": [
+  "VSPP Líder",
+  "VSPP Apoio",
+  "Vigilante de Monitoramento",
+  "Vigilante",
+  "Controlador de Acesso",
+  "Recepcionista",
+  "Porteiro",
+  "Mensageiro",
+  "Ascensorista"
+ ]
+}
