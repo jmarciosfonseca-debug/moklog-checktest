@@ -99,3 +99,20 @@ test('tela: líder do mapa, energia puxada, marca, conta RS e conclui — abre o
   expect(tid('fds-col-sexN').textContent).toContain('●');
   await act(async()=>root.unmount());host.remove();
 });
+
+test('rodapé do teste semanal aparece mesmo sem ninguém preencher', () => {
+  const f = faixaDoTesteSemanal({ projetoId:'P602', sexta:SEX, plantoes:{}, vazio:true });
+  expect(f).toContain('Nenhum plantão preencheu o Resumo do Fim de Semana');
+  expect((f.match(/não concluído/g)||[]).length).toBe(5);
+  expect(faixaDoTesteSemanal({ projetoId:'P602', sexta:SEX, plantoes:{}, erro:true })).toContain('Não foi possível ler');
+});
+
+test('resumo do teste: sempre devolve algo para projeto MokLog', async () => {
+  const fs = require('firebase/firestore');
+  fs.getDoc.mockResolvedValueOnce({ exists: () => false });
+  const { resumoDoTeste } = require('./dados');
+  expect(await resumoDoTeste('P602', '2026-12-13')).toMatchObject({ sexta:SEX, vazio:true });
+  fs.getDoc.mockRejectedValueOnce(new Error('x'));
+  expect(await resumoDoTeste('P602', '2026-12-14')).toMatchObject({ sexta:SEX, erro:true });
+  expect(await resumoDoTeste('SINGLE-1', '2026-12-13')).toBeNull();
+});

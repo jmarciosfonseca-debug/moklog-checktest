@@ -25,6 +25,8 @@ export function faixaDoTesteSemanal(resumo) {
   const cs = conclusao(resumo);
   const caixa = (c) => `<div style="flex:1;min-width:0;border:1px solid ${c.tipo === "alt" ? "#fca5a5" : c.tipo === "ok" ? "#bbf7d0" : "#e5e7eb"};background:${c.tipo === "alt" ? "#fef2f2" : c.tipo === "ok" ? "#f0fdf4" : "#f9fafb"};border-radius:6px;padding:5px 7px;font-size:9.5px;line-height:1.35">
 <b>${c.p.curto} ${br(dataDoPlantao(resumo.sexta, c.p))}</b>${c.quem ? `<div style="color:#6b7280">${e(c.quem.replace(/^ · /, ""))}</div>` : ""}<div>${c.tipo === "ok" ? "sem alteração" : e(c.txt)}</div>${c.rs != null ? `<div style="color:#6b7280">RS ${c.rs}</div>` : ""}</div>`;
-  return `<section class="mk-sec" style="page-break-inside:avoid"><div class="mk-h2">Fim de semana <span class="mk-mu">· resumo dos líderes, ${br(resumo.sexta)} noite a ${br(somaDias(resumo.sexta, 3))} madrugada · ${totalRS(resumo)} RS</span></div>
-<div style="display:flex;gap:5px">${cs.map(caixa).join("")}</div></section>`;
+  const nota = resumo.erro ? "Não foi possível ler o Resumo do Fim de Semana ao gerar este relatório (sem conexão)."
+    : resumo.vazio ? "Nenhum plantão preencheu o Resumo do Fim de Semana no aplicativo." : "";
+  return `<section class="mk-sec" style="page-break-inside:avoid"><div class="mk-h2">Fim de semana <span class="mk-mu">· resumo dos líderes, ${br(resumo.sexta)} noite a ${br(somaDias(resumo.sexta, 3))} madrugada${nota ? "" : ` · ${totalRS(resumo)} RS`}</span></div>
+${nota ? `<p class="mk-nota" style="margin:0 0 5px">${nota}</p>` : ""}<div style="display:flex;gap:5px">${cs.map(caixa).join("")}</div></section>`;
 }

@@ -2,7 +2,7 @@
 import { getFirestore, doc, getDoc } from "firebase/firestore";
 import { getApps, initializeApp } from "firebase/app";
 import { setDoc } from "../fireGuard";
-import { somaDias } from "./regras";
+import { somaDias, aplica } from "./regras";
 
 const db = () => getFirestore(getApps()[0] || initializeApp({}));
 const ref = (pid, sexta) => doc(db(), "projects", pid, "resumo_fds", sexta);
@@ -19,8 +19,12 @@ export async function gravarPlantao(pid, sexta, key, plantao, base) {
   return novo;
 }
 // Para o rodapé do teste semanal: o fim de semana do teste (teste de domingo → sexta de 2 dias antes).
+export const sextaDoTeste = (dataTeste) => { const d = new Date(`${dataTeste}T12:00:00`); return somaDias(dataTeste, -((d.getDay() + 2) % 7)); };
+// Sempre devolve algo para o rodapé (14/12/2026): o resumo, ou { sexta, vazio } quando nenhum líder preencheu,
+// ou { sexta, erro } quando não deu para ler. Só fica de fora projeto sem Mapa de Equipe (fora da MokLog).
 export async function resumoDoTeste(pid, dataTeste) {
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(String(dataTeste || ""))) return null;
-  const d = new Date(`${dataTeste}T12:00:00`); let back = (d.getDay() + 2) % 7; // dias desde a sexta
-  try { return await lerResumo(pid, somaDias(dataTeste, -back)); } catch (e) { return null; }
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(String(dataTeste || "")) || !aplica(pid)) return null;
+  const sexta = sextaDoTeste(dataTeste);
+  try { return (await lerResumo(pid, sexta)) || { projetoId: pid, sexta, plantoes: {}, vazio: true }; }
+  catch (e) { return { projetoId: pid, sexta, plantoes: {}, erro: true }; }
 }

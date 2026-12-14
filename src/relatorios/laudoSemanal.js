@@ -261,7 +261,8 @@ export function montarLaudoSemanal(project, state, meta, { fimDeSemana = null, c
   }
 
   // ── Execução do teste (fecho: imprime junto da assinatura)
-  const preench = meta?.tempoPreenchimentoSeg ? `${Math.floor(meta.tempoPreenchimentoSeg / 60)} min${meta.tempoPreenchimentoSeg % 60 ? ` ${meta.tempoPreenchimentoSeg % 60} s` : ""}` : "—";
+  const tps = meta?.tempoPreenchimentoSeg;
+  const preench = !tps ? "—" : tps >= 3600 ? `${Math.floor(tps / 3600)}h${String(Math.floor((tps % 3600) / 60)).padStart(2, "0")}` : `${Math.floor(tps / 60)} min${tps % 60 ? ` ${tps % 60} s` : ""}`;
   const abertura = meta?.formAberturaAuto ? `${horaBR(meta.formAberturaAuto)} (automática)` : "—";
   const campo = (l, v, cls = "") => `<div class="ls-i"><div class="mk-lb">${l}</div><div class="${cls}">${v}</div></div>`;
   const execucao = single ? `<section class="mk-bloco"><div class="mk-h2">Execução da vistoria</div><div class="ls-info">
