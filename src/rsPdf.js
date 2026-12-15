@@ -32,6 +32,7 @@ function mascararTelefone(tel) {
   return `(${so.slice(0, 2)}) *****-${so.slice(-2)}`;
 }
 function numeroRS(project, registro) {
+  if (registro?.numero != null) return `RS-${String(registro.numero).padStart(5, "0")} · ${project?.id || ""}`;
   const seq = registro?.seq != null ? String(registro.seq).padStart(4, "0") : String(registro?.id || "----").slice(-8);
   return `MK-${project?.id || "RS"}-RS-${seq}`;
 }
