@@ -299,7 +299,7 @@ const EMAILJS_PUBLIC_KEY  = "qnGBgZu7xNKnavJb7";
 
 // Registro Situacional (RS) temporariamente trancado: só acessível via PIN gerencial.
 // Para reativar o módulo para todos os acessos, trocar para false e recommitar.
-const RS_TRANCADO = true;
+const RS_TRANCADO = false; // desbloqueado para a equipe em 15/12/2026 (Marcio)
 
 async function sendEmailJS(subject, message, fromName) {
   if (isDemo()) { console.log("🎭 demo: e-mail não enviado"); return true; } // demo: simula envio

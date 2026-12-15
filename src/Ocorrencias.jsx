@@ -27,6 +27,7 @@ import { useState, useEffect, useRef } from "react";
 import { initializeApp, getApps } from "firebase/app";
 import { getFirestore, doc, getDoc } from "firebase/firestore";
 import { setDoc } from "./fireGuard";
+import { proximoNumeroRS, fmtNumeroRS, buscarRS, rsVencidas, RS_RETENCAO_MESES } from "./rsNumero";
 import { getAccess, grantSession } from "./session";
 import {
   NATUREZAS, SEVERIDADES, FLAGS, RS_STATUS,
@@ -224,6 +225,7 @@ function corpoEmailRS(project, r){
   L.push("Ocorrencia: " + ((sub && sub.label) || r.subtipo || "-"));
   L.push("Severidade: " + (sevMap[sev] || sevLabel(sev)));
   if(r.reincidente) L.push("** REINCIDENTE - vinculado a " + ((r.reincidenteDe||[]).length) + " RS anterior(es) **");
+  if(r.numero!=null) L.push("Numero de registro: RS-" + String(r.numero).padStart(5,"0"));
   L.push("");
   L.push("DADOS DA OCORRENCIA");
   L.push("Data / Hora: " + fmtDataHoraBR(r.dataHora || r.registradoEm));
@@ -448,6 +450,7 @@ export default function Ocorrencias({ project, onBack, dark, onToggleTheme, shar
   const [form, setForm] = useState(emptyForm());
   const [janela, setJanela] = useState(30); // janela da recorrência (dias)
   const [filtroStatus, setFiltroStatus] = useState("todos"); // todos | pendente | arquivado
+  const [busca, setBusca] = useState(""); // número, título, placa, envolvido…
   const [reincIgnorada, setReincIgnorada] = useState(false);
   const [temRascunho, setTemRascunho] = useState(false);
   const [rascunhoSalvoEm, setRascunhoSalvoEm] = useState(null); // horario do ultimo salvamento de rascunho (feedback)
@@ -644,8 +647,15 @@ export default function Ocorrencias({ project, onBack, dark, onToggleTheme, shar
                         : (vCaminhao ? vCaminhao.placa : (!vLeve && !vCarreta && vecs[0] ? vecs[0].placa : ""));
       const legCarreta = vCarreta ? vCarreta.placa : "";
       const legVeiculo = vLeve ? vLeve.placa : "";
+      // Número de registro único (Marcio, 15/12/2026): só na primeira gravação; edição mantém.
+      let numero = form.numero;
+      if (numero == null) {
+        try { numero = await proximoNumeroRS(db); }
+        catch (e) { console.error("numero RS", e); numero = Math.max(0, ...registros.map(r => Number(r.numero) || 0)) + 1; }
+      }
       const novo = {
         ...form,
+        numero,
         envolvidos: envs,
         veiculos: vecs,
         assinatura: (form.assinatura && form.assinatura.trim()) ? form.assinatura.trim() : (form.lider || "").trim(),
@@ -1164,10 +1174,27 @@ export default function Ocorrencias({ project, onBack, dark, onToggleTheme, shar
   );
 
   // ── Tela: HISTÓRICO ──
-  const registrosFiltrados = registros.filter(r=>{
+  const registrosFiltrados = buscarRS(registros.filter(r=>{
     if(filtroStatus==="todos") return true;
     return (r.status||RS_STATUS.PENDENTE)===filtroStatus;
-  });
+  }), busca, { natureza:(k)=>getNatureza(k)?.label, subtipo:(k)=>getSubtipo(k)?.label });
+  const vencidas = rsVencidas(registros);
+  // Retenção (Marcio, 15/12/2026): mais de 12 meses → backup em PDF e arquivo morto (ocorrencias_arquivo/{pid}).
+  const fazerBackupEArquivar = async () => {
+    if(!adminAuth || vencidas.length===0) return;
+    if(!window.confirm(`${vencidas.length} RS com mais de ${RS_RETENCAO_MESES} meses.\n\n1) Será gerado o PDF do pacote (guarde o arquivo).\n2) Elas saem deste histórico e vão para o arquivo morto do projeto.\n\nContinuar?`)) return;
+    gerarPdfPacoteRS(project, vencidas, { titulo:`Backup — RS com mais de ${RS_RETENCAO_MESES} meses` });
+    try {
+      const refArq = doc(db, "ocorrencias_arquivo", project.id);
+      const snapArq = await getDoc(refArq);
+      const jaArq = snapArq.exists() ? (snapArq.data().registros||[]) : [];
+      const ids = new Set(vencidas.map(r=>r.id));
+      await setDoc(refArq, { registros: mergePorId(jaArq, vencidas), updatedAt:new Date().toISOString() });
+      const restantes = registros.filter(r=>!ids.has(r.id));
+      await setDoc(doc(db, COLLECTION, project.id), { registros: restantes, updatedAt:new Date().toISOString() });
+      setRegistros(restantes);
+    } catch(e){ console.error(e); alert("Não consegui mover para o arquivo morto. O PDF foi gerado; tente de novo."); }
+  };
 
   const telaHistorico = (
     <div style={{padding:"4px 12px", display:"flex", flexDirection:"column", gap:10}}>
@@ -1187,9 +1214,19 @@ export default function Ocorrencias({ project, onBack, dark, onToggleTheme, shar
         )}
       </div>
 
+      <input value={busca} onChange={e=>setBusca(e.target.value)} placeholder="Buscar por número (ex.: 23), título, placa, nome…"
+        aria-label="Buscar RS" style={{...S.inp, width:"100%", boxSizing:"border-box"}}/>
+      {vencidas.length>0 && (
+        <div style={{border:"1px solid #f59e0b66", background:"#f59e0b14", borderRadius:10, padding:"10px 12px", fontSize:12, ...S.txt}}>
+          <b>{vencidas.length} RS com mais de {RS_RETENCAO_MESES} meses.</b> Faça o backup em PDF e mova para o arquivo morto, para o histórico não acumular.
+          {adminAuth
+            ? <button onClick={fazerBackupEArquivar} style={{...S.btnSm, marginLeft:8, color:"#b45309", borderColor:"#f59e0b66", fontWeight:800}}>Backup em PDF e arquivar</button>
+            : <span style={{...S.txt2}}> (ação do gerencial)</span>}
+        </div>
+      )}
       {loading && <div style={{textAlign:"center", ...S.txt2, padding:20}}>Carregando...</div>}
       {!loading && registrosFiltrados.length===0 && (
-        <div style={{textAlign:"center", ...S.txt2, padding:30}}>Nenhuma ocorrência registrada.</div>
+        <div style={{textAlign:"center", ...S.txt2, padding:30}}>{busca ? `Nenhuma RS encontrada para "${busca}".` : "Nenhuma ocorrência registrada."}</div>
       )}
 
       {registrosFiltrados.map(r=>{
@@ -1203,7 +1240,7 @@ export default function Ocorrencias({ project, onBack, dark, onToggleTheme, shar
             <div style={{display:"flex", justifyContent:"space-between", alignItems:"flex-start", gap:8}}>
               <div style={{flex:1}}>
                 <div style={{fontSize:10, fontWeight:800, color:nat?.cor||"#64748b", letterSpacing:.5}}>
-                  {nat?.icon} {nat?.label || r.natureza}
+                  {r.numero!=null && <span style={{color:"#B21E27", marginRight:6}}>{fmtNumeroRS(r.numero)}</span>}{nat?.icon} {nat?.label || r.natureza}
                 </div>
                 <div style={{fontSize:14, fontWeight:700, ...S.txt, marginTop:2}}>
                   {r.resumo || sub?.label || "Ocorrência"}
@@ -1377,7 +1414,7 @@ export default function Ocorrencias({ project, onBack, dark, onToggleTheme, shar
         <div style={{background:"#8b5cf611", border:"1px solid #8b5cf644", borderRadius:12, padding:"12px 14px",
           display:"flex", justifyContent:"space-between", alignItems:"flex-start", gap:10}}>
           <div style={{flex:1}}>
-            <div style={{fontSize:10, fontWeight:800, color:nat?.cor||"#8b5cf6", letterSpacing:.5}}>{nat?.icon} {nat?.label||r.natureza}</div>
+            <div style={{fontSize:10, fontWeight:800, color:nat?.cor||"#8b5cf6", letterSpacing:.5}}>{r.numero!=null && <span style={{color:"#B21E27", marginRight:6}}>{fmtNumeroRS(r.numero)}</span>}{nat?.icon} {nat?.label||r.natureza}</div>
             <div style={{fontSize:17, fontWeight:800, ...S.txt, marginTop:3}}>{r.resumo || sub?.label || "Ocorrência"}</div>
             <div style={{fontSize:11.5, ...S.txt2, marginTop:3}}>{sub?.label}</div>
           </div>
