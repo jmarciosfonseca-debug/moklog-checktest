@@ -56,6 +56,42 @@ describe('tela própria', () => {
     expect(tid('nova-visita')).not.toBeNull();
   });
 
+  test('duas empresas ao mesmo tempo: rascunho mantém o cronômetro, nova visita abre outro, lista mostra as duas', async () => {
+    await digitar(q('[aria-label="Nome do técnico 1"]'),'Carlos');
+    await act(async()=>tid('tecnico-chegou').click());
+    await act(async()=>{ jest.advanceTimersByTime(10); });
+    // chegou outra empresa: nova visita sem parar a primeira
+    global.crypto.randomUUID=()=>'VT-2';
+    await act(async()=>tid('nova-visita').click());
+    global.crypto.randomUUID=()=>'VT-1';
+    expect(banco.find(r=>r.id==='VT-1')).toMatchObject({ rascunho:true, saidaEm:'' });
+    expect(tid('cronometro-visita')).toBeNull();                               // tela nova, sem chegada ainda
+    expect(host.querySelectorAll('[data-testid="visita-aberta"]').length).toBe(1); // a FM continua listada em cima
+    expect(tid('visita-aberta').textContent).toContain('FM Security');
+    await digitar(q('[aria-label="Empresa"]'),'Elevadores Atlas');
+    await digitar(q('[aria-label="Nome do técnico 1"]'),'Pedro');
+    await act(async()=>tid('tecnico-chegou').click());
+    await act(async()=>{ jest.advanceTimersByTime(20*60*1000); });
+    // salva rascunho: volta à lista com as duas em andamento, cada uma com o próprio tempo
+    await act(async()=>tid('guardar-rascunho').click());
+    expect(banco.filter(r=>r.rascunho && !r.saidaEm).length).toBe(2);
+    const chips=[...host.querySelectorAll('[data-testid="visita-aberta"]')].map(b=>b.textContent);
+    expect(chips.length).toBe(2);
+    expect(chips[0]).toContain('FM Security · 20 min');
+    expect(chips[1]).toContain('Elevadores Atlas · 20 min');
+    expect(tid('visita-msg').textContent).toMatch(/Rascunho salvo/);
+    // reabre a primeira: o cronômetro continua de onde estava
+    await act(async()=>host.querySelector('[data-testid="visita-aberta"]').click());
+    expect(q('[aria-label="Empresa"]').value).toBe('FM Security');
+    expect(tid('cronometro-visita').textContent).toBe('00:20:00');
+    await act(async()=>tid('parar-visita').click());
+    await digitar(q('[aria-label="O que o técnico fez"]'),'Troca de câmera');
+    await act(async()=>tid('concluir-visita').click());
+    expect(banco.find(r=>r.id==='VT-1')).toMatchObject({ rascunho:false, status:'concluida' });
+    expect(banco.find(r=>r.empresa==='Elevadores Atlas')).toMatchObject({ rascunho:true });   // a outra segue rodando
+    expect(host.querySelectorAll('[data-testid="visita-aberta"]').length).toBe(1);
+  });
+
   test('técnico chegou agora: um toque e o cronômetro começa', async () => {
     await digitar(q('[aria-label="Nome do técnico 1"]'),'Carlos');
     await act(async()=>tid('tecnico-chegou').click());

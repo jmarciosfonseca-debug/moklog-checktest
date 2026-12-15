@@ -78,6 +78,12 @@ test('botão da home: técnico no local, aguardando entrevista ou nenhum', async
   const ch = '2026-12-11T13:00:00.000Z';
   expect(visitaAberta([{ rascunho:true, chegadaEm:ch, saidaEm:'2026-12-11T14:00:00.000Z' }, { id:'a', rascunho:true, chegadaEm:ch }]).id).toBe('a');
   expect(visitaAberta([{ rascunho:false, chegadaEm:ch }])).toBeNull();
+  const { visitasAbertas, rotuloVisita } = require('./visitaTecnica');
+  // várias ao mesmo tempo: no local primeiro (chegada mais antiga antes), depois as que aguardam entrevista
+  const varias=[{ id:'b', rascunho:true, chegadaEm:'2026-12-11T13:30:00.000Z', empresa:'FM' }, { id:'c', rascunho:true, chegadaEm:ch, saidaEm:'2026-12-11T14:00:00.000Z', empresa:'Elevadores' }, { id:'a', rascunho:true, chegadaEm:ch, empresa:'HNA' }, { id:'x', rascunho:false, chegadaEm:ch }];
+  expect(visitasAbertas(varias).map(r=>r.id)).toEqual(['a','b','c']);
+  expect(rotuloVisita(varias[0], new Date('2026-12-11T14:05:00Z'))).toBe('FM · 35 min');
+  expect(rotuloVisita(varias[1])).toBe('Elevadores · aguardando entrevista');
   jest.useFakeTimers('modern'); jest.setSystemTime(new Date('2026-12-11T14:05:00Z'));
   const host=document.createElement('div');document.body.appendChild(host);const root=createRoot(host);
   const onAbrir=jest.fn();
@@ -85,6 +91,9 @@ test('botão da home: técnico no local, aguardando entrevista ou nenhum', async
   const ler=jest.fn(async()=>lista);
   await act(async()=>root.render(<BotaoVisitaTecnica projectId="P601" onAbrir={onAbrir} ler={ler} intervaloMs={1000}/>));
   expect(host.querySelector('[data-testid="visita-tecnica-sub"]').textContent).toBe('Técnico no local · 1h05 · HNA');
+  lista=[{ id:'a', rascunho:true, chegadaEm:ch, empresa:'HNA' }, { id:'b', rascunho:true, chegadaEm:'2026-12-11T13:45:00.000Z', empresa:'FM' }];
+  await act(async()=>{ jest.advanceTimersByTime(1100); });
+  expect(host.querySelector('[data-testid="visita-tecnica-sub"]').textContent).toBe('2 técnicos no local · HNA · 1h05 · FM · 20 min');
   lista=[{ id:'a', rascunho:true, chegadaEm:ch, saidaEm:'2026-12-11T14:00:00.000Z' }];
   await act(async()=>{ jest.advanceTimersByTime(1100); });
   expect(host.querySelector('[data-testid="visita-tecnica-sub"]').textContent).toBe('Visita aguardando a entrevista do líder');
