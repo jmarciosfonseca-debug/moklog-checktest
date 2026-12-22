@@ -1,17 +1,21 @@
 // Visita Técnica — tela própria, aberta pelo botão da home (Marcio, 11/12/2026). Onde começa, termina:
 // técnico(s), empresa, chegada (agora ou digitada), cronômetro, parar (agora ou digitada), o que fez, concluir.
+// Várias ao mesmo tempo (equipe, 15/12/2026): cada empresa é uma visita com o próprio cronômetro; "Salvar rascunho"
+// guarda e volta à lista, e "Nova visita" abre outra sem fechar a que está rodando.
 // Grava na Manutenção da CCO (cco_manutencao): a CCO vê a mesma visita, sem ninguém abrir a CCO para isso.
 import { useEffect, useRef, useState } from "react";
 import { initializeApp, getApps } from "firebase/app";
 import { getFirestore, doc, getDoc } from "firebase/firestore";
 import { setDoc } from "./fireGuard";
-import { horaDe, horaParaIso, minutosNoLocal, fmtDur, visitaAberta, mesclarVisita, empresasUsadas, nomesDosTecnicos, erroAoConcluir, resumoTempo } from "./visitaTecnica";
+import { horaDe, horaParaIso, minutosNoLocal, fmtDur, visitasAbertas, rotuloVisita, mesclarVisita, empresasUsadas, nomesDosTecnicos, erroAoConcluir, resumoTempo } from "./visitaTecnica";
 
 const COL = "cco_manutencao";
 const dbDe = () => getFirestore(getApps()[0] || initializeApp({}));
 const hoje = () => new Date().toLocaleDateString("sv-SE");
 const novoId = () => { try { return crypto.randomUUID(); } catch (e) { return `vt-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`; } };
 const turnoDe = (iso) => { const h = new Date(iso || Date.now()).getHours(); return h >= 6 && h < 18 ? "diurno" : "noturno"; };
+const novaVisita = (empresa = "") => ({ id: novoId(), data: hoje(), empresa, tecnicos: [""], chegadaEm: "", saidaEm: "", servico: "", proximoPasso: "", sistema: "", origem: "botao-visita" });
+const abrirRegistro = (ab) => ({ ...ab, servico: ab.servico || "", proximoPasso: ab.proximoPasso || "", tecnicos: ab.tecnicos && ab.tecnicos.length ? ab.tecnicos : String(ab.tecnico || "").split(",").map((x) => x.trim()).filter(Boolean).concat(ab.tecnico ? [] : [""]) });
 
 async function lerLista(pid) {
   const s = await getDoc(doc(dbDe(), COL, pid));
@@ -47,10 +51,11 @@ export default function VisitaTecnica({ project, onBack, dark = true, api = { le
     api.ler(project.id).then((l) => {
       if (!vivo) return;
       setLista(l);
-      const ab = visitaAberta(l);
+      const abertas = visitasAbertas(l);
       const ultimaEmpresa = empresasUsadas(l)[0] || "";
-      setV(ab ? { ...ab, tecnicos: ab.tecnicos && ab.tecnicos.length ? ab.tecnicos : String(ab.tecnico || "").split(",").map((x) => x.trim()).filter(Boolean).concat(ab.tecnico ? [] : [""]) }
-        : { id: novoId(), data: hoje(), empresa: ultimaEmpresa, tecnicos: [""], chegadaEm: "", saidaEm: "", servico: "", proximoPasso: "", sistema: "", origem: "botao-visita" });
+      if (abertas.length === 1) setV(abrirRegistro(abertas[0]));
+      else if (abertas.length === 0) setV(novaVisita(ultimaEmpresa));
+      else setV(null); // várias em andamento: mostra a lista para o líder escolher
       setCarregado(true);
     }).catch(() => { if (vivo) { setMsg({ tipo: "erro", txt: "Não consegui abrir as visitas agora. Verifique a conexão e tente de novo." }); setCarregado(true); } });
     return () => { vivo = false; if (timer.current) clearTimeout(timer.current); };
@@ -73,6 +78,14 @@ export default function VisitaTecnica({ project, onBack, dark = true, api = { le
       return nv;
     });
   };
+  // Salva o rascunho na hora (cronômetro continua pela chegada gravada) e volta à lista das visitas em andamento.
+  const guardarRascunho = async () => {
+    if (timer.current) clearTimeout(timer.current);
+    const tem = v && (v.chegadaEm || nomesDosTecnicos(v.tecnicos).length);
+    try { if (tem) await persistir(v); setMsg({ tipo: "ok", txt: tem ? "Rascunho salvo. O cronômetro continua contando; abra a visita de novo para concluir." : "" }); setV(null); }
+    catch (e) { setMsg({ tipo: "erro", txt: "Não foi salvo no servidor (sem conexão). Tente de novo." }); }
+  };
+  const trocarPara = async (reg) => { await guardarRascunho(); setMsg({ tipo: "", txt: "" }); setV(abrirRegistro(reg)); };
   const concluir = async () => {
     const e = erroAoConcluir(v);
     if (e) { setMsg({ tipo: "erro", txt: e }); return; }
@@ -89,6 +102,14 @@ export default function VisitaTecnica({ project, onBack, dark = true, api = { le
   const grande = (bg, cor = "#fff") => ({ width: "100%", border: "none", borderRadius: 12, padding: "15px", fontSize: 16, fontWeight: 900, color: cor, background: bg, cursor: "pointer" });
   const empresas = empresasUsadas(lista);
   const noLocal = v && v.chegadaEm && !v.saidaEm;
+  const abertas = visitasAbertas(lista).filter((r) => !v || r.id !== v.id);
+  const chip = (reg) => <button key={reg.id} data-testid="visita-aberta" onClick={() => trocarPara(reg)} style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10, width: "100%", textAlign: "left", background: c.card, color: c.tx, border: `1px solid ${reg.saidaEm ? c.bd : "#f59e0b"}`, borderRadius: 12, padding: "11px 12px", marginBottom: 8, cursor: "pointer" }}>
+    <div style={{ minWidth: 0 }}>
+      <div style={{ fontSize: 14, fontWeight: 800, color: reg.saidaEm ? c.tx : "#f59e0b" }}>{reg.saidaEm ? "⏸" : "●"} {rotuloVisita(reg)}</div>
+      <div style={{ fontSize: 12, color: c.sub, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{reg.tecnico || nomesDosTecnicos(reg.tecnicos).join(", ") || "técnico sem nome"} · chegou {horaDe(reg.chegadaEm)}</div>
+    </div>
+    <span style={{ fontSize: 13, fontWeight: 800, color: c.sub, flexShrink: 0 }}>Abrir ›</span>
+  </button>;
 
   return (
     <div style={{ minHeight: "100vh", background: c.bg, color: c.tx, fontFamily: "inherit" }}>
@@ -99,8 +120,16 @@ export default function VisitaTecnica({ project, onBack, dark = true, api = { le
         </div>
         {msg.txt && <div role={msg.tipo === "erro" ? "alert" : "status"} data-testid="visita-msg" style={{ ...card, borderColor: msg.tipo === "erro" ? "#ef4444" : "#16a34a", color: msg.tipo === "erro" ? "#fca5a5" : "#4ade80", fontWeight: 700, fontSize: 14 }}>{msg.txt}</div>}
         {!carregado && <div style={{ color: c.sub }}>Abrindo…</div>}
-        {carregado && !v && <button data-testid="nova-visita" onClick={() => { setMsg({ tipo: "", txt: "" }); setV({ id: novoId(), data: hoje(), empresa: empresas[0] || "", tecnicos: [""], chegadaEm: "", saidaEm: "", servico: "", proximoPasso: "", sistema: "", origem: "botao-visita" }); }} style={grande("#f59e0b", "#111")}>+ Nova visita técnica</button>}
+        {carregado && !v && <>
+          {abertas.length > 0 && <div style={{ fontSize: 12, fontWeight: 800, color: c.sub, letterSpacing: 0.5, margin: "4px 0 8px" }}>EM ANDAMENTO ({abertas.length})</div>}
+          {abertas.map(chip)}
+          <button data-testid="nova-visita" onClick={() => { setMsg({ tipo: "", txt: "" }); setV(novaVisita(empresas[0] || "")); }} style={{ ...grande("#f59e0b", "#111"), marginTop: abertas.length ? 8 : 0 }}>＋ Nova visita{abertas.length ? " (outra empresa)" : ""}</button>
+        </>}
         {v && <>
+          {abertas.length > 0 && <div style={{ marginBottom: 12 }}>
+            <div style={{ fontSize: 11, fontWeight: 800, color: c.sub, letterSpacing: 0.5, marginBottom: 6 }}>OUTRAS VISITAS EM ANDAMENTO ({abertas.length}) — o cronômetro delas continua</div>
+            {abertas.map(chip)}
+          </div>}
           <div style={card}>
             <label style={lbl}>Técnico{v.tecnicos.length > 1 ? "s" : ""}</label>
             {v.tecnicos.map((t, i) => <div key={i} style={{ display: "flex", gap: 6, marginBottom: 6 }}>
@@ -138,7 +167,11 @@ export default function VisitaTecnica({ project, onBack, dark = true, api = { le
           </div>
 
           <button data-testid="concluir-visita" disabled={salvando} onClick={concluir} style={grande("#16a34a")}>{salvando ? "Registrando…" : "✓ Concluir visita"}</button>
-          <div style={{ fontSize: 12, color: c.sub, marginTop: 8, textAlign: "center" }}>Tudo é salvo sozinho enquanto você preenche e já aparece na Manutenção da CCO.</div>
+          <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8, marginTop: 8 }}>
+            <button data-testid="guardar-rascunho" onClick={guardarRascunho} style={{ ...grande(c.card, c.tx), border: `1px solid ${c.bd}`, fontSize: 14, padding: "12px" }}>💾 Salvar rascunho</button>
+            <button data-testid="nova-visita" onClick={async () => { await guardarRascunho(); setMsg({ tipo: "", txt: "" }); setV(novaVisita(empresas[0] || "")); }} style={{ ...grande(c.card, "#f59e0b"), border: "1px solid #f59e0b", fontSize: 14, padding: "12px" }}>＋ Nova visita</button>
+          </div>
+          <div style={{ fontSize: 12, color: c.sub, marginTop: 8, textAlign: "center" }}>Tudo é salvo sozinho enquanto você preenche e já aparece na Manutenção da CCO. Outra empresa chegou? "Nova visita" abre outro cronômetro sem parar este.</div>
         </>}
       </div>
     </div>

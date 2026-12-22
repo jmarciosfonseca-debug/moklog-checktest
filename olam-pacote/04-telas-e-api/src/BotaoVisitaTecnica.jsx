@@ -4,7 +4,7 @@
 import { useEffect, useState } from "react";
 import { initializeApp, getApps } from "firebase/app";
 import { getFirestore, doc, getDoc } from "firebase/firestore";
-import { visitaAberta, minutosNoLocal, fmtDur } from "./visitaTecnica";
+import { visitasAbertas, rotuloVisita, minutosNoLocal, fmtDur } from "./visitaTecnica";
 
 async function lerVisitas(pid) {
   try {
@@ -17,18 +17,21 @@ async function lerVisitas(pid) {
 }
 
 export default function BotaoVisitaTecnica({ projectId, onAbrir, T, ler = lerVisitas, intervaloMs = 60000 }) {
-  const [aberta, setAberta] = useState(null);
+  const [abertas, setAbertas] = useState([]);
   const [agora, setAgora] = useState(() => new Date());
   useEffect(() => {
     let vivo = true;
-    const buscar = () => ler(projectId).then((r) => { if (vivo) { setAberta(visitaAberta(r)); setAgora(new Date()); } });
+    const buscar = () => ler(projectId).then((r) => { if (vivo) { setAbertas(visitasAbertas(r)); setAgora(new Date()); } });
     buscar();
     const t = setInterval(buscar, intervaloMs);
     return () => { vivo = false; clearInterval(t); };
   }, [projectId, ler, intervaloMs]);
-  const noLocal = aberta && !aberta.saidaEm;
+  const emCampo = abertas.filter((r) => !r.saidaEm), aguardando = abertas.filter((r) => r.saidaEm);
+  const aberta = abertas[0] || null, noLocal = emCampo.length > 0;
   const cor = noLocal ? "#f59e0b" : "#fb923c";
-  const sub = noLocal ? `Técnico no local · ${fmtDur(minutosNoLocal(aberta, agora))}${aberta.empresa ? ` · ${aberta.empresa}` : ""}`
+  const sub = emCampo.length > 1 ? `${emCampo.length} técnicos no local · ${emCampo.map((r) => rotuloVisita(r, agora)).join(" · ")}`
+    : noLocal ? `Técnico no local · ${fmtDur(minutosNoLocal(emCampo[0], agora))}${emCampo[0].empresa ? ` · ${emCampo[0].empresa}` : ""}`
+    : aguardando.length > 1 ? `${aguardando.length} visitas aguardando a entrevista do líder`
     : aberta ? "Visita aguardando a entrevista do líder" : "Chegada e saída do técnico · entrevista";
   const mod = T && T.mod ? T.mod(cor) : "transparent";
   return (

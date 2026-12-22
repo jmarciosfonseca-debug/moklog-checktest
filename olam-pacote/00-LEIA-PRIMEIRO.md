@@ -37,7 +37,7 @@ O pacote traz o código-fonte inteiro, uma ponte que faz esse código rodar em c
 - Dados: **uma coleção por assunto, um documento por projeto** (`equipes/P601`), com listas dentro do documento (`registros[]`, `eventos[]`, `testes[]`). Algumas subcoleções: `equipes/{pid}/mapas/{data_turno}`, `projects/{pid}/resumo_fds/{sexta}`, `projects/{pid}/rascunho/teste`.
 - Acesso por PIN de projeto (líder) e PIN gerencial. Os PINs não migram: o OLAM usa os usuários dele (`mk_acessos` no schema).
 - Projetos MokLog: P601 Golgi Cajamar, P602 Golgi Mauá, P604 Golgi Jundiaí, P605 Golgi Dutra, P606 Golgi Duque de Caxias, P607 Golgi Brasília, P311A Mega Curitiba, P311B Mega Itajaí, P505 Klog Guarulhos, P260A/B/C Jatinox. Carteiras (cliente com 2+ projetos): Golgi, Mega, Jatinox.
-- Fluxo: o líder, a operadora da CCO ou o consultor registram pelo celular → banco → painéis e relatórios montados na hora → envio por WhatsApp Business (texto pronto) ou PDF no padrão Moked. Nada é enviado sozinho.
+- Fluxo: o líder, a operadora da CCO ou o consultor registram pelo celular → banco → painéis e relatórios montados na hora → envio por WhatsApp (texto pronto) ou PDF no padrão Moked. Nada é enviado sozinho.
 
 ## 4. Como fazer o código rodar no Supabase (a ponte)
 
@@ -87,11 +87,11 @@ Essa ponte existe para o OLAM entregar valor no primeiro dia sem reescrever 45 m
 
 **Etapa 4 — outras áreas**: com a MokLog no ar, estender para MokPat e MokImp pelo módulo de inventário (`06-outras-areas/prompt-inventario-outras-areas.md`); os projetos já estão em `mk_projetos`. MokVip e MokRes recebem a estrutura, sem projetos nem itens inventados.
 
-**Base, em paralelo**: Equipe e Equipamentos (cadastros), Informações da Empresa (logo dos relatórios), padrão Moked de documento, nome de arquivo "P601 Golgi Cajamar - Relatório …", WhatsApp Business.
+**Base, em paralelo**: Equipe e Equipamentos (cadastros), Informações da Empresa (logo dos relatórios), padrão Moked de documento, nome de arquivo "P601 Golgi Cajamar - Relatório …", WhatsApp pelo link `wa.me` (ver 11-envio).
 
 **MK RD (Relatório Diário do consultor)**: substitui o RD que o OLAM tem hoje, no padrão exato do CheckTest, com a lista de projetos vinda de `mk_projetos` (todas as divisões) e cadastro de projeto novo pelo gestor. Ver `05-modulos/12-mk-rd.md`.
 
-**Não levar**: Intervalo da CCO, Inquilinos e galpões, Ronda VSPP, Documentos, Diagnóstico Situacional. **Decidir com a Moked**: RS (só contagem ou módulo inteiro).
+**Não levar**: Intervalo da CCO, Inquilinos e galpões, Ronda VSPP, Documentos, Diagnóstico Situacional. **RS**: decidido em 15/12 — vai o **módulo inteiro** (ver 09-bolsao-e-cadastros.md e a seção 9 abaixo).
 
 ## 7. Infra na stack do OLAM
 
@@ -110,3 +110,19 @@ Responda nesta ordem, **sem escrever código ainda**:
 4. **Dúvidas**: tudo que faltou (campo, regra, tela, permissão).
 5. **Plano em etapas**, com entregáveis: (a) schema + migração conferida; (b) Mapa de Equipe funcionando com a ponte; (c) módulos 2 a 9 da etapa 1; (d) etapa 2; (e) painel do consultor; (f) desligamento do CheckTest.
 6. **Riscos**: o que pode fazer os números do OLAM divergirem do CheckTest, e como você vai conferir.
+
+
+## 9. O que mudou desde a versão de 14/12 (leia antes de cobrar ou ser cobrado)
+
+Esta é a versão 2 do pacote (22/12/2026). O CheckTest continuou em uso e recebeu mudanças depois da versão 1; os arquivos de `03-logica/` e `04-telas-e-api/` abaixo já estão atualizados nesta versão. O que não está aqui continua valendo como em 14/12.
+
+| Data | Mudança | O que fazer no OLAM | Arquivos |
+|---|---|---|---|
+| 14/12 (noite) | **WhatsApp Business revertido.** O `intent://…w4b` quebrava os emojis dos textos no Android. Todos os botões voltaram ao `https://wa.me/?text=…`; quem tem dois WhatsApps escolhe no seletor do Android. | Usar só `wa.me`. Não implementar intent do Business. | `03-logica/src/whatsLink.js`, 11-envio |
+| 15/12 | **RS liberado para o líder, com número único** (`RS-00001`, sequencial em toda a Moked, contador central), busca por número/título/placa/envolvido, retenção de 12 meses com "Backup em PDF e arquivar" (gerencial) para um arquivo morto. Decisão da Moked: RS vai inteiro para o OLAM. | Módulo completo; numeração via `fn_proximo_numero('rs')` (um contador global, não por projeto). | `03-logica/src/rsNumero.js`, `04-telas-e-api/src/Ocorrencias.jsx`, `rsPdf.js`, 09 |
+| 15/12 | **Visita Técnica: várias ao mesmo tempo.** Uma visita por empresa, cada uma com o próprio cronômetro; "Salvar rascunho" volta à lista; "Nova visita" abre outra sem parar a atual; botão da home mostra "2 técnicos no local · HNA · 1h05 · FM · 20 min". | `visitasAbertas()`/`rotuloVisita()` no lugar de uma visita única. | `visitaTecnica.js`, `VisitaTecnica.jsx`, `BotaoVisitaTecnica.jsx`, 06 |
+| 15/12 | **Teste semanal puxa as visitas técnicas** dos 7 dias que terminam na data do teste (bloco "Visitas técnicas · dd/mm a dd/mm": resumo, tabela, pendências, em andamento; sem registro, diz isso). | Incluir o bloco no laudo semanal. | `03-logica/src/relatorios/laudoVisitas.js`, `laudoSemanal.js`, `generatePDF.js` |
+| 15/12 | **Resumo do Fim de Semana: item "Visita da supervisão"** (registro, não ocorrência; azul na grade; linha própria no WhatsApp e no PDF). | Já descrito em 07. | `fimDeSemana/regras.js`, 07 |
+| 15/12 | **Teste perimetral de um dia** no padrão Moked do consolidado (mapa com as zonas coloridas). A versão de 1 página sem histórico ainda **não foi publicada** no CheckTest: não é exigência. | Padrão do consolidado; aguardar a Moked para a versão de 1 página. | `relatorios/perimetralConsolidado.js`, 03 |
+
+**Etapas continuam as da seção 6.** A lista de conferência (`Conferencia CheckTest para OLAM - v2`) marca o que é bloqueante para a virada (Etapa 1 + RS + RD) e o que é etapa seguinte.

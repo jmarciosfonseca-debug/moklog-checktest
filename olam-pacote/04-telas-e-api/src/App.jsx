@@ -60,6 +60,7 @@ import { telaLazy } from "./lazyTela";
 import { iniciarOffline } from "./registrarSW";
 import { mostrarAvisoVersao } from "./avisoVersao";
 import { waUrl } from "./whatsLink";
+import ExportarOlam from "./ExportarOlam";
 const RdApp=React.lazy(()=>import("./rd/RdApp"));
 // Telas pesadas: só baixam quando abertas (A1 do upgrade). Troque por import direto se precisar voltar ao modelo antigo.
 const RondaVSPP=telaLazy(()=>import("./RondaVSPP"),"Abrindo a Ronda VSPP…");
@@ -298,7 +299,7 @@ const EMAILJS_PUBLIC_KEY  = "qnGBgZu7xNKnavJb7";
 
 // Registro Situacional (RS) temporariamente trancado: só acessível via PIN gerencial.
 // Para reativar o módulo para todos os acessos, trocar para false e recommitar.
-const RS_TRANCADO = true;
+const RS_TRANCADO = false; // desbloqueado para a equipe em 15/12/2026 (Marcio)
 
 async function sendEmailJS(subject, message, fromName) {
   if (isDemo()) { console.log("🎭 demo: e-mail não enviado"); return true; } // demo: simula envio
@@ -3135,6 +3136,7 @@ function RegistrosMenu({ dark, stored, onToggleTheme, onAcessos, onEquipe, onEqu
                 <span style={{ color:txt2, fontSize:18 }}>›</span>
               </button>
             )}
+            {hasGerencial() && <ExportarOlam dark={dark}/>}
             {hasGerencial() && (()=>{
               const GRUPOS_PROJ = [
                 { key:"golgi",   label:"Golgi",   cor:"#1d4ed8", ids:["P601","P602","P604","P605","P606","P607"] },
