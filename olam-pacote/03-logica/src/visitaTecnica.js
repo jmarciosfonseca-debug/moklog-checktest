@@ -50,8 +50,19 @@ export function tempoDasVisitas(lista) {
 
 // Botão da home (11/12/2026): a visita que importa agora — técnico no local primeiro, depois a que aguarda entrevista.
 export function visitaAberta(registros) {
+  return visitasAbertas(registros)[0] || null;
+}
+// Várias visitas ao mesmo tempo (equipe, 15/12/2026): cada empresa com o próprio cronômetro, salvas como rascunho.
+// Técnico no local primeiro (chegada mais antiga antes), depois as que aguardam a entrevista.
+export function visitasAbertas(registros) {
   const rasc = (registros || []).filter((r) => r && r.rascunho && !r.arquivado && r.chegadaEm);
-  return rasc.find((r) => !r.saidaEm) || rasc.find((r) => r.saidaEm) || null;
+  const t = (r) => new Date(r.chegadaEm).getTime() || 0;
+  return [...rasc.filter((r) => !r.saidaEm).sort((a, b) => t(a) - t(b)), ...rasc.filter((r) => r.saidaEm).sort((a, b) => t(a) - t(b))];
+}
+// Rótulo curto de uma visita aberta para listas e para o botão da home: "HNA · 1h05" ou "FM · aguardando entrevista".
+export function rotuloVisita(v, agora = new Date()) {
+  const quem = v.empresa || nomesDosTecnicos(v.tecnicos && v.tecnicos.length ? v.tecnicos : [v.tecnico || ""])[0] || "Visita";
+  return v.saidaEm ? `${quem} · aguardando entrevista` : `${quem} · ${fmtDur(minutosNoLocal(v, agora))}`;
 }
 
 // Tela própria (11/12/2026): onde começa, termina. Grava a visita na lista da Manutenção da CCO (por id).

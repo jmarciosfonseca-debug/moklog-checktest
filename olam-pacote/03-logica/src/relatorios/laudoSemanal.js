@@ -3,6 +3,7 @@
 // ativos (rosca), onde estão as falhas, disponibilidade por sistema, pendências com tratativas, energia,
 // CTMK, dados da execução do teste. Métricas pela fonte única (relatorios/metricas.js), igual ao consolidado.
 import { faixaDoTesteSemanal } from "../fimDeSemana/relatorio";
+import { blocoVisitasTecnicas } from "./laudoVisitas";
 import { documentoMoked, escHTML, dataBR, num1, horaBR } from "./padraoMoked";
 import { itensDoEstado, resumo, porCategoria, falhasPorSistema, diasEntre, DIAS_FOLLOWUP_VENCIDO } from "./metricas";
 import { gravacaoDoTeste, textoGravacao, MINIMO_DIAS } from "../gravacaoSemanal";
@@ -80,7 +81,7 @@ export const nomeSistema = (lbl) => String(lbl || "").replace(/^\s*\d+[A-Za-z]?\
 
 // `single` (06/11/2026): o Relatório Situacional do Modo Single usa este MESMO documento (padrão Moked), com título,
 // numeração (MK-<cód>-RS) e textos próprios da vistoria, mais um bloco extra (falhas por criticidade) antes das pendências.
-export function montarLaudoSemanal(project, state, meta, { fimDeSemana = null, ctmkInfo = null, energiaInfo = null, followupsInfo = null, linkFollowup = null, hoje = new Date(), single = null, anterior = null, historico = null } = {}) {
+export function montarLaudoSemanal(project, state, meta, { fimDeSemana = null, visitasInfo = undefined, ctmkInfo = null, energiaInfo = null, followupsInfo = null, linkFollowup = null, hoje = new Date(), single = null, anterior = null, historico = null } = {}) {
   const itens = itensDoEstado(project, state);
   const r = resumo(itens);
   const saude = Math.round(r.saude * 10) / 10;
@@ -291,6 +292,6 @@ export function montarLaudoSemanal(project, state, meta, { fimDeSemana = null, c
 </style>`;
 
   const extras = single?.extrasHTML || "";
-  return documentoMoked({ project, titulo, subtitulo: sub, numero, hoje, corpo: css + hero + kpis + evolucao + reincidencia + disponibilidade + blocoGravacao + extras + pendencias + energia + (single ? "" : faixaDoTesteSemanal(fimDeSemana)), fecho: execucao, empresaLogo: !single,
+  return documentoMoked({ project, titulo, subtitulo: sub, numero, hoje, corpo: css + hero + kpis + evolucao + reincidencia + disponibilidade + blocoGravacao + extras + pendencias + energia + (single || visitasInfo === undefined ? "" : blocoVisitasTecnicas(visitasInfo)) + (single ? "" : faixaDoTesteSemanal(fimDeSemana)), fecho: execucao, empresaLogo: !single,
     rodape: `${numero} · ${single ? "Relatório Situacional" : "Laudo Técnico Semanal"} · ${project.id} ${project.name || ""} · ${semana} · Moked Consulting Security · Moked CheckTest` });
 }

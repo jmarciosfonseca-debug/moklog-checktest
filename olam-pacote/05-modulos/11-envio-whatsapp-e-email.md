@@ -1,7 +1,7 @@
-# Envio: WhatsApp Business, e-mail, PDF
+# Envio: WhatsApp, e-mail, PDF
 
 ## WhatsApp
-- `03-logica/src/whatsLink.js` — `waUrl(textoCodificado)`: no Android devolve um `intent://send?...package=com.whatsapp.w4b` (abre o WhatsApp Business; se não estiver instalado, cai no `wa.me`); no iPhone e computador devolve `https://wa.me/?text=…`. Todos os botões de WhatsApp do app usam esta função.
+- `03-logica/src/whatsLink.js` — `waUrl(textoCodificado)`: devolve `https://wa.me/?text=…` em todas as plataformas. **Não usar `intent://…package=com.whatsapp.w4b`** (tentado e revertido em 14/12: o Android perdia os emojis e os textos chegavam com "�"). Quem tem WhatsApp e WhatsApp Business no aparelho escolhe no seletor do Android. Todos os botões de WhatsApp do app usam esta função.
 - Textos prontos (puros): `mapaDiario/texto.js` (mapa do plantão), `fimDeSemana/regras.js` → `textoWhats`, `equipamentos/pendenciasLivres.js` → `textoWhats`, energia e RS dentro das telas.
 - Padrão dos textos: título em negrito com emoji e código do projeto, data, blocos curtos, rodapé "_Moked CheckTest © Moked Security_". No OLAM trocar o rodapé.
 

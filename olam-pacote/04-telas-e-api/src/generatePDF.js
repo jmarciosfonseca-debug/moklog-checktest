@@ -2,6 +2,7 @@
 // Laudo semanal, consolidado e comparativo de grupo — todos no padrão Moked (relatorios/padraoMoked.js).
 // THEMES: logo/nome da empresa de segurança por projeto (usado no cabeçalho dos documentos).
 import { resumoDoTeste } from "./fimDeSemana/dados";
+import { visitasDoTeste } from "./relatorios/laudoVisitas";
 import { LOGO_MOKED_OFICIAL } from "./logoOficial";
 import QRCode from "qrcode";
 import { hasGerencial } from "./session";
@@ -196,12 +197,26 @@ async function qrDoFollowup(project, state, meta) {
   }
 }
 
+// Visitas técnicas dos 7 dias do teste (15/12/2026): lê cco_manutencao/{pid}; null quando não dá para ler.
+async function lerVisitasDoTeste(pid, dataTeste) {
+  if (!pid || !/^\d{4}-\d{2}-\d{2}$/.test(String(dataTeste || ""))) return null;
+  try {
+    const { getFirestore, doc, getDoc } = await import("firebase/firestore");
+    const { getApps, initializeApp } = await import("firebase/app");
+    const s = await getDoc(doc(getFirestore(getApps()[0] || initializeApp({})), "cco_manutencao", pid));
+    return visitasDoTeste(s.exists() ? (s.data().registros || []) : [], dataTeste);
+  } catch (e) {
+    try { return visitasDoTeste(JSON.parse(localStorage.getItem(`cco_manutencao_${pid}`) || "[]"), dataTeste); } catch (e2) { return null; }
+  }
+}
+
 // `historico` (06/12/2026): histórico de testes do projeto; dele sai o teste anterior para o bloco "Semana anterior × esta semana".
 export async function generatePDF(project, state, meta, photos, ctmkInfo, inquilinosInfo, energiaInfo, followupsInfo, historico) {
   if(!project||!state||!meta) return;
   const fu = await qrDoFollowup(project, state, meta);
   const fimDeSemana = await resumoDoTeste(project?.id, meta?.date).catch(() => null);
-  const html = montarLaudoSemanal(project, state, meta, { fimDeSemana, ctmkInfo, energiaInfo, followupsInfo, linkFollowup: fu.url ? fu : null, hoje: new Date(), anterior: relatorioAnterior(historico, meta), historico });
+  const visitasInfo = await lerVisitasDoTeste(project?.id, meta?.date);
+  const html = montarLaudoSemanal(project, state, meta, { fimDeSemana, visitasInfo, ctmkInfo, energiaInfo, followupsInfo, linkFollowup: fu.url ? fu : null, hoje: new Date(), anterior: relatorioAnterior(historico, meta), historico });
   abrirParaImpressao(html, `laudo_${project.id}_${meta.date||"relatorio"}.html`);
   if (fu.aviso) setTimeout(() => { try { window.alert(fu.aviso); } catch { /* sem alerta */ } }, 400);
 }
