@@ -479,16 +479,18 @@ const PROJECTS = {
       {id:"ac",label:"03 - AR-CONDICIONADO",type:"items",itemLabels:["CCO 01","Portaria 01"]},
       {id:"cco_equip_v2",label:"04 - CCO (EQUIPAMENTOS)",type:"items",itemLabels:["Ar-Condicionado","Mesa Gatbox","Joystick","CPU 01","CPU 02","CPU 03"]},
       {id:"cftv",label:"05 - CFTV",type:"count",total:42},
-      {id:"garras",label:"06 - GARRAS (ECLUSAS)",type:"items",itemLabels:["Entrada 01","Entrada 02","Sa\u00edda 01","Sa\u00edda 02"]},
+      // 01/01/2027 (Marcio): no P602 o número identifica o equipamento físico e Entrada/Saída é só o sentido. Referência: visto de fora
+      // para dentro — 01 = lado esquerdo, 02 = lado direito (o torniquete 02 é o do cone). Só os rótulos mudaram; a ordem dos itens é a mesma.
+      {id:"garras",label:"06 - GARRAS (ECLUSAS)",type:"items",itemLabels:["Entrada \u2014 Via 01 (esq.)","Entrada \u2014 Via 02 (dir.)","Sa\u00edda \u2014 Via 01 (esq.)","Sa\u00edda \u2014 Via 02 (dir.)"]},
       {id:"internet",label:"07 - INTERNET",type:"single"},
       {id:"mon_cda",label:"08 - MONITOR CCO CDA (CONTROLE DE ACESSO)",type:"items",itemLabels:["Monitor 01"]},
       {id:"mon_cftv",label:"09 - MONITOR CCO CFTV",type:"items",itemLabels:["Monitor 01","Monitor 02"]},
       {id:"mon_portaria",label:"10 - MONITOR PORTARIA",type:"notes"},
       {id:"portaria",label:"11 - PORTARIA",type:"items",itemLabels:["Tablet","Joystick","Ar-Condicionado","Transformador"]},
-      {id:"portoes_eclusa",label:"12 - PORT\u00d5ES ECLUSA",type:"items",itemLabels:["Entrada 01","Entrada 02","Sa\u00edda 01","Sa\u00edda 02"]},{id:"panic_fix",label:"14 - P\u00c2NICO FIXO",type:"items",itemLabels:["Fixo 01"]},{id:"eclusa_cco",label:"15 - ECLUSA CCO (ABERTURA)",type:"items",itemLabels:["Porta 01 \u2014 Local","Porta 01 \u2014 Remota","Porta 02 \u2014 Local","Porta 02 \u2014 Remota"]},
+      {id:"portoes_eclusa",label:"12 - PORT\u00d5ES ECLUSA",type:"items",itemLabels:["Entrada \u2014 Via 01 (esq.)","Entrada \u2014 Via 02 (dir.)","Sa\u00edda \u2014 Via 01 (esq.)","Sa\u00edda \u2014 Via 02 (dir.)"]},{id:"panic_fix",label:"14 - P\u00c2NICO FIXO",type:"items",itemLabels:["Fixo 01"]},{id:"eclusa_cco",label:"15 - ECLUSA CCO (ABERTURA)",type:"items",itemLabels:["Porta 01 \u2014 Local","Porta 01 \u2014 Remota","Porta 02 \u2014 Local","Porta 02 \u2014 Remota"]},
       {id:"qr_eclusas",label:"13 - QR ECLUSAS",type:"items",itemLabels:["Entrada 01","Entrada 02","Entrada 03","Entrada 04","Sa\u00edda 01","Sa\u00edda 02","Sa\u00edda 03","Sa\u00edda 04"]},
-      {id:"qr_torn",label:"14 - QR TORNIQUETES",type:"items",itemLabels:["Entrada 01","Entrada 02","Sa\u00edda 01","Sa\u00edda 02"]},
-      {id:"torniquetes",label:"15 - TORNIQUETES",type:"items",itemLabels:["Torniquete 01","Torniquete 02"]},
+      {id:"qr_torn",label:"14 - QR TORNIQUETES",type:"items",itemLabels:["Entrada \u2014 Torniquete 01 (esq.)","Entrada \u2014 Torniquete 02 (dir.)","Sa\u00edda \u2014 Torniquete 01 (esq.)","Sa\u00edda \u2014 Torniquete 02 (dir.)"]},
+      {id:"torniquetes",label:"15 - TORNIQUETES",type:"items",itemLabels:["Torniquete 01 \u2014 lado esquerdo (visto de fora)","Torniquete 02 \u2014 lado direito (o do cone)"]},
       {id:"token",label:"16 - TOTEM ATM",type:"items",itemLabels:["Entrada","Sa\u00edda"]},
       {id:"manutencao",label:"17 - VISITA DE MANUTEN\u00c7\u00c3O",type:"maintenance"},
       {id:"infra",label:"18 - INFRAESTRUTURA / OBS.",type:"notes"}
